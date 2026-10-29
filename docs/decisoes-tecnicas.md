@@ -12,6 +12,8 @@ Atualização: 29/10/2026. Sujeito a revisão conjunta.
 | 007 | Separação lógica Landing/Bronze/Silver/Gold; sem DW/Data Lake completos | Didática e rastreabilidade sem excesso de infraestrutura |
 | 008 | Conservar originais e auditoria por campo; nenhuma exclusão silenciosa | Permitir explicação e revisão do tratamento |
 
+| 010 | Preservar bairro detalhado (Guará I/II, Taguatinga Norte/Sul etc.) e derivar bairro_agrupamento para indicadores consolidados; sem colunas obrigatórias de RA/setor | Evitar fragmentação nos gráficos sem perder precisão; ver [ADR-010](adr-010-hierarquia-bairros-dashboard.md) |
+
 ## Escolhas de bibliotecas
 - pandas: limpeza e integração tabular.
 - openpyxl: XLSX; xlrd: XLS legado; csv e json da biblioteca padrão conforme leitura/validação necessária.
