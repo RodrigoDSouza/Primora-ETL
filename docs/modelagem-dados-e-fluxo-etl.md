@@ -76,7 +76,7 @@ O arquivo original deve ser guardado fora da pasta pública e fora do Git, com n
 | registro_bruto_id | FK RegistroBruto, unique | Um resultado tratado por linha em uma execução |
 | id_cliente_origem | varchar | Identificador recebido do dataset, não confundir com PK |
 | razao_social | varchar nullable | Nome normalizado |
-| cnpj | char(14) nullable | Somente dígitos, sem presumir validade |
+| cnpj | varchar(14) nullable | Texto alfanumérico (12 primeiras posições A-Z/0-9, 2 verificadores numéricos), sem presumir situação cadastral; ver ADR-011 |
 | telefone | varchar nullable | Formato canonizado quando inequívoco |
 | email | varchar nullable | Espaços externos removidos, sintaxe avaliada |
 | bairro | varchar nullable | Pode ser preenchido por CEP com condições |
