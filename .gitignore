@@ -17,3 +17,10 @@ data/processed/
 .idea/
 .vscode/
 .DS_Store
+.tools/
+.ruff_cache/
+staticfiles/
+data/private_uploads/
+*.tmp
+*.bak
+test-results/

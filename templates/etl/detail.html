@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}{{ arquivo.nome_original }} · Primora ETL{% endblock %}
+{% block content %}
+<section class="site-container workspace-section">
+  <a class="text-link back-link" href="{% url 'etl:upload' %}"><span aria-hidden="true">←</span> Importações</a>
+  <div class="page-heading detail-heading"><div><span class="eyebrow">RESUMO DA IMPORTAÇÃO</span><h1 class="filename-heading">{{ arquivo.nome_original }}</h1><p>Enviado em {{ arquivo.enviado_em|date:'d/m/Y' }}, às {{ arquivo.enviado_em|date:'H:i' }} · horário de Brasília</p></div><span class="tag">{{ arquivo.get_status_validacao_display }}</span></div>
+  {% if arquivo.mensagem_validacao %}<div class="notice notice-info" role="status">{{ arquivo.mensagem_validacao }}</div>{% endif %}
+  <div class="summary-grid">
+    <div class="summary-card"><span>Registros identificados</span><strong>{{ arquivo.total_linhas|default_if_none:'—' }}</strong></div>
+    <div class="summary-card"><span>Colunas identificadas</span><strong>{{ arquivo.colunas|length }}</strong></div>
+    <div class="summary-card"><span>Formato</span><strong class="format-value">{{ arquivo.formato|upper }}</strong></div>
+    <div class="summary-card"><span>Tamanho do original</span><strong class="size-value">{{ arquivo.tamanho_bytes|filesizeformat }}</strong></div>
+  </div>
+  {% if sheet_form %}
+    <div class="panel confirmation-panel"><div><h2>Qual aba deseja importar?</h2><p class="muted">Este arquivo tem mais de uma aba. Selecione uma para conferir a estrutura.</p></div><form method="post" action="{% url 'etl:detail' arquivo.pk %}" class="primora-form">{% csrf_token %}{{ sheet_form.non_field_errors }}{% for field in sheet_form %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>{% endfor %}<button class="button button-primary" type="submit">Conferir aba <span aria-hidden="true">→</span></button></form></div>
+  {% endif %}
+  {% if columns %}
+    <div class="panel column-panel"><h2>Colunas recebidas</h2>{% if arquivo.aba_selecionada %}<p class="muted">Aba selecionada: {{ arquivo.aba_selecionada }}</p>{% endif %}<div class="column-tags">{% for column in columns %}<span>{{ column }}</span>{% endfor %}</div></div>
+  {% endif %}
+  {% if can_confirm %}
+    <div class="panel confirmation-panel"><div><span class="eyebrow">ESTRUTURA CONFERIDA</span><h2>Pronto para importar os registros?</h2><p class="muted">Os valores serão armazenados como recebidos. A importação não aplica limpeza ou enriquecimento.</p></div><form method="post" action="{% url 'etl:confirm' arquivo.pk %}">{% csrf_token %}<button type="submit" class="button button-primary">Confirmar importação <span aria-hidden="true">→</span></button></form></div>
+  {% endif %}
+  {% if execucao %}
+    <div class="execution-summary"><strong>Execução: {{ execucao.get_status_display }}</strong><span>{{ execucao.total_linhas }} registro{{ execucao.total_linhas|pluralize:'s' }}{% if execucao.finalizado_em %} · {{ execucao.finalizado_em|date:'d/m/Y H:i' }}{% endif %}</span>{% if execucao.erro_resumido %}<p class="field-error">{{ execucao.erro_resumido }}</p>{% endif %}</div>
+  {% endif %}
+  {% if preview_rows %}
+    <section class="preview-section" aria-labelledby="preview-title"><div class="preview-heading"><div><h2 id="preview-title">Prévia dos registros brutos</h2><p class="muted">Até {{ preview_limit }} registros, na ordem de origem. Campos vazios são preservados.</p></div><span class="tag">Dados originais</span></div><div class="table-scroll" tabindex="0" role="region" aria-label="Prévia dos dados importados"><table class="data-table"><thead><tr>{% for column in columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead><tbody>{% for row in preview_rows %}<tr>{% for value in row %}<td>{{ value|default_if_none:'' }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div></section>
+  {% endif %}
+  <div class="original-panel"><div><h2>Arquivo original preservado</h2><p class="muted">Identificação SHA-256</p><code class="file-hash">{{ arquivo.sha256 }}</code></div><a class="button button-outline" href="{% url 'etl:download' arquivo.pk %}">Baixar original <span aria-hidden="true">↓</span></a></div>
+</section>
+{% endblock %}

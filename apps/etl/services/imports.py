@@ -1,0 +1,179 @@
+"""Recepção, pré-validação e persistência bruta; nenhuma transformação cadastral."""
+
+import hashlib
+import hmac
+import json
+import logging
+from pathlib import Path
+
+from django.conf import settings
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.utils import timezone
+
+from apps.etl.models import ArquivoImportado, ExecucaoETL, RegistroBruto
+
+from .readers import ImportValidationError, SheetSelectionRequired, inspect_file
+
+logger = logging.getLogger(__name__)
+
+
+def _digest(file_obj):
+    file_obj.seek(0)
+    digest = hashlib.sha256()
+    size = 0
+    for chunk in iter(lambda: file_obj.read(64 * 1024), b""):
+        size += len(chunk)
+        if size > settings.ETL_MAX_UPLOAD_BYTES:
+            raise ImportValidationError("O arquivo excede o limite de tamanho permitido.")
+        digest.update(chunk)
+    file_obj.seek(0)
+    return digest.hexdigest(), size
+
+
+def receive_upload(*, user, uploaded_file, delimiter=";", sheet_name=None):
+    digest, size = _digest(uploaded_file)
+    # Nome original serve apenas para exibição e Content-Disposition, nunca como caminho.
+    original_name = uploaded_file.name.replace("\\", "/").rsplit("/", 1)[-1]
+    original_name = "".join(char for char in original_name if ord(char) >= 32)[:255]
+    extension = Path(original_name).suffix.lower()
+    if extension not in {".csv", ".xls", ".xlsx", ".json"}:
+        raise ImportValidationError("Formato não permitido. Envie CSV, XLS, XLSX ou JSON.")
+    if not size:
+        raise ImportValidationError("O arquivo está vazio.")
+    arquivo = ArquivoImportado(
+        usuario=user,
+        nome_original=original_name,
+        formato=extension[1:],
+        tamanho_bytes=size,
+        sha256=digest,
+        delimitador=delimiter,
+    )
+    try:
+        arquivo.arquivo.save(original_name, uploaded_file, save=False)
+        arquivo.save()
+    except Exception:
+        # File storage não participa de transações do ORM: não deixar órfão se INSERT falhar.
+        if arquivo.arquivo.name:
+            arquivo.arquivo.delete(save=False)
+        raise
+    prevalidate(arquivo_id=arquivo.pk, user=user, sheet_name=sheet_name)
+    arquivo.refresh_from_db()
+    return arquivo
+
+
+def _read_original(arquivo, sheet_name):
+    with arquivo.arquivo.open("rb") as source:
+        digest, size = _digest(source)
+        if size != arquivo.tamanho_bytes or not hmac.compare_digest(digest, arquivo.sha256):
+            raise ImportValidationError(
+                "A integridade do arquivo original não pôde ser confirmada. Envie o arquivo novamente."
+            )
+        return inspect_file(
+            source,
+            filename=arquivo.nome_original,
+            delimiter=arquivo.delimitador,
+            sheet_name=sheet_name or None,
+        )
+
+
+def _locked_file(arquivo_id, user):
+    arquivo = ArquivoImportado.objects.select_for_update().get(pk=arquivo_id)
+    if arquivo.usuario_id != user.pk:
+        raise PermissionDenied
+    return arquivo
+
+
+@transaction.atomic
+def prevalidate(*, arquivo_id, user, sheet_name=None):
+    arquivo = _locked_file(arquivo_id, user)
+    if arquivo.status_validacao == ArquivoImportado.Status.IMPORTADO:
+        raise ImportValidationError("A importação já foi concluída; a aba não pode ser alterada.")
+    try:
+        result = _read_original(arquivo, sheet_name)
+    except SheetSelectionRequired as exc:
+        arquivo.abas = exc.sheet_names
+        arquivo.aba_selecionada = ""
+        arquivo.status_validacao = ArquivoImportado.Status.PENDENTE
+        arquivo.mensagem_validacao = str(exc)
+        arquivo.colunas = []
+        arquivo.total_linhas = 0
+    except (ImportValidationError, OSError) as exc:
+        arquivo.status_validacao = ArquivoImportado.Status.INVALIDO
+        arquivo.mensagem_validacao = (
+            str(exc)
+            if isinstance(exc, ImportValidationError)
+            else "Não foi possível acessar o original. Envie o arquivo novamente."
+        )
+        arquivo.colunas = []
+        arquivo.total_linhas = 0
+    else:
+        arquivo.status_validacao = ArquivoImportado.Status.VALIDO
+        arquivo.colunas = result.columns
+        arquivo.total_linhas = result.total_linhas
+        arquivo.abas = result.sheet_names
+        arquivo.aba_selecionada = result.selected_sheet or ""
+        arquivo.mensagem_validacao = "As 11 colunas obrigatórias foram identificadas. Confira o resumo e confirme a importação dos dados brutos."
+    arquivo.save()
+    return arquivo
+
+
+@transaction.atomic
+def confirm_import(*, arquivo_id, user):
+    arquivo = _locked_file(arquivo_id, user)
+    if arquivo.status_validacao == ArquivoImportado.Status.IMPORTADO:
+        return arquivo.execucoes.get(status=ExecucaoETL.Status.CONCLUIDO)
+    if arquivo.status_validacao != ArquivoImportado.Status.VALIDO:
+        raise ImportValidationError(
+            "Conclua a pré-validação do arquivo antes de confirmar a importação."
+        )
+    try:
+        result = _read_original(arquivo, arquivo.aba_selecionada)
+    except (ImportValidationError, OSError) as exc:
+        arquivo.status_validacao = ArquivoImportado.Status.INVALIDO
+        arquivo.mensagem_validacao = (
+            str(exc)
+            if isinstance(exc, ImportValidationError)
+            else "Não foi possível acessar o original. Envie o arquivo novamente."
+        )
+        arquivo.save(update_fields=["status_validacao", "mensagem_validacao"])
+        return None
+    execucao = ExecucaoETL.objects.create(arquivo=arquivo, usuario=user)
+    try:
+        # Savepoint permite registrar falha sem conservar um lote parcialmente inserido.
+        with transaction.atomic():
+            RegistroBruto.objects.bulk_create(
+                [
+                    RegistroBruto(execucao=execucao, numero_linha=index, dados_originais=row)
+                    for index, row in enumerate(result.rows, start=1)
+                ],
+                batch_size=500,
+            )
+    except Exception as exc:
+        logger.error("Falha na persistência da execução %s (%s).", execucao.pk, type(exc).__name__)
+        execucao.status = ExecucaoETL.Status.FALHOU
+        execucao.erro_resumido = "Não foi possível concluir a importação. Nenhum registro deste lote foi salvo. Tente novamente."
+    else:
+        execucao.status = ExecucaoETL.Status.CONCLUIDO
+        execucao.total_linhas = result.total_linhas
+        arquivo.status_validacao = ArquivoImportado.Status.IMPORTADO
+        arquivo.mensagem_validacao = "Importação concluída. O original e os registros brutos foram preservados, sem limpeza ou enriquecimento."
+        arquivo.save(update_fields=["status_validacao", "mensagem_validacao"])
+    execucao.finalizado_em = timezone.now()
+    execucao.save(update_fields=["status", "total_linhas", "erro_resumido", "finalizado_em"])
+    return execucao
+
+
+def preview_rows(arquivo, execucao):
+    if not execucao or execucao.status != ExecucaoETL.Status.CONCLUIDO:
+        return []
+    rows = execucao.registros.order_by("numero_linha").values_list("dados_originais", flat=True)[
+        : settings.ETL_PREVIEW_LIMIT
+    ]
+
+    def display(value):
+        if isinstance(value, (dict, list)):
+            return json.dumps(value, ensure_ascii=False)
+        return value
+
+    return [[display(row.get(column)) for column in arquivo.colunas] for row in rows]

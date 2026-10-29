@@ -1,47 +1,184 @@
 # Primora ETL
 
 **Projeto integrador — Python, Django, pandas e qualidade de dados**  
-**Entrega:** 15/11/2026 | **Situação:** planejamento e documentação | **Equipe:** dupla
+**Entrega:** 15/11/2026 · **Etapa atual:** fundação e importação de dados brutos
 
-## Objetivo
+Aplicação Django com página pública, autenticação nativa e importação privada de
+cadastros em **CSV, XLS, XLSX e JSON**. O usuário recebe a pré-validação das 11
+colunas, confirma a importação e consulta uma prévia. O arquivo original, seu hash
+SHA-256 e os registros brutos são preservados no disco privado e no PostgreSQL.
 
-Desenvolver uma aplicação web para importar cadastros de clientes em **CSV, XLS, XLSX e JSON**, identificar inconsistências, limpar e enriquecer informações com **pandas**, armazenar dados e auditoria em **PostgreSQL** e apresentar indicadores e revisões em páginas Django.
+Limpeza, validação cadastral de CNPJ, ViaCEP/IBGE, aprovação de correções, dashboard
+analítico e hospedagem pertencem às próximas etapas. Não são executados nesta versão.
 
-> **Atenção:** o sistema ainda não foi implementado. Este repositório contém a análise e as decisões propostas para revisão da equipe.
+## Pré-requisitos
 
-## Documentação
+- Windows com PowerShell e Git; VS Code recomendado.
+- [uv](https://docs.astral.sh/uv/getting-started/installation/), para dependências e Python 3.12.
+- Docker Desktop iniciado, com containers Linux e Docker Compose v2.
+- Internet na primeira instalação para baixar Python, bibliotecas e PostgreSQL.
+
+Instalação do uv pelo Windows Package Manager, caso necessário:
+
+```powershell
+winget install --id astral-sh.uv --exact
+```
+
+Reabra o terminal após instalar. `uv sync` baixa o Python indicado em `.python-version`
+se necessário e cria `.venv` com as versões de `uv.lock`.
+
+## Executar localmente
+
+Na pasta do repositório, confirme a branch de desenvolvimento:
+
+```powershell
+git branch --show-current
+# O desenvolvimento desta etapa ocorre exclusivamente em dev-rodrigo.
+uv sync --locked
+```
+
+Na primeira configuração, copie o exemplo; preserve um `.env` que já exista:
+
+```powershell
+Copy-Item .env.example .env
+uv run python -c "import secrets; print(secrets.token_urlsafe(64))"
+```
+
+Edite `.env`: use a chave gerada em `DJANGO_SECRET_KEY` e defina uma senha local em
+`POSTGRES_PASSWORD`. Os valores do exemplo são fictícios. Mantenha `DJANGO_DEBUG=True`
+para execução HTTP exclusivamente local. `.env` e uploads estão ignorados no Git.
+
+`POSTGRES_HOST=127.0.0.1` e `POSTGRES_PORT=5432` conectam o Django local ao container.
+Se a porta estiver ocupada, altere **somente** `POSTGRES_PORT` no `.env`, por exemplo
+para `55432`; Compose e Django usam a mesma variável. O banco é exposto apenas em localhost.
+
+```powershell
+docker compose up -d --wait db
+uv run python manage.py migrate
+uv run python manage.py createsuperuser
+uv run python manage.py runserver
+```
+
+Abra [http://127.0.0.1:8000/](http://127.0.0.1:8000/). O Admin está em `/admin/`,
+e o login em `/conta/entrar/`. Use o superusuário para criar usuários comuns pelo Admin;
+não há cadastro público nesta etapa.
+
+Para interromper o banco conservando seus dados:
+
+```powershell
+docker compose stop db
+```
+
+O volume nomeado `postgres_data` preserva os dados. Alterar a senha no `.env` depois
+da inicialização não altera a senha de um banco existente. Guarde o `.env` local
+junto à configuração privada. Nenhum reset de volume é necessário para uso normal.
+
+Se o Windows reservar a porta `8000`, use
+`uv run python manage.py runserver 127.0.0.1:18080` e abra `http://127.0.0.1:18080/`.
+
+## Utilizar a importação
+
+1. Entre com seu usuário e abra **Importar arquivo**.
+2. Selecione CSV, XLS, XLSX ou JSON. Para CSV, selecione `;` (padrão) ou `,`.
+3. Envie. Se a planilha tiver várias abas, escolha uma e confira sua estrutura.
+4. Confira linhas, colunas e mensagens. Erros estruturais impedem a confirmação.
+5. Clique em **Confirmar importação** para persistir os registros brutos.
+6. Veja até 20 registros na prévia ou baixe o original pelo link protegido.
+
+Para experimentar, use [data/samples/clientes_exemplo.csv](data/samples/clientes_exemplo.csv),
+com dois registros sintéticos. Ele não é a amostra original do desafio.
+
+Cabeçalhos obrigatórios, em qualquer ordem:
+
+```text
+id_cliente;razao_social;cnpj;telefone;email;bairro_informado;cep;cidade;uf;data_cadastro;vendedor_responsavel
+```
+
+Campos vazios, colunas extras, espaços e CNPJ alfanumérico são preservados. Em Excel/JSON,
+`id_cliente`, `cnpj`, `telefone` e `cep` precisam ser texto ou nulos; identificadores
+numéricos são recusados para evitar perda silenciosa de zeros. Consulte o
+[contrato de importação](docs/contrato-importacao-arquivos.md) para fórmulas, datas,
+codificação e limites. Use dados sintéticos nas demonstrações.
+
+Uploads usam nomes aleatórios em `data/private_uploads/` (ou `PRIVATE_UPLOAD_ROOT`),
+sem URL pública. Detalhe, confirmação, seleção de aba e download filtram o proprietário.
+Administradores autorizados inspecionam metadados, execuções e registros pelo Admin,
+sem editá-los ou excluí-los. A prévia usa escape HTML e o download é um anexo binário.
+
+## Testes e verificações
+
+Com PostgreSQL iniciado e `.env` configurado:
+
+```powershell
+uv run pytest
+uv run python manage.py check
+uv run python manage.py makemigrations --check --dry-run
+uv run ruff check .
+uv run ruff format --check .
+```
+
+Os testes usam dados sintéticos e um banco temporário `test_<POSTGRES_DB>`, criado
+e removido pelo pytest-django. O usuário de banco precisa de `CREATEDB`; o usuário
+criado pelo container local já permite isso. Uploads usam pasta temporária.
+Não aponte os testes para produção.
+
+Os leitores podem ser verificados sem PostgreSQL:
+
+```powershell
+uv run pytest tests/test_readers.py --noconftest
+```
+
+Os testes integrados verificam os quatro formatos, confirmação, preservação,
+autorização, CSRF, escape HTML, erros, rollback e JSONB físico no PostgreSQL.
+Resultados executados constam no [registro da etapa](docs/implementacao-etapa-1.md).
+
+## Organização e bibliotecas
+
+```text
+apps/core/                 Página pública, login/logout e layout
+apps/etl/                  Models, formulários e views de importação
+apps/etl/services/         Pré-validação e persistência transacional
+apps/etl/services/readers/ CSV, JSON e Excel limitados e pré-validados
+apps/dashboard/            App reservada para as próximas etapas
+config/                   Settings, URLs, WSGI e ASGI
+templates/ e static/       HTML5, Bootstrap 5 e CSS local
+tests/                    Testes sintéticos unitários e integrados
+docs/                     Contrato, registro da etapa e planejamento preservado
+```
+
+| Biblioteca/ferramenta | Uso nesta etapa |
+|---|---|
+| Django 5.2 LTS | MVT, ORM, migrations, autenticação, CSRF e Admin |
+| pandas | Representação tabular `dtype=object`, sem limpeza ou inferência de IDs |
+| psycopg 3 | Conexão PostgreSQL e JSONB via `models.JSONField` |
+| openpyxl / xlrd | Leitura XLSX / XLS sem execução de fórmulas |
+| `csv` / `json` / `hashlib` | Estrutura CSV/JSON e SHA-256, biblioteca padrão |
+| defusedxml | Proteção do parser XML das planilhas |
+| python-dotenv | Configuração por `.env` sem versionar segredos |
+| pytest / pytest-django | Testes unitários e integrados |
+| xlwt (desenvolvimento) | Geração de XLS sintético para testes |
+| Ruff (desenvolvimento) | Análise estática e formatação |
+| uv / Docker Compose | Ambiente reprodutível e PostgreSQL 17 local |
+| Bootstrap 5 / CSS local | Interface responsiva, com CSS local para uso sem CDN |
+
+Relacionamento inicial: **usuário → ArquivoImportado → ExecucaoETL → RegistroBruto**.
+Arquivos e execuções também registram o usuário responsável. O original usa
+`FileField` privado; os valores brutos usam JSONB. Não há tabelas de clientes tratados
+nem auditoria de alterações nesta etapa.
+
+## Planejamento preservado
+
+Os documentos abaixo continuam sendo propostas do sistema completo; referências a
+funcionalidades futuras ou à situação anterior à implementação têm esse contexto.
 
 | Documento | Conteúdo |
 |---|---|
-| [Análise e validações](docs/analise-validacoes.md) | Regras por coluna, padronização, validação de CEP e bairro, condições de revisão |
-| [Arquitetura proposta](docs/arquitetura-proposta.md) | Componentes e camadas lógicas | 
-| [Modelagem e fluxo ETL](docs/modelagem-dados-e-fluxo-etl.md) | Seis entidades, relacionamentos, processamento, auditoria e revisão |
-| [Decisões técnicas](docs/decisoes-tecnicas.md) | ADRs e justificativas das tecnologias |
-| [Plano de testes](docs/plano-de-testes.md) | Cenários funcionais, de dados, API e segurança |
-| [Orientações para dados](data/README.md) | Cuidados com amostras, uploads e versionamento |
+| [Análise e validações](docs/analise-validacoes.md) | Matriz de validações e regras futuras |
+| [Arquitetura proposta](docs/arquitetura-proposta.md) | Componentes e camadas lógicas |
+| [Modelagem e fluxo ETL](docs/modelagem-dados-e-fluxo-etl.md) | Modelo completo e auditoria futura |
+| [Decisões técnicas](docs/decisoes-tecnicas.md) | ADRs do planejamento |
+| [Plano de testes](docs/plano-de-testes.md) | Cenários do sistema completo |
+| [Orientações para dados](data/README.md) | Cuidados com amostras e versionamento |
 
-## Diretrizes já acordadas
-
-- **Página institucional pública**; upload, ETL, auditoria, exportações e revisão exigem autenticação.
-- **Correções seguras automáticas**; conflitos ou ambiguidades passam por aprovação/rejeição.
-- **Preservação dos arquivos e valores originais**, com auditoria por alteração.
-- **CEP como referência de enriquecimento de bairro**, usando ViaCEP e BrasilAPI como alternativa; conflitos não são sobrescritos silenciosamente.
-- **Datas na apresentação brasileira** (`DD/MM/AAAA`), com `DATE` no banco e horário de Brasília na auditoria.
-- **Desenvolvimento local primeiro**: Django, pandas e PostgreSQL com Docker; Render + Supabase planejados para etapa posterior.
-- **Camadas lógicas Landing/Bronze/Silver/Gold** sem exigir data warehouse/data lake completo.
-
-## Organização do trabalho
-
-A equipe deve revisar a [matriz de validações](docs/analise-validacoes.md) antes de codificar e registrar mudanças de regras por Pull Request. As tarefas futuras poderão ser acompanhadas em GitHub Issues.
-
-## Segurança e responsabilidade
-
-Não versionar `.env`, senhas, bancos locais, arquivos enviados por usuários nem dados reais sem autorização. A amostra do desafio não foi incluída nesta etapa. Os testes de APIs externas devem utilizar mocks para garantir execução local reproduzível.
-
-## Tecnologias
-
-![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white) ![Django](https://img.shields.io/badge/Django-092E20?style=for-the-badge&logo=django&logoColor=white) ![uv](https://img.shields.io/badge/uv-DE5FE9?style=for-the-badge&logo=uv&logoColor=white) ![pandas](https://img.shields.io/badge/pandas-150458?style=for-the-badge&logo=pandas&logoColor=white) ![openpyxl](https://img.shields.io/badge/openpyxl-228B22?style=for-the-badge&logoColor=white) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white) ![Chart.js](https://img.shields.io/badge/Chart.js-FF6384?style=for-the-badge&logo=chartdotjs&logoColor=white) ![Bootstrap](https://img.shields.io/badge/Bootstrap-7952B3?style=for-the-badge&logo=bootstrap&logoColor=white) ![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white) ![VS Code](https://img.shields.io/badge/VS%20Code-007ACC?style=for-the-badge&logo=visualstudiocode&logoColor=white) ![Windows](https://img.shields.io/badge/Windows-0078D4?style=for-the-badge&logo=windows11&logoColor=white) ![PowerShell](https://img.shields.io/badge/PowerShell-5391FE?style=for-the-badge&logo=powershell&logoColor=white)
-
-> **Stack planejada:** estas tecnologias integram a arquitetura proposta; a implementação ainda não foi iniciada.
-
-**Ferramentas complementares:** xlrd para arquivos XLS, pytest/pytest-django para testes e JSON/CSV com bibliotecas padrão do Python.
+A próxima etapa poderá implementar limpeza e validação cadastral com histórico de
+alterações, seguida de enriquecimento e revisão humana. Exige planejamento próprio.
