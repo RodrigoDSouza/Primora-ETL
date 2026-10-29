@@ -39,6 +39,8 @@ Regras:
 - Não acoplar o DataFrame ao cliente HTTP: encapsular consultas por interface/serviço para testes com respostas simuladas.
 - Consultas externas não são requisito de execução de testes unitários. Respeitar limites e política de uso dos provedores, com mecanismos para evitar requisições em massa.
 
+**Regra de detalhamento aprovada:** manter subdivisões como Guará I, Guará II, Taguatinga Norte/Sul e Norte/Sul (Águas Claras) em `bairro_padronizado`, e gerar `bairro_agrupamento` para indicadores consolidados. Não remover genericamente Norte/Sul/I/II. Comparar o detalhamento antes de criar pendências, considerando retornos genéricos de API como validação parcial; consultar [ADR-010](adr-010-hierarquia-bairros-dashboard.md).
+
 ## 3. Política de bairro
 
 ### 3.1 Normalização local
