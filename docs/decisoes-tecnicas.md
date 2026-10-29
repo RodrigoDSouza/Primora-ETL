@@ -16,6 +16,8 @@ Atualização: 29/10/2026. Sujeito a revisão conjunta.
 
 | 011 | Preparar ETL para bases futuras, com CNPJ numérico e alfanumérico de 14 caracteres e validação oficial dos dígitos verificadores | Evita acoplamento ao CSV inicial e atende à evolução do CNPJ; [regras detalhadas](etl-transformacao-demais-colunas.md) |
 
+| 012 | Contrato inicial: quatro formatos, onze colunas de entrada em qualquer ordem, valores vazios permitidos com alertas, colunas extras preservadas no bruto, ausência de colunas bloqueia execução, JSON array de objetos e Excel uma aba selecionada | Evita rejeitar registros por inconsistências de dados, preservando controle sobre o formato do arquivo; [contrato](contrato-importacao-arquivos.md) |
+
 ## Escolhas de bibliotecas
 - pandas: limpeza e integração tabular.
 - openpyxl: XLSX; xlrd: XLS legado; csv e json da biblioteca padrão conforme leitura/validação necessária.
