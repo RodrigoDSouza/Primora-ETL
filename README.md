@@ -37,6 +37,10 @@ A equipe deve revisar a [matriz de validações](docs/analise-validacoes.md) ant
 
 Não versionar `.env`, senhas, bancos locais, arquivos enviados por usuários nem dados reais sem autorização. A amostra do desafio não foi incluída nesta etapa. Os testes de APIs externas devem utilizar mocks para garantir execução local reproduzível.
 
-## Tecnologias propostas
+## Tecnologias
 
-Python, Django, pandas, PostgreSQL, Docker Compose, openpyxl (XLSX), xlrd (XLS), pytest e frontend com Bootstrap/Chart.js. São escolhas de planejamento, sujeitas à validação pela dupla e pelo enunciado.
+![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white) ![Django](https://img.shields.io/badge/Django-092E20?style=for-the-badge&logo=django&logoColor=white) ![uv](https://img.shields.io/badge/uv-DE5FE9?style=for-the-badge&logo=uv&logoColor=white) ![pandas](https://img.shields.io/badge/pandas-150458?style=for-the-badge&logo=pandas&logoColor=white) ![openpyxl](https://img.shields.io/badge/openpyxl-228B22?style=for-the-badge&logoColor=white) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white) ![Chart.js](https://img.shields.io/badge/Chart.js-FF6384?style=for-the-badge&logo=chartdotjs&logoColor=white) ![Bootstrap](https://img.shields.io/badge/Bootstrap-7952B3?style=for-the-badge&logo=bootstrap&logoColor=white) ![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white) ![VS Code](https://img.shields.io/badge/VS%20Code-007ACC?style=for-the-badge&logo=visualstudiocode&logoColor=white) ![Windows](https://img.shields.io/badge/Windows-0078D4?style=for-the-badge&logo=windows11&logoColor=white) ![PowerShell](https://img.shields.io/badge/PowerShell-5391FE?style=for-the-badge&logo=powershell&logoColor=white)
+
+> **Stack planejada:** estas tecnologias integram a arquitetura proposta; a implementação ainda não foi iniciada.
+
+**Ferramentas complementares:** xlrd para arquivos XLS, pytest/pytest-django para testes e JSON/CSV com bibliotecas padrão do Python.
