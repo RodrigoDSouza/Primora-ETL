@@ -39,6 +39,9 @@ O desafio fornece `clientes_distribuidora_vetor.csv`, com 47 registros fictício
 - Se a API não retornar bairro, houver CEP genérico, indisponibilidade ou contradição geográfica: não inferir nem sobrescrever.
 - Resposta da API é evidência, não garantia absoluta de verdade cadastral. Guardar fonte e data da consulta.
 
+## Regra analítica de bairro — ADR-010
+Preservar a forma geográfica detalhada (`Guará I`, `Guará II`, `Taguatinga Sul`, `Norte (Águas Claras)` etc.) em `bairro_padronizado` e derivar `bairro_agrupamento` (`Guará`, `Taguatinga`, `Águas Claras`) para os gráficos. Não apagar subdivisões nem deduzir uma subdivisão ausente. Conflitos com CEP são revisados; retornos genéricos da API não justificam perda do detalhe. [Decisão e testes](adr-010-hierarquia-bairros-dashboard.md).
+
 ## Padrões brasileiros
 - CEP: persistir como texto com 8 dígitos; exibir `00000-000`.
 - Data: persistir como DATE; exibir e exportar `DD/MM/AAAA`.
