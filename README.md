@@ -18,6 +18,7 @@ Desenvolver uma aplicação web para importar cadastros de clientes em **CSV, XL
 | [Arquitetura proposta](docs/arquitetura-proposta.md) | Componentes e camadas lógicas | 
 | [Modelagem e fluxo ETL](docs/modelagem-dados-e-fluxo-etl.md) | Seis entidades, relacionamentos, processamento, auditoria e revisão |
 | [Decisões técnicas](docs/decisoes-tecnicas.md) | ADRs e justificativas das tecnologias |
+| [Hierarquia de bairros no dashboard — ADR-010](docs/adr-010-hierarquia-bairros-dashboard.md) | Bairro detalhado e agrupamento comercial, sem perder Norte/Sul/I/II |
 | [Plano de testes](docs/plano-de-testes.md) | Cenários funcionais, de dados, API e segurança |
 | [Orientações para dados](data/README.md) | Cuidados com amostras, uploads e versionamento |
 
