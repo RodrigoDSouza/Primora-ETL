@@ -122,7 +122,9 @@ def prevalidate(*, arquivo_id, user, sheet_name=None):
 def confirm_import(*, arquivo_id, user):
     arquivo = _locked_file(arquivo_id, user)
     if arquivo.status_validacao == ArquivoImportado.Status.IMPORTADO:
-        return arquivo.execucoes.get(status=ExecucaoETL.Status.CONCLUIDO)
+        return arquivo.execucoes.get(
+            tipo=ExecucaoETL.Tipo.IMPORTACAO, status=ExecucaoETL.Status.CONCLUIDO
+        )
     if arquivo.status_validacao != ArquivoImportado.Status.VALIDO:
         raise ImportValidationError(
             "Conclua a pré-validação do arquivo antes de confirmar a importação."

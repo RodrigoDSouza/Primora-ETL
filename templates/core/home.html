@@ -6,7 +6,7 @@
     <div class="hero-copy">
       <span class="eyebrow"><span class="status-dot" aria-hidden="true"></span> IMPORTAÇÃO E RASTREABILIDADE</span>
       <h1>Cada dado tem<br>uma <span>origem.</span></h1>
-      <p class="hero-description">Receba seus cadastros em um só lugar, confira a estrutura e preserve cada registro original. Uma base confiável para as próximas etapas do tratamento de dados.</p>
+      <p class="hero-description">Receba seus cadastros em um só lugar, preserve cada registro original e trate os campos com regras locais. Compare os resultados e acompanhe cada alteração auditada.</p>
       <div class="hero-actions">
         {% if user.is_authenticated %}
           <a class="button button-primary" href="{% url 'etl:upload' %}">Importar arquivo <span aria-hidden="true">→</span></a>
@@ -18,7 +18,7 @@
       <p class="hero-note">CSV, XLS, XLSX e JSON <span aria-hidden="true">·</span> Acesso autenticado</p>
     </div>
     <div class="pipeline-card" aria-label="Etapas da importação">
-      <div class="pipeline-header"><span class="mini-label">DO ARQUIVO AO REGISTRO</span><span class="tag">Etapa 1</span></div>
+      <div class="pipeline-header"><span class="mini-label">DO ARQUIVO AO REGISTRO</span><span class="tag">Importação</span></div>
       <div class="pipeline-source"><span class="file-symbol" aria-hidden="true">↥</span><div><strong>Seu arquivo original</strong><span>Preservado, sem alterações</span></div><span class="pipeline-check" aria-hidden="true">✓</span></div>
       <div class="pipeline-connector" aria-hidden="true"></div>
       <div class="pipeline-source"><span class="file-symbol" aria-hidden="true">≡</span><div><strong>Estrutura conferida</strong><span>11 colunas obrigatórias</span></div><span class="pipeline-check" aria-hidden="true">✓</span></div>
@@ -44,7 +44,7 @@
     <div class="trust-items">
       <div><span aria-hidden="true">↳</span><p><strong>Original preservado</strong>Arquivo e valores recebidos ficam disponíveis para consulta, com identificação de origem.</p></div>
       <div><span aria-hidden="true">↳</span><p><strong>Acesso individual</strong>Cada usuário acessa seus próprios arquivos e registros em uma área autenticada.</p></div>
-      <div><span aria-hidden="true">↳</span><p><strong>Escopo transparente</strong>Esta etapa recebe e armazena os dados. Limpeza, enriquecimento e indicadores serão desenvolvidos depois.</p></div>
+      <div><span aria-hidden="true">↳</span><p><strong>Escopo transparente</strong>Importação, tratamento local e auditoria estão disponíveis. Enriquecimento externo e revisão humana serão desenvolvidos nas próximas etapas.</p></div>
     </div>
   </div>
 </section>

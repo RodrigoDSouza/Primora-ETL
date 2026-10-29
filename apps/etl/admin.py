@@ -1,6 +1,13 @@
 from django.contrib import admin
 
-from .models import ArquivoImportado, ExecucaoETL, RegistroBruto
+from .models import (
+    AlteracaoAuditada,
+    ArquivoImportado,
+    ClienteTratado,
+    ExecucaoETL,
+    RegistroBruto,
+    ResultadoValidacao,
+)
 
 
 class ReadOnlyImportAdmin(admin.ModelAdmin):
@@ -34,8 +41,17 @@ class ArquivoImportadoAdmin(ReadOnlyImportAdmin):
 
 @admin.register(ExecucaoETL)
 class ExecucaoETLAdmin(ReadOnlyImportAdmin):
-    list_display = ("id", "arquivo", "usuario", "status", "total_linhas", "iniciado_em")
-    list_filter = ("status",)
+    list_display = (
+        "id",
+        "arquivo",
+        "usuario",
+        "tipo",
+        "status",
+        "total_linhas",
+        "versao_regras",
+        "iniciado_em",
+    )
+    list_filter = ("tipo", "status")
 
 
 @admin.register(RegistroBruto)
@@ -43,3 +59,21 @@ class RegistroBrutoAdmin(ReadOnlyImportAdmin):
     list_display = ("id", "execucao", "numero_linha", "status_leitura")
     list_select_related = ("execucao", "execucao__arquivo")
     list_filter = ("status_leitura",)
+
+
+@admin.register(ClienteTratado)
+class ClienteTratadoAdmin(ReadOnlyImportAdmin):
+    list_display = ("id_cliente", "execucao", "status_cnpj", "status_qualidade", "processado_em")
+    list_filter = ("status_qualidade", "status_cnpj", "status_cep")
+
+
+@admin.register(AlteracaoAuditada)
+class AlteracaoAuditadaAdmin(ReadOnlyImportAdmin):
+    list_display = ("cliente", "execucao", "campo", "codigo_regra", "versao_regra", "criado_em")
+    list_filter = ("campo", "codigo_regra", "versao_regra")
+
+
+@admin.register(ResultadoValidacao)
+class ResultadoValidacaoAdmin(ReadOnlyImportAdmin):
+    list_display = ("cliente", "execucao", "campo", "codigo_regra", "severidade")
+    list_filter = ("campo", "severidade", "codigo_regra")

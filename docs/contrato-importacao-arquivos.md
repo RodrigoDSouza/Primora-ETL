@@ -1,9 +1,10 @@
 # Contrato de importação de arquivos — Primora ETL
 
-**Versão:** 1.1 | **Data:** 29/10/2026
+**Versão:** 1.2 | **Data:** 29/10/2026
 
-**Estado:** importação bruta implementada na Etapa 1; requisitos aprovados para
-tratamento, validação cadastral e auditoria por campo ainda planejados.
+**Estado:** importação bruta (Etapa 1), tratamento local, validação matemática e
+auditoria por campo (Etapa 2) implementados. Integrações externas, revisão humana
+e dashboard completo permanecem planejados.
 
 ## Objetivo e situação da entrega
 
@@ -13,9 +14,10 @@ Receber cadastros atuais e futuros em CSV, XLS, XLSX e JSON no esquema lógico d
 os limites operacionais configuráveis descritos abaixo.
 
 Na Etapa 1 estão disponíveis autenticação, upload privado, pré-validação estrutural,
-confirmação, persistência bruta no PostgreSQL e prévia. Limpeza com pandas,
-validação matemática de CNPJ, enriquecimento, revisão humana, auditoria de
-alterações e dashboard são requisitos das próximas etapas.
+confirmação, persistência bruta no PostgreSQL e prévia. Na Etapa 2, o usuário inicia
+separadamente o tratamento local com pandas, recebe alertas e consulta alterações
+auditadas e indicadores por execução. Nenhuma API é consultada. Detalhes, formatos
+de datas e referências locais estão no [registro da Etapa 2](implementacao-etapa-2.md).
 
 Este contrato consolida a especificação aprovada na `main` e o comportamento
 existente em `dev-rodrigo`. Quando houver diferença, a implementação atual e o
@@ -25,7 +27,7 @@ requisito aprovado pendente são identificados explicitamente.
 
 As 11 colunas são obrigatórias no arquivo, em qualquer ordem:
 
-| Coluna | Tipo canônico previsto | Pode estar vazia na linha? | Uso no tratamento planejado |
+| Coluna | Tipo canônico previsto | Pode estar vazia na linha? | Uso no tratamento |
 |---|---|---|---|
 | `id_cliente` | texto | Sim | Identificação dentro do lote; alerta se ausente |
 | `razao_social` | texto | Sim | Nome do cliente; alerta de qualidade se ausente |
@@ -46,12 +48,15 @@ As 11 colunas são obrigatórias no arquivo, em qualquer ordem:
 - Cabeçalhos vazios (`""`), duplicados exatos ou colunas obrigatórias ausentes
   recusam a estrutura. Não há dedução de nomes por IA ou correspondência aproximada.
 - Campos vazios e registros inteiramente vazios são preservados, sem alertas de
-  qualidade por linha nesta etapa. Arquivo sem registros é recusado explicitamente.
+  qualidade por linha na pré-validação. Ao tratar na Etapa 2, ausências essenciais
+  geram alertas sem excluir a linha. Arquivo sem registros é recusado explicitamente.
 - Colunas adicionais e a ordem recebida são preservadas no bruto e nos metadados.
-  Não há tabelas tratadas nas quais essas colunas possam ser incluídas automaticamente.
-- Os valores não recebem trim, mudança de caixa, limpeza ou validação cadastral.
+  Na Etapa 2, as colunas extras continuam no bruto e não são copiadas automaticamente
+  para `ClienteTratado`.
+- Na leitura bruta, os valores não recebem trim, mudança de caixa, limpeza ou validação cadastral.
   CSV mantém texto; Excel/JSON podem preservar tipos nativos nos campos que não
-  são identificadores, conforme a seção 2.
+  são identificadores, conforme a seção 2. O tratamento posterior mantém o bruto
+  intacto e audita os valores normalizados em estruturas separadas.
 - `numero_linha` é a posição do registro, a partir de 1 após o cabeçalho; não é a
   linha física de um CSV com campos multilinha.
 
@@ -193,14 +198,14 @@ equivalem a um benchmark de capacidade.
 
 ## 4. Erros estruturais e inconsistências de dados
 
-| Classe | Exemplo | Etapa 1 | Requisito das próximas etapas |
+| Classe | Exemplo | Comportamento entregue | Pendente |
 |---|---|---|---|
-| Falha de arquivo | Corrompido, falso XLSX, conteúdo não tabular, limite excedido | Recusar estrutura/importação; quando salvo, conservar original privado com status inválido | Manter proteção e tratamento seguro |
-| Falha de esquema | Coluna ausente, cabeçalho duplicado, JSON sem objetos | Bloquear confirmação e informar o motivo | Aplicar também normalização aprovada de cabeçalhos e contrato JSON alvo |
-| Falha de linha/campo | CNPJ com DV incorreto, CEP vazio, telefone inválido, data impossível | Preservar valor e linha sem validar qualidade | Registrar alertas, manter linha e processar outros campos |
-| Divergência semântica | Taguatinga Sul versus CEP que aponta Taguatinga Norte | Preservar o recebido; não consultar nem comparar | Criar pendência, sem mudança silenciosa |
-| Falha de fonte externa | Timeout ViaCEP, BrasilAPI ou IBGE | Não há consultas externas | Continuar com dados locais; registrar `nao_verificado`, não `inexistente` |
-| Erro técnico na carga | Falha ao persistir registros | Desfazer lote bruto, registrar execução falha e mensagem segura quando possível | Evitar resultados parciais incoerentes também no tratamento |
+| Falha de arquivo | Corrompido, falso XLSX, conteúdo não tabular, limite excedido | Recusar estrutura/importação; quando salvo, conservar original privado com status inválido | Manter proteção em novas funcionalidades |
+| Falha de esquema | Coluna ausente, cabeçalho duplicado, JSON sem objetos | Bloquear confirmação e informar o motivo | Normalização aprovada de cabeçalhos e contrato JSON alvo |
+| Falha de linha/campo | CNPJ com DV incorreto, CEP vazio, telefone inválido, data impossível | Importar bruto; no tratamento, registrar alertas e manter todas as linhas | Enriquecimento e regras de revisão humana |
+| Divergência semântica | Taguatinga Sul versus CEP que aponta Taguatinga Norte | Sem consulta/comparação externa; conservar detalhe geográfico local | Criar pendência diante de evidência externa, sem mudança silenciosa |
+| Falha de fonte externa | Timeout ViaCEP, BrasilAPI ou IBGE | Nenhuma consulta externa nas Etapas 1 e 2 | Continuar com dados locais; registrar `nao_verificado`, não `inexistente` |
+| Erro técnico na carga | Falha ao persistir registros | Desfazer todo o lote da execução afetada, preservar brutos/snapshots anteriores e registrar mensagem segura quando possível | Estender a garantia às integrações futuras |
 
 Identificador numérico em Excel/JSON, tipo incompatível, número não finito ou
 caractere não suportado é erro de leitura estrutural nesta etapa; difere de um
@@ -208,12 +213,12 @@ valor textual cadastral incorreto, que permanece bruto sem validação de qualid
 
 ## 5. CNPJ legado e alfanumérico — ADR-011
 
-**Implementado:** CNPJ é preservado como texto no JSONB, inclusive zeros, letras,
+**Leitura bruta (Etapa 1):** CNPJ é preservado como texto no JSONB, inclusive zeros, letras,
 máscara, caixa e espaços recebidos. Não há validação estrutural do CNPJ nem de DV.
 Mesmo um texto com letra nas posições finais permanece bruto; não há alerta
 cadastral ou bloqueio por esse motivo na Etapa 1.
 
-**Regras aprovadas para o tratamento, ainda não implementadas:**
+**Tratamento local implementado na Etapa 2:**
 
 - Guardar como texto `VARCHAR(14)` no tratado; nunca converter para inteiro.
 - Remover somente máscara permitida, conservar zeros e converter letras para maiúsculas.
@@ -225,21 +230,34 @@ cadastral ou bloqueio por esse motivo na Etapa 1.
 - DV inválido não bloqueia o arquivo, não exclui a linha e não é corrigido por adivinhação.
 - Não afirmar resultados da amostra sem teste reproduzível e conferência dos 47 valores.
 
+O cálculo usa os valores ASCII menos 48 e módulo 11, conforme o
+[manual técnico oficial](https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/publicacoes/documentos-tecnicos/cnpj/manual-dv-cnpj.pdf).
+Os estados persistidos são `valido` (matematicamente válido), `estrutura_invalida`,
+`verificador_invalido` e `ausente`. Um CNPJ estruturalmente inválido que excede
+14 caracteres fica nulo no tratado, com alerta; o valor original é conservado no
+bruto e na auditoria, sem truncar. CNPJs fictícios com DV incorreto são mantidos.
+
 Referência da especificação: [Receita Federal — CNPJ alfanumérico](https://www.gov.br/receitafederal/pt-br/acesso-a-informacao/acoes-e-programas/programas-e-atividades/cnpj-alfanumerico).
 Ver também [decisões técnicas](decisoes-tecnicas.md) e [regras das nove colunas](etl-transformacao-demais-colunas.md).
 
-## 6. Qualidade por coluna — requisitos aprovados, planejados
+## 6. Qualidade por coluna — entrega local e requisitos futuros
 
-- Correções determinísticas automáticas com auditoria antes/depois/regra/fonte.
-- Divergências externas e ambiguidades para aprovação/rejeição.
+- Implementado: correções determinísticas locais com auditoria antes/depois/regra/versão.
+  A única fonte nesta etapa são regras/referências locais versionadas.
+- Planejado: divergências externas e ambiguidades para aprovação/rejeição humana.
 - Bairro detalhado preservando Norte/Sul/I/II; agrupamento comercial de Águas Claras,
   Taguatinga, Guará, Vicente Pires e outras localidades, sem apagar o detalhe.
 - Sem restringir cidade/UF a Brasília/DF em arquivos futuros.
-- Datas tratadas em `DATE`, apresentação `DD/MM/AAAA` e horário da auditoria em
+- Implementado: datas tratadas em `DATE`, apresentação `DD/MM/AAAA` e horário da auditoria em
   `America/Sao_Paulo`. Isso não altera o valor bruto nem sua serialização atual.
 - CNPJ, CEP, telefone e `id_cliente` como texto, sem perda de zeros ou letras.
-- Enriquecimento de CEP/bairro com ViaCEP, BrasilAPI como alternativa e coerência
+- Planejado: enriquecimento de CEP/bairro com ViaCEP, BrasilAPI como alternativa e coerência
   geográfica; conflitos não são sobrescritos silenciosamente. Integrações usam mocks nos testes.
+
+A Etapa 2 aplica referências locais explícitas para UFs, grafias conhecidas de
+cidades e equivalências geográficas. O agrupamento não afirma equivalência
+administrativa entre bairro e região; fora de contexto confiável, preserva o nome.
+CEP com formato válido permanece `formato_valido_nao_consultado`, sem comprovar existência.
 
 Detalhamento: [nove colunas](etl-transformacao-demais-colunas.md),
 [CEP e bairro](etl-transformacao-cep-bairro.md),
@@ -248,36 +266,50 @@ e [análise de validações](analise-validacoes.md).
 
 ## 7. Rastreabilidade, auditoria, idempotência e dashboard
 
-**Implementado:** vínculo entre arquivo, hash, autor, upload, execução, horários,
+**Importação (Etapa 1):** vínculo entre arquivo, hash, autor, upload, execução, horários,
 status e posição/valores de cada registro bruto. Confirmar novamente o mesmo
 `ArquivoImportado` não duplica a carga. Falha de persistência desfaz o lote e permite
-nova tentativa; após conclusão não há reprocessamento pela interface atual.
+nova tentativa. A confirmação da importação bruta continua idempotente após o tratamento.
 
 Um novo upload, mesmo com bytes idênticos, cria outra entrada independente e pode
-ser confirmado separadamente. A Etapa 1 não consolida clientes entre uploads.
+ser confirmado separadamente. Não há consolidação de clientes entre uploads.
 
-**Requisitos aprovados para as próximas etapas:**
+**Tratamento e auditoria entregues na Etapa 2:**
 
-- Rastrear arquivo, execução, linha, campo, original, normalizado, status,
-  regra/versão, fonte, usuário decisor e timestamps em auditoria por alteração.
-- Reprocessamento intencional gera nova execução rastreada. A visão principal
-  deve filtrar execução ou seguir política explícita de consolidação, sem somar
-  execuções como se fossem novos clientes.
+- Cada tratamento tem `tipo=tratamento`, origem na importação bruta e versão de regras.
+  Gera clientes, alertas e alterações próprios, sem modificar os registros brutos.
+- A auditoria registra execução, registro bruto, cliente, campo, valor original,
+  valor tratado, regra, versão e instante. Validação não implica alteração do valor.
+- Reprocessamento explícito cria snapshot novo e conserva os anteriores. O formulário
+  referencia a última execução vista; seu reenvio retorna a rodada já criada.
+  Bloqueio transacional serializa solicitações concorrentes do mesmo arquivo.
+- Resultados e indicadores pertencem à execução selecionada. Falha técnica desfaz
+  todo o lote novo; alertas de qualidade não interrompem o tratamento.
+- Bairro de agrupamento é derivado e persistido no snapshot para não reclassificar
+  silenciosamente o histórico quando o dicionário mudar.
+
+**Requisitos ainda planejados:**
+
+- Estender a auditoria existente a propostas, fontes externas, usuário decisor
+  e decisões humanas, mantendo arquivo, execução, linha, campo, valores,
+  status, regra/versão e timestamps rastreáveis.
+- Consolidação entre importações, quando necessária, exigirá política explícita;
+  não somar execuções como se fossem novos clientes.
 - Indicador de **cadastros** é contagem de linhas tratadas. **Empresas únicas** exige
   identidade confiável e não equivale automaticamente a CNPJ matematicamente válido.
 - Indicadores de qualidade incluem linhas lidas/tratadas, alertas por campo,
   correções, pendências, CEP não encontrado, API indisponível, validade matemática
   de CNPJ e formatos importados.
 
-Rastreabilidade da entrada não equivale à auditoria por campo: modelos de clientes
-tratados, alterações auditadas, revisão humana e dashboard ainda não estão disponíveis.
+Clientes tratados, alterações auditadas e resultados de validação estão disponíveis.
+Revisão humana, fonte externa e dashboard analítico completo continuam pendentes.
 
 ## 8. Testes de aceite e cobertura
 
 Os códigos da especificação aprovada foram preservados. A coluna de cobertura
 distingue a entrega atual dos cenários futuros, sem atribuir execução a testes planejados.
 
-| Código | Cenário e resultado aprovado | Cobertura na Etapa 1 |
+| Código | Cenário e resultado aprovado | Cobertura nas Etapas 1 e 2 |
 |---|---|---|
 | IMP-01 | CSV `;`, 11 cabeçalhos em qualquer ordem, leitura como texto | Implementada para nomes exatos |
 | IMP-02 | CSV `,` configurado explicitamente | Implementada |
@@ -289,18 +321,18 @@ distingue a entrega atual dos cenários futuros, sem atribuir execução a teste
 | IMP-08 | Coluna extra preservada e informada | Implementada |
 | IMP-09 | Cabeçalho duplicado bloqueia até correção | Implementada para duplicados exatos; após normalização ainda pendente |
 | IMP-10 | Colunas em ordem diferente são aceitas | Implementada |
-| IMP-11 | CNPJ numérico com DV inválido mantém linha e gera alerta | Preservação textual disponível; validação/alerta planejados |
-| IMP-12 | CNPJ alfanumérico com DV correto é validado matematicamente | Preservação textual disponível; cálculo de DV planejado |
-| IMP-13 | Letra nos dois DVs gera estrutura inválida, sem parar lote | Preservação textual disponível; sinalização planejada |
+| IMP-11 | CNPJ numérico com DV inválido mantém linha e gera alerta | Implementada na Etapa 2 |
+| IMP-12 | CNPJ alfanumérico com DV correto é validado matematicamente | Implementada na Etapa 2 com vetor oficial independente |
+| IMP-13 | Letra nos dois DVs gera estrutura inválida, sem parar lote | Implementada na Etapa 2 |
 | IMP-14 | Arquivo perigoso, corrompido ou acima do limite é recusado | Cobertura das verificações estruturais e limites atuais, sem execução de conteúdo |
 | IMP-15 | Falha ViaCEP/BrasilAPI mantém linha e identifica indisponibilidade | Planejada; sem integração externa nesta etapa |
-| IMP-16 | Reprocessamento mantém histórico sem inflar indicadores | Confirmação repetida idempotente coberta; reprocessamento/consolidação/indicadores planejados |
+| IMP-16 | Reprocessamento mantém histórico sem inflar indicadores | Snapshots e indicadores por execução implementados; consolidação entre uploads planejada |
 | IMP-17 | Arquivo só com cabeçalho/sem linhas é informado como vazio | Implementada; sem criar registros fictícios |
 
-O [registro da Etapa 1](implementacao-etapa-1.md) documenta a execução anterior de
-97 testes, com PostgreSQL real, incluindo integridade, autorização, CSRF, escape
-HTML, rollback e JSONB. Esta resolução documental de conflitos não reexecuta a suíte.
-Os cenários futuros permanecem no [plano de testes](plano-de-testes.md).
+O [registro da Etapa 1](implementacao-etapa-1.md) documenta seus 97 testes.
+O [registro da Etapa 2](implementacao-etapa-2.md) reúne os resultados da regressão
+e dos testes locais, de auditoria, concorrência e reprocessamento. Os cenários
+futuros permanecem no [plano de testes](plano-de-testes.md).
 
 ## 9. Decisões adiadas e limites de escopo
 
@@ -310,5 +342,5 @@ Os cenários futuros permanecem no [plano de testes](plano-de-testes.md).
 - Definir limite definitivo de upload após avaliação de memória/desempenho.
 - Definir retenção/eliminação dos originais e volume máximo histórico.
 - Aprovar catálogo de equivalências de bairros e vendedores.
-- Implementar tratamento, auditoria por campo, revisão, dashboard e exportação.
+- Implementar enriquecimento externo, revisão humana, dashboard completo e exportação.
 - Planejar filas e hospedagem Render/Supabase em etapas próprias.

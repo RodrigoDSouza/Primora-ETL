@@ -49,3 +49,8 @@ class SheetSelectionForm(forms.Form):
     def __init__(self, *args, sheet_names, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["aba"].choices = [(name, name) for name in sheet_names]
+
+
+class ProcessForm(forms.Form):
+    reprocessar = forms.BooleanField(required=False, widget=forms.HiddenInput)
+    execucao_anterior = forms.UUIDField(required=False, widget=forms.HiddenInput)

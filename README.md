@@ -1,15 +1,18 @@
 # Primora ETL
 
 **Projeto integrador — Python, Django, pandas e qualidade de dados**  
-**Entrega:** 15/11/2026 · **Etapa atual:** fundação e importação de dados brutos
+**Entrega:** 15/11/2026 · **Etapa atual:** tratamento local e auditoria de dados (Etapa 2)
 
 Aplicação Django com página pública, autenticação nativa e importação privada de
 cadastros em **CSV, XLS, XLSX e JSON**. O usuário recebe a pré-validação das 11
 colunas, confirma a importação e consulta uma prévia. O arquivo original, seu hash
 SHA-256 e os registros brutos são preservados no disco privado e no PostgreSQL.
+Após importar, é possível tratar as 11 colunas com pandas, consultar alertas por
+campo, comparar bruto/tratado e inspecionar alterações com regra e versão.
 
-Limpeza, validação cadastral de CNPJ, ViaCEP/IBGE, aprovação de correções, dashboard
-analítico e hospedagem pertencem às próximas etapas. Não são executados nesta versão.
+A validação de CNPJ é matemática, numérica e alfanumérica; não verifica existência
+nem situação cadastral. ViaCEP, BrasilAPI, IBGE, aprovação humana, dashboard completo
+e hospedagem permanecem para etapas futuras. O tratamento não faz consultas externas.
 
 ## Pré-requisitos
 
@@ -84,6 +87,9 @@ Se o Windows reservar a porta `8000`, use
 4. Confira linhas, colunas e mensagens. Erros estruturais impedem a confirmação.
 5. Clique em **Confirmar importação** para persistir os registros brutos.
 6. Veja até 20 registros na prévia ou baixe o original pelo link protegido.
+7. Abra **Tratar dados / Consultar tratamento** e clique em **Iniciar tratamento**.
+8. Confira indicadores, comparação por campo, alertas e alterações auditadas.
+   A consulta tem 25 registros por página e histórico selecionável por execução.
 
 Para experimentar, use [data/samples/clientes_exemplo.csv](data/samples/clientes_exemplo.csv),
 com dois registros sintéticos. Ele não é a amostra original do desafio.
@@ -102,8 +108,45 @@ codificação e limites. Use dados sintéticos nas demonstrações.
 
 Uploads usam nomes aleatórios em `data/private_uploads/` (ou `PRIVATE_UPLOAD_ROOT`),
 sem URL pública. Detalhe, confirmação, seleção de aba e download filtram o proprietário.
-Administradores autorizados inspecionam metadados, execuções e registros pelo Admin,
-sem editá-los ou excluí-los. A prévia usa escape HTML e o download é um anexo binário.
+Administradores autorizados inspecionam metadados, execuções, brutos, tratados e auditoria pelo Admin,
+sem editá-los ou excluí-los. As comparações usam escape HTML e o download é um anexo binário.
+
+## Tratamento e reprocessamento
+
+As regras locais preservam zeros nos IDs, corrigem espaços e grafias de referências
+conhecidas, validam CNPJ/telefone/e-mail/CEP/UF e interpretam datas por formatos
+explícitos. E-mails incluem domínios internacionalizados, sem DNS. Em datas
+`DD/MM/AAAA` e `DD-MM-AAAA`, a ordem é sempre brasileira; ano com dois dígitos e
+formatos desconhecidos são sinalizados, sem inversão automática de dia/mês.
+
+O bairro detalhado preserva Norte/Sul e Guará I/II; o agrupamento comercial é
+derivado de um dicionário versionado com contexto do DF. Fora da referência, o
+texto é preservado sem atribuir uma localidade por palpite. Vendedores novos são
+permitidos; não há equivalências de nomes pessoais aprovadas nesta versão.
+
+Uma inconsistência de dados gera alerta ou erro de qualidade, mantendo a linha.
+Datas impossíveis e valores que não cabem no tipo tratado (por exemplo CNPJ com
+mais de 14 caracteres) ficam nulos no tratado, com alerta e auditoria; o bruto
+continua integral. Não há correção inventada de dígitos verificadores ou de telefone.
+
+Cada tratamento é um snapshot separado, ligado à importação bruta original.
+**Reprocessar** cria uma nova execução com resultados e auditoria próprios; os
+anteriores continuam consultáveis. Reenviar a mesma solicitação não duplica a carga.
+Os indicadores sempre pertencem à execução selecionada, sem somar versões.
+Falha técnica desfaz todo o lote tratado e registra a execução falha. O processo
+é síncrono: a página recebe o resultado ao terminar, sem progresso em tempo real.
+
+Para uso administrativo no terminal local, copie o UUID do arquivo pela URL:
+
+```powershell
+uv run python manage.py tratar_importacao UUID_DO_ARQUIVO
+# Nova rodada intencional, preservando a anterior:
+uv run python manage.py tratar_importacao UUID_DO_ARQUIVO --reprocessar
+```
+
+Esse comando local usa o proprietário registrado da importação e imprime somente
+identificador, status, versão e indicadores. As telas web exigem login do proprietário.
+Regras, política de auditoria e limitações estão no [registro da Etapa 2](docs/implementacao-etapa-2.md).
 
 ## Testes e verificações
 
@@ -130,14 +173,18 @@ uv run pytest tests/test_readers.py --noconftest
 
 Os testes integrados verificam os quatro formatos, confirmação, preservação,
 autorização, CSRF, escape HTML, erros, rollback e JSONB físico no PostgreSQL.
-Resultados executados constam no [registro da etapa](docs/implementacao-etapa-1.md).
+Os testes da Etapa 2 verificam as normalizações, CNPJ oficial numérico/alfanumérico,
+persistência, auditoria, rollback, histórico e reprocessamento concorrente. Resultados
+executados constam nos registros da [Etapa 1](docs/implementacao-etapa-1.md)
+e [Etapa 2](docs/implementacao-etapa-2.md).
 
 ## Organização e bibliotecas
 
 ```text
 apps/core/                 Página pública, login/logout e layout
 apps/etl/                  Models, formulários e views de importação
-apps/etl/services/         Pré-validação e persistência transacional
+apps/etl/services/         Leitura, normalização local e persistência transacional
+apps/etl/management/       Comando administrativo de tratamento
 apps/etl/services/readers/ CSV, JSON e Excel limitados e pré-validados
 apps/dashboard/            App reservada para as próximas etapas
 config/                   Settings, URLs, WSGI e ASGI
@@ -149,59 +196,64 @@ docs/                     Contrato, registro da etapa e planejamento preservado
 | Biblioteca/ferramenta | Uso nesta etapa |
 |---|---|
 | Django 5.2 LTS | MVT, ORM, migrations, autenticação, CSRF e Admin |
-| pandas | Representação tabular `dtype=object`, sem limpeza ou inferência de IDs |
+| pandas | Representação tabular `dtype=object`, normalização local e duplicidades por execução |
 | psycopg 3 | Conexão PostgreSQL e JSONB via `models.JSONField` |
 | openpyxl / xlrd | Leitura XLSX / XLS sem execução de fórmulas |
 | `csv` / `json` / `hashlib` | Estrutura CSV/JSON e SHA-256, biblioteca padrão |
 | defusedxml | Proteção do parser XML das planilhas |
 | python-dotenv | Configuração por `.env` sem versionar segredos |
+| phonenumbers | Validação local e formato E.164 sem inventar dígitos |
+| email-validator / idna | Sintaxe e normalização de domínio internacionalizado, sem DNS |
 | pytest / pytest-django | Testes unitários e integrados |
 | xlwt (desenvolvimento) | Geração de XLS sintético para testes |
 | Ruff (desenvolvimento) | Análise estática e formatação |
 | uv / Docker Compose | Ambiente reprodutível e PostgreSQL 17 local |
 | Bootstrap 5 / CSS local | Interface responsiva, com CSS local para uso sem CDN |
 
-Relacionamento inicial: **usuário → ArquivoImportado → ExecucaoETL → RegistroBruto**.
-Arquivos e execuções também registram o usuário responsável. O original usa
-`FileField` privado; os valores brutos usam JSONB. Não há tabelas de clientes tratados
-nem auditoria de alterações nesta etapa.
+Relacionamentos: **ArquivoImportado → execução de importação → RegistroBruto**;
+a **execução de tratamento** referencia essa origem e gera **ClienteTratado**,
+**AlteracaoAuditada** e **ResultadoValidacao**. Arquivos e execuções registram o
+usuário responsável. O original usa `FileField` privado, os brutos usam JSONB e
+`data_cadastro` tratada usa `DATE`. A migration `0002_tratamento_auditoria`
+preserva todas as execuções existentes como importações.
 
 ## Documentação técnica e planejamento
 
-O contrato distingue o comportamento implementado na Etapa 1 dos requisitos
-aprovados ainda pendentes. O registro da etapa reúne as evidências da entrega;
+O contrato distingue o comportamento implementado nas Etapas 1 e 2 dos requisitos
+aprovados ainda pendentes. Os registros das etapas reúnem as evidências das entregas;
 os demais documentos descrevem o sistema completo e suas próximas etapas.
 
 | Documento | Conteúdo |
 |---|---|
 | [Registro da Etapa 1](docs/implementacao-etapa-1.md) | Arquivos entregues, modelos, decisões, testes executados e limitações |
+| [Registro da Etapa 2](docs/implementacao-etapa-2.md) | Regras locais, snapshots de tratamento, auditoria, testes e amostra de 47 registros |
 | [Contrato de importação CSV, XLS, XLSX e JSON](docs/contrato-importacao-arquivos.md) | Pré-validação, formatos, segurança e diferenças entre implementação atual e regras aprovadas |
-| [Análise e validações](docs/analise-validacoes.md) | Regras planejadas por coluna, padronização, CEP/bairro e condições de revisão |
-| [ETL: demais nove colunas](docs/etl-transformacao-demais-colunas.md) | Transformações planejadas, CNPJ alfanumérico e bases futuras |
-| [ETL: transformação de CEP e bairro](docs/etl-transformacao-cep-bairro.md) | Regras planejadas, APIs, revisão humana e cenários de teste |
+| [Análise e validações](docs/analise-validacoes.md) | Planejamento completo; regras locais entregues na Etapa 2, APIs e revisão pendentes |
+| [ETL: demais nove colunas](docs/etl-transformacao-demais-colunas.md) | Especificação de regras, CNPJ alfanumérico e bases futuras |
+| [ETL: transformação de CEP e bairro](docs/etl-transformacao-cep-bairro.md) | Normalização local entregue; APIs e revisão humana planejadas |
 | [Arquitetura proposta](docs/arquitetura-proposta.md) | Componentes e camadas lógicas do sistema completo |
-| [Modelagem e fluxo ETL](docs/modelagem-dados-e-fluxo-etl.md) | Modelo completo de seis entidades; três implementadas nesta etapa |
+| [Modelagem e fluxo ETL](docs/modelagem-dados-e-fluxo-etl.md) | Modelo conceitual completo; estruturas efetivamente entregues nos registros das etapas |
 | [Decisões técnicas](docs/decisoes-tecnicas.md) | ADRs e justificativas das tecnologias e regras aprovadas |
-| [Hierarquia de bairros no dashboard — ADR-010](docs/adr-010-hierarquia-bairros-dashboard.md) | Bairro detalhado e agrupamento comercial planejados, preservando Norte/Sul/I/II |
+| [Hierarquia de bairros no dashboard — ADR-010](docs/adr-010-hierarquia-bairros-dashboard.md) | Detalhe e agrupamento locais entregues; gráficos e revisão geográfica pendentes |
 | [Plano de testes](docs/plano-de-testes.md) | Cenários funcionais, de dados, APIs e segurança do sistema completo |
 | [Orientações para dados](data/README.md) | Cuidados com amostras, uploads e versionamento |
 
-## Diretrizes aprovadas para as próximas etapas
+## Diretrizes aprovadas e próximos passos
 
-- Correções determinísticas terão auditoria por campo; conflitos e ambiguidades
-  dependerão de aprovação/rejeição, preservando os originais.
+- Correções determinísticas locais já têm auditoria por campo; conflitos e
+  ambiguidades dependerão de aprovação/rejeição humana, ainda não implementada.
 - CEP usará ViaCEP como referência e BrasilAPI como alternativa; divergências de
   bairro não serão sobrescritas silenciosamente. O agrupamento comercial preservará
   o bairro detalhado, inclusive Norte/Sul/I/II.
-- O tratamento de CNPJ seguirá a ADR-011 para formatos numérico e alfanumérico;
-  nesta etapa, o conteúdo recebido é apenas preservado como texto.
-- Datas tratadas serão armazenadas em `DATE` e apresentadas em `DD/MM/AAAA`, com
+- O tratamento de CNPJ segue a ADR-011 para formatos numérico e alfanumérico;
+  o cálculo matemático já está implementado, sem consulta de situação cadastral.
+- Datas tratadas já são armazenadas em `DATE` e apresentadas em `DD/MM/AAAA`, com
   horários de auditoria em `America/Sao_Paulo`.
 - Landing/Bronze/Silver/Gold serão camadas lógicas, sem exigir um data warehouse
   ou data lake completo. Render/Supabase ficam para hospedagem posterior.
-- As futuras telas de ETL, auditoria, exportação e revisão exigirão autenticação.
+- As telas de tratamento e auditoria já são autenticadas; exportação e revisão também exigirão login.
   Consultas externas terão testes com mocks para execução local reproduzível.
 
 A equipe deve revisar as regras e registrar suas mudanças em Pull Requests.
-Limpeza, enriquecimento, revisão e indicadores exigem implementação e validação
+Enriquecimento, revisão e dashboard completo exigem implementação e validação
 próprias; os documentos de planejamento não significam que já estejam disponíveis.

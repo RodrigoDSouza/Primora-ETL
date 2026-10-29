@@ -49,9 +49,14 @@ class ArquivoImportado(models.Model):
 
 
 class ExecucaoETL(models.Model):
+    class Tipo(models.TextChoices):
+        IMPORTACAO = "importacao", "Importação bruta"
+        TRATAMENTO = "tratamento", "Tratamento local"
+
     class Status(models.TextChoices):
-        EXECUTANDO = "executando", "Importando dados brutos"
+        EXECUTANDO = "executando", "Em processamento"
         CONCLUIDO = "concluido", "Concluída"
+        CONCLUIDO_COM_ALERTAS = "concluido_com_alertas", "Concluída com alertas"
         FALHOU = "falhou", "Falhou"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
@@ -61,19 +66,37 @@ class ExecucaoETL(models.Model):
     usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     iniciado_em = models.DateTimeField(auto_now_add=True)
     finalizado_em = models.DateTimeField(null=True, blank=True)
-    status = models.CharField(max_length=12, choices=Status.choices, default=Status.EXECUTANDO)
+    status = models.CharField(max_length=24, choices=Status.choices, default=Status.EXECUTANDO)
     total_linhas = models.PositiveIntegerField(default=0)
     erro_resumido = models.TextField(blank=True)
+    tipo = models.CharField(max_length=12, choices=Tipo.choices, default=Tipo.IMPORTACAO)
+    execucao_origem = models.ForeignKey(
+        "self", on_delete=models.PROTECT, null=True, blank=True, related_name="tratamentos"
+    )
+    versao_regras = models.CharField(max_length=32, blank=True)
+    metricas = models.JSONField(default=dict, blank=True)
 
     class Meta:
         ordering = ["-iniciado_em"]
-        verbose_name = "execução de importação"
-        verbose_name_plural = "execuções de importação"
+        verbose_name = "execução ETL"
+        verbose_name_plural = "execuções ETL"
         constraints = [
             models.UniqueConstraint(
                 fields=["arquivo"],
-                condition=models.Q(status__in=["executando", "concluido"]),
+                condition=models.Q(tipo="importacao", status__in=["executando", "concluido"]),
                 name="uma_importacao_ativa_por_arquivo",
+            ),
+            models.UniqueConstraint(
+                fields=["execucao_origem"],
+                condition=models.Q(tipo="tratamento", status="executando"),
+                name="um_tratamento_ativo_por_origem",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(tipo="importacao", execucao_origem__isnull=True)
+                    | models.Q(tipo="tratamento", execucao_origem__isnull=False)
+                ),
+                name="tipo_execucao_origem_coerente",
             ),
         ]
 
@@ -105,3 +128,113 @@ class RegistroBruto(models.Model):
 
     def __str__(self):
         return f"Linha {self.numero_linha} — {self.execucao_id}"
+
+
+class ClienteTratado(models.Model):
+    class Qualidade(models.TextChoices):
+        VALIDO = "valido", "Sem alertas locais"
+        COM_ALERTAS = "com_alertas", "Com alertas"
+        INVALIDO = "invalido", "Com dados inválidos"
+
+    class StatusCNPJ(models.TextChoices):
+        VALIDO = "valido", "Matematicamente válido"
+        ESTRUTURA_INVALIDA = "estrutura_invalida", "Estrutura inválida"
+        VERIFICADOR_INVALIDO = "verificador_invalido", "Verificador inválido"
+        AUSENTE = "ausente", "Ausente"
+
+    class StatusCEP(models.TextChoices):
+        VALIDO_NAO_CONSULTADO = "formato_valido_nao_consultado", "Formato válido, não consultado"
+        FORMATO_INVALIDO = "formato_invalido", "Formato inválido"
+        VALOR_ZERADO = "valor_zerado", "Zerado"
+        AUSENTE = "ausente", "Ausente"
+
+    execucao = models.ForeignKey(
+        ExecucaoETL, on_delete=models.PROTECT, related_name="clientes_tratados"
+    )
+    registro_bruto = models.ForeignKey(
+        RegistroBruto, on_delete=models.PROTECT, related_name="clientes_tratados"
+    )
+    id_cliente = models.TextField(null=True, blank=True)
+    razao_social = models.TextField(null=True, blank=True)
+    cnpj = models.CharField(max_length=14, null=True, blank=True)
+    telefone = models.TextField(null=True, blank=True)
+    email = models.TextField(null=True, blank=True)
+    bairro_informado = models.TextField(null=True, blank=True, verbose_name="bairro padronizado")
+    bairro_agrupamento = models.TextField(null=True, blank=True)
+    cep = models.TextField(null=True, blank=True)
+    cidade = models.TextField(null=True, blank=True)
+    uf = models.TextField(null=True, blank=True)
+    data_cadastro = models.DateField(null=True, blank=True)
+    vendedor_responsavel = models.TextField(null=True, blank=True)
+    status_cnpj = models.CharField(max_length=24, choices=StatusCNPJ.choices)
+    status_cep = models.CharField(max_length=32, choices=StatusCEP.choices)
+    status_qualidade = models.CharField(max_length=12, choices=Qualidade.choices)
+    processado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["registro_bruto__numero_linha"]
+        verbose_name = "cliente tratado"
+        verbose_name_plural = "clientes tratados"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["execucao", "registro_bruto"], name="cliente_unico_por_execucao_bruto"
+            ),
+        ]
+
+    @property
+    def bairro_padronizado(self):
+        return self.bairro_informado
+
+    def __str__(self):
+        return f"{self.id_cliente or 'Sem identificação'} — {self.execucao_id}"
+
+
+class AlteracaoAuditada(models.Model):
+    cliente = models.ForeignKey(ClienteTratado, on_delete=models.PROTECT, related_name="alteracoes")
+    execucao = models.ForeignKey(ExecucaoETL, on_delete=models.PROTECT, related_name="alteracoes")
+    registro_bruto = models.ForeignKey(
+        RegistroBruto, on_delete=models.PROTECT, related_name="alteracoes"
+    )
+    campo = models.CharField(max_length=64)
+    valor_original = models.JSONField(null=True, blank=True)
+    valor_tratado = models.JSONField(null=True, blank=True)
+    codigo_regra = models.CharField(max_length=64)
+    versao_regra = models.CharField(max_length=32)
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["registro_bruto__numero_linha", "id"]
+        verbose_name = "alteração auditada"
+        verbose_name_plural = "alterações auditadas"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["cliente", "campo", "codigo_regra", "versao_regra"],
+                name="alteracao_unica_por_cliente_regra",
+            ),
+        ]
+
+
+class ResultadoValidacao(models.Model):
+    class Severidade(models.TextChoices):
+        ERRO = "erro", "Erro de qualidade"
+        ALERTA = "alerta", "Alerta"
+        INFO = "info", "Informação"
+
+    cliente = models.ForeignKey(ClienteTratado, on_delete=models.PROTECT, related_name="validacoes")
+    execucao = models.ForeignKey(ExecucaoETL, on_delete=models.PROTECT, related_name="validacoes")
+    campo = models.CharField(max_length=64)
+    codigo_regra = models.CharField(max_length=64)
+    resultado = models.CharField(max_length=64)
+    severidade = models.CharField(max_length=8, choices=Severidade.choices)
+    mensagem = models.TextField()
+
+    class Meta:
+        ordering = ["cliente__registro_bruto__numero_linha", "campo", "id"]
+        verbose_name = "resultado de validação"
+        verbose_name_plural = "resultados de validação"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["cliente", "campo", "codigo_regra"],
+                name="validacao_unica_por_cliente_regra",
+            ),
+        ]
