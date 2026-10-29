@@ -1,0 +1,26 @@
+# Plano inicial de testes — Primora ETL
+Não implementado. Cenários planejados para desenvolvimento e demonstração.
+
+| ID | Área | Cenário | Resultado esperado |
+|---|---|---|---|
+| T01 | Upload | CSV separado por ; e UTF-8 | Importação com colunas identificadas |
+| T02 | Upload | XLS, XLSX e JSON válidos | Estrutura tabular compatível |
+| T03 | Upload | Extensão falsa, conteúdo inválido, arquivo enorme | Rejeição segura e erro compreensível |
+| T04 | CEP | Ponto, hífen e espaços | Normalização em oito dígitos preservando original |
+| T05 | CEP | Vazio, zerado, tamanho errado | Sinalização, sem preenchimento inventado |
+| T06 | API | Bairro vazio e retorno específico com DF/Brasília | Sugestão/auto-preenchimento auditado conforme ADR-004 |
+| T07 | API | Bairro informado conflitante | Pendência sem sobrescrita do original |
+| T08 | API | Timeout, indisponibilidade, CEP não encontrado | Processamento resiliente e erro rastreável |
+| T09 | Datas | ISO, DD/MM/AAAA, DD-MM-AAAA, nomes de meses | Data interna correta e exibição brasileira |
+| T10 | Datas | Data impossível ou ambígua | Sinalização sem interpretação arbitrária |
+| T11 | CNPJ | Com e sem máscara; verificador inconsistente | Texto normalizado e alerta correto |
+| T12 | E-mail/telefone | Formatos variados e duplicidade de email | Padronização, sem excluir clientes por email repetido |
+| T13 | Auditoria | Correção automática | Antes/depois/regra/fonte/execução registrados |
+| T14 | Revisão | Aprovar ou rejeitar sugestão | Histórico e usuário persistidos |
+| T15 | Segurança | Usuário não autenticado tenta upload/exportação | Acesso negado |
+| T16 | Segurança | Usuário tenta acessar arquivo de outro usuário | Autorização aplicada |
+| T17 | Exportação | CSV, XLSX e JSON | Colunas corretas, tipos coerentes, mitigação de fórmula em planilha |
+| T18 | Idempotência | Reprocessar o mesmo arquivo | Sem duplicação inadvertida de clientes ou auditoria |
+| T19 | Dashboard | Contagens, pendências e alterações | Indicadores coerentes com o banco |
+
+Testes de API serão executados com mocks; testes reais de integração serão separados e opcionais. Nenhuma execução desses testes é reivindicada por este documento.
