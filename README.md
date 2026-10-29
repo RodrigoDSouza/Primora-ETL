@@ -14,6 +14,7 @@ Desenvolver uma aplicação web para importar cadastros de clientes em **CSV, XL
 | Documento | Conteúdo |
 |---|---|
 | [Análise e validações](docs/analise-validacoes.md) | Regras por coluna, padronização, validação de CEP e bairro, condições de revisão |
+| [ETL: demais nove colunas](docs/etl-transformacao-demais-colunas.md) | Inclui suporte a CNPJ alfanumérico e bases futuras |
 | [ETL: transformação de CEP e bairro](docs/etl-transformacao-cep-bairro.md) | Especificação detalhada das regras, integração com APIs, revisão humana e cenários de teste |
 | [Arquitetura proposta](docs/arquitetura-proposta.md) | Componentes e camadas lógicas | 
 | [Modelagem e fluxo ETL](docs/modelagem-dados-e-fluxo-etl.md) | Seis entidades, relacionamentos, processamento, auditoria e revisão |
