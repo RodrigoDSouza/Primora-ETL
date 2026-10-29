@@ -20,7 +20,7 @@ O desafio fornece `clientes_distribuidora_vetor.csv`, com 47 registros fictício
 |---|---|---|
 | id_cliente | Manter texto e identificar duplicidade | Ausente, formato inesperado ou duplicado |
 | razao_social | Retirar espaços externos e sequências redundantes | Ausente ou alteração semântica |
-| cnpj | Remover máscara, preservar 14 dígitos como texto | Tamanho incorreto ou dígito verificador inconsistente; não consultar existência da empresa |
+| cnpj | Remover máscara e converter letras para maiúsculas; preservar 14 caracteres alfanuméricos como texto | 12 primeiras posições A-Z/0-9 e 2 verificadores numéricos; validar DV oficial; não consultar existência da empresa |
 | telefone | Retirar máscara e interpretar DDD e +55 quando inequívoco | Número incompleto, DDD suspeito ou ambiguidade |
 | email | Retirar espaços externos e validar estrutura | Sintaxe inválida; repetição é alerta, não duplicidade comprovada |
 | bairro_informado | Normalizar espaços, caixa, acentos e equivalências previamente aprovadas | Bairro vazio, grafia desconhecida ou conflito com referência do CEP |
@@ -38,6 +38,9 @@ O desafio fornece `clientes_distribuidora_vetor.csv`, com 47 registros fictício
 - Se forem divergentes: preservar valor informado, apresentar sugestão e aguardar aprovação/rejeição.
 - Se a API não retornar bairro, houver CEP genérico, indisponibilidade ou contradição geográfica: não inferir nem sobrescrever.
 - Resposta da API é evidência, não garantia absoluta de verdade cadastral. Guardar fonte e data da consulta.
+
+## Regra analítica de bairro — ADR-010
+Preservar a forma geográfica detalhada (`Guará I`, `Guará II`, `Taguatinga Sul`, `Norte (Águas Claras)` etc.) em `bairro_padronizado` e derivar `bairro_agrupamento` (`Guará`, `Taguatinga`, `Águas Claras`) para os gráficos. Não apagar subdivisões nem deduzir uma subdivisão ausente. Conflitos com CEP são revisados; retornos genéricos da API não justificam perda do detalhe. [Decisão e testes](adr-010-hierarquia-bairros-dashboard.md).
 
 ## Padrões brasileiros
 - CEP: persistir como texto com 8 dígitos; exibir `00000-000`.

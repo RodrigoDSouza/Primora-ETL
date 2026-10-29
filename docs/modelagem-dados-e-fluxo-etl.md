@@ -76,7 +76,7 @@ O arquivo original deve ser guardado fora da pasta pública e fora do Git, com n
 | registro_bruto_id | FK RegistroBruto, unique | Um resultado tratado por linha em uma execução |
 | id_cliente_origem | varchar | Identificador recebido do dataset, não confundir com PK |
 | razao_social | varchar nullable | Nome normalizado |
-| cnpj | char(14) nullable | Somente dígitos, sem presumir validade |
+| cnpj | varchar(14) nullable | Texto alfanumérico (12 primeiras posições A-Z/0-9, 2 verificadores numéricos), sem presumir situação cadastral; ver ADR-011 |
 | telefone | varchar nullable | Formato canonizado quando inequívoco |
 | email | varchar nullable | Espaços externos removidos, sintaxe avaliada |
 | bairro | varchar nullable | Pode ser preenchido por CEP com condições |
@@ -129,6 +129,9 @@ Distinguir eventos de auditoria imutáveis do status operacional atual; preferir
 | justificativa | texto nullable | Decisão rastreável |
 
 Uma pendência pode não ter valor sugerido (por exemplo, CEP zerado); portanto sua ligação com AlteracaoAuditada é opcional.
+
+### Complemento analítico aprovado — ADR-010
+O campo `bairro` de `ClienteTratado` representa o **bairro_padronizado detalhado**, inclusive `Guará I/II` e `Taguatinga Norte/Sul`. Para gráficos, `bairro_agrupamento` é um atributo derivado preferencialmente por dicionário/tabela de referência, sem necessidade de duplicar coluna física. O resultado deve permitir agregação e detalhamento coerentes, e sempre filtrar execução/deduplicação para não misturar importações. Ver [ADR-010](adr-010-hierarquia-bairros-dashboard.md).
 
 ## 3. Relacionamentos e cardinalidade
 

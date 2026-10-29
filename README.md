@@ -166,19 +166,42 @@ Arquivos e execuções também registram o usuário responsável. O original usa
 `FileField` privado; os valores brutos usam JSONB. Não há tabelas de clientes tratados
 nem auditoria de alterações nesta etapa.
 
-## Planejamento preservado
+## Documentação técnica e planejamento
 
-Os documentos abaixo continuam sendo propostas do sistema completo; referências a
-funcionalidades futuras ou à situação anterior à implementação têm esse contexto.
+O contrato distingue o comportamento implementado na Etapa 1 dos requisitos
+aprovados ainda pendentes. O registro da etapa reúne as evidências da entrega;
+os demais documentos descrevem o sistema completo e suas próximas etapas.
 
 | Documento | Conteúdo |
 |---|---|
-| [Análise e validações](docs/analise-validacoes.md) | Matriz de validações e regras futuras |
-| [Arquitetura proposta](docs/arquitetura-proposta.md) | Componentes e camadas lógicas |
-| [Modelagem e fluxo ETL](docs/modelagem-dados-e-fluxo-etl.md) | Modelo completo e auditoria futura |
-| [Decisões técnicas](docs/decisoes-tecnicas.md) | ADRs do planejamento |
-| [Plano de testes](docs/plano-de-testes.md) | Cenários do sistema completo |
-| [Orientações para dados](data/README.md) | Cuidados com amostras e versionamento |
+| [Registro da Etapa 1](docs/implementacao-etapa-1.md) | Arquivos entregues, modelos, decisões, testes executados e limitações |
+| [Contrato de importação CSV, XLS, XLSX e JSON](docs/contrato-importacao-arquivos.md) | Pré-validação, formatos, segurança e diferenças entre implementação atual e regras aprovadas |
+| [Análise e validações](docs/analise-validacoes.md) | Regras planejadas por coluna, padronização, CEP/bairro e condições de revisão |
+| [ETL: demais nove colunas](docs/etl-transformacao-demais-colunas.md) | Transformações planejadas, CNPJ alfanumérico e bases futuras |
+| [ETL: transformação de CEP e bairro](docs/etl-transformacao-cep-bairro.md) | Regras planejadas, APIs, revisão humana e cenários de teste |
+| [Arquitetura proposta](docs/arquitetura-proposta.md) | Componentes e camadas lógicas do sistema completo |
+| [Modelagem e fluxo ETL](docs/modelagem-dados-e-fluxo-etl.md) | Modelo completo de seis entidades; três implementadas nesta etapa |
+| [Decisões técnicas](docs/decisoes-tecnicas.md) | ADRs e justificativas das tecnologias e regras aprovadas |
+| [Hierarquia de bairros no dashboard — ADR-010](docs/adr-010-hierarquia-bairros-dashboard.md) | Bairro detalhado e agrupamento comercial planejados, preservando Norte/Sul/I/II |
+| [Plano de testes](docs/plano-de-testes.md) | Cenários funcionais, de dados, APIs e segurança do sistema completo |
+| [Orientações para dados](data/README.md) | Cuidados com amostras, uploads e versionamento |
 
-A próxima etapa poderá implementar limpeza e validação cadastral com histórico de
-alterações, seguida de enriquecimento e revisão humana. Exige planejamento próprio.
+## Diretrizes aprovadas para as próximas etapas
+
+- Correções determinísticas terão auditoria por campo; conflitos e ambiguidades
+  dependerão de aprovação/rejeição, preservando os originais.
+- CEP usará ViaCEP como referência e BrasilAPI como alternativa; divergências de
+  bairro não serão sobrescritas silenciosamente. O agrupamento comercial preservará
+  o bairro detalhado, inclusive Norte/Sul/I/II.
+- O tratamento de CNPJ seguirá a ADR-011 para formatos numérico e alfanumérico;
+  nesta etapa, o conteúdo recebido é apenas preservado como texto.
+- Datas tratadas serão armazenadas em `DATE` e apresentadas em `DD/MM/AAAA`, com
+  horários de auditoria em `America/Sao_Paulo`.
+- Landing/Bronze/Silver/Gold serão camadas lógicas, sem exigir um data warehouse
+  ou data lake completo. Render/Supabase ficam para hospedagem posterior.
+- As futuras telas de ETL, auditoria, exportação e revisão exigirão autenticação.
+  Consultas externas terão testes com mocks para execução local reproduzível.
+
+A equipe deve revisar as regras e registrar suas mudanças em Pull Requests.
+Limpeza, enriquecimento, revisão e indicadores exigem implementação e validação
+próprias; os documentos de planejamento não significam que já estejam disponíveis.

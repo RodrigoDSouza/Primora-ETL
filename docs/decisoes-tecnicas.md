@@ -12,6 +12,12 @@ Atualização: 29/10/2026. Sujeito a revisão conjunta.
 | 007 | Separação lógica Landing/Bronze/Silver/Gold; sem DW/Data Lake completos | Didática e rastreabilidade sem excesso de infraestrutura |
 | 008 | Conservar originais e auditoria por campo; nenhuma exclusão silenciosa | Permitir explicação e revisão do tratamento |
 
+| 010 | Preservar bairro detalhado (Guará I/II, Taguatinga Norte/Sul etc.) e derivar bairro_agrupamento para indicadores consolidados; sem colunas obrigatórias de RA/setor | Evitar fragmentação nos gráficos sem perder precisão; ver [ADR-010](adr-010-hierarquia-bairros-dashboard.md) |
+
+| 011 | Preparar ETL para bases futuras, com CNPJ numérico e alfanumérico de 14 caracteres e validação oficial dos dígitos verificadores | Evita acoplamento ao CSV inicial e atende à evolução do CNPJ; [regras detalhadas](etl-transformacao-demais-colunas.md) |
+
+| 012 | Contrato inicial: quatro formatos, onze colunas de entrada em qualquer ordem, valores vazios permitidos com alertas, colunas extras preservadas no bruto, ausência de colunas bloqueia execução, JSON array de objetos e Excel uma aba selecionada | Evita rejeitar registros por inconsistências de dados, preservando controle sobre o formato do arquivo; [contrato](contrato-importacao-arquivos.md) |
+
 ## Escolhas de bibliotecas
 - pandas: limpeza e integração tabular.
 - openpyxl: XLSX; xlrd: XLS legado; csv e json da biblioteca padrão conforme leitura/validação necessária.

@@ -23,4 +23,8 @@ Não implementado. Cenários planejados para desenvolvimento e demonstração.
 | T18 | Idempotência | Reprocessar o mesmo arquivo | Sem duplicação inadvertida de clientes ou auditoria |
 | T19 | Dashboard | Contagens, pendências e alterações | Indicadores coerentes com o banco |
 
+### Complemento do contrato de importação
+
+Ver [contrato de arquivos](contrato-importacao-arquivos.md) para IMP-01 a IMP-17: CNPJ alfanumérico, abas Excel, JSON, colunas adicionais/ausentes, preservação de zeros, arquivos perigosos e reimportação. **Inconsistência de CNPJ, CEP ou data não deve impedir o ETL de outras colunas e linhas.**
+
 Testes de API serão executados com mocks; testes reais de integração serão separados e opcionais. Nenhuma execução desses testes é reivindicada por este documento.
