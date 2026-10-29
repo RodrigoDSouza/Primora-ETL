@@ -130,6 +130,9 @@ Distinguir eventos de auditoria imutáveis do status operacional atual; preferir
 
 Uma pendência pode não ter valor sugerido (por exemplo, CEP zerado); portanto sua ligação com AlteracaoAuditada é opcional.
 
+### Complemento analítico aprovado — ADR-010
+O campo `bairro` de `ClienteTratado` representa o **bairro_padronizado detalhado**, inclusive `Guará I/II` e `Taguatinga Norte/Sul`. Para gráficos, `bairro_agrupamento` é um atributo derivado preferencialmente por dicionário/tabela de referência, sem necessidade de duplicar coluna física. O resultado deve permitir agregação e detalhamento coerentes, e sempre filtrar execução/deduplicação para não misturar importações. Ver [ADR-010](adr-010-hierarquia-bairros-dashboard.md).
+
 ## 3. Relacionamentos e cardinalidade
 
 ```mermaid
