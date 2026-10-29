@@ -19,6 +19,7 @@ from .readers import REQUIRED_COLUMNS
 from .reference_data import (
     CITY_SPELLINGS,
     DF_NEIGHBORHOODS,
+    MONTH_FIRST_MONTHS,
     PORTUGUESE_MONTHS,
     SELLER_EQUIVALENCES,
     UF_BY_NAME,
@@ -26,7 +27,8 @@ from .reference_data import (
     comparison_key,
 )
 
-RULE_VERSION = "2.0.0"
+RULE_VERSION = "2.0.1"
+_MONTH_FIRST_DATE = re.compile(r"([A-Za-zÀ-ÖØ-öø-ÿ]+)\.?[ \t]+([0-9]{1,2}),[ \t]*([0-9]{4})")
 _ASCII_UPPER = str.maketrans(string.ascii_lowercase, string.ascii_uppercase)
 _CNPJ_STRUCTURE = re.compile(r"[A-Z0-9]{12}[0-9]{2}\Z", flags=re.ASCII)
 _CNPJ_FIRST_WEIGHTS = (5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2)
@@ -349,6 +351,10 @@ def _registration_date(original, result):
         match = re.fullmatch(r"([0-9]{1,2})[-/ ]([A-Za-zÀ-ÿ]+)\.?[-/ ]([0-9]{4})", text)
         if match and comparison_key(match[2]) in PORTUGUESE_MONTHS:
             return date(int(match[3]), PORTUGUESE_MONTHS[comparison_key(match[2])], int(match[1]))
+        match = _MONTH_FIRST_DATE.fullmatch(text)
+        if match and comparison_key(match[1]) in MONTH_FIRST_MONTHS:
+            # A named month fixes the order; never infer US numeric dates.
+            return date(int(match[3]), MONTH_FIRST_MONTHS[comparison_key(match[1])], int(match[2]))
         if re.fullmatch(
             r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?",
             text,
@@ -378,7 +384,7 @@ def _registration_date(original, result):
             result,
             "data_cadastro",
             "DATA_FORMATO_NAO_SUPORTADO",
-            "Use ISO AAAA-MM-DD, DD/MM/AAAA, DD-MM-AAAA ou mês português explícito.",
+            "Use ISO AAAA-MM-DD, DD/MM/AAAA, DD-MM-AAAA, mês português após o dia ou mês inglês/português no formato Aug 18, 2022.",
             "erro",
         )
     return None
@@ -428,6 +434,13 @@ def _row(record):
         "data_cadastro": "DATA_FORMATO_EXPLICITO",
         "vendedor_responsavel": "VENDEDOR_ESPACOS",
     }
+    date_original = record.get("data_cadastro")
+    if (
+        values["data_cadastro"] is not None
+        and isinstance(date_original, str)
+        and _MONTH_FIRST_DATE.fullmatch(date_original.strip())
+    ):
+        codes["data_cadastro"] = "DATA_MES_NOME_INICIAL"
     neighborhood_text = record.get("bairro_informado")
     if not (
         isinstance(neighborhood_text, str)

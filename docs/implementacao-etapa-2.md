@@ -1,6 +1,11 @@
 # Registro de implementação — Etapa 2
 
-**Data:** 29/10/2026 · **Branch:** `dev-rodrigo` · **Regras:** `2.0.0`
+**Data:** 29/10/2026 · **Branch:** `dev-rodrigo` · **Regras da entrega inicial:** `2.0.0`
+
+Na homologação, as regras `2.0.1` acrescentaram mês textual inicial em inglês e
+português. A [correção de datas](correcao-datas-etapa-2.md) registra os novos testes,
+o reprocessamento explícito e a comparação das oito datas. Os resultados iniciais
+`2.0.0` abaixo são históricos e não foram substituídos pelos resultados corrigidos.
 
 A Etapa 2 evolui a fundação existente. Não houve commit, push, merge, alteração
 remota nem modificação do Pull Request #4. Os registros de implementação documentam
@@ -84,7 +89,7 @@ cliente/campo/regra/versão e de validação por cliente/campo/regra. As relaç�
 | `data_cadastro` | Formatos explícitos, `DATE`, sem inferência ou inversão silenciosa de dia/mês |
 | `vendedor_responsavel` | Espaços corrigidos; novos vendedores aceitos. Dicionário de equivalências pessoais está vazio por não haver aliases aprovados |
 
-Datas aceitas: `AAAA-MM-DD`, `DD/MM/AAAA`, `DD-MM-AAAA`, dia/mês português
+Datas aceitas na entrega inicial `2.0.0`: `AAAA-MM-DD`, `DD/MM/AAAA`, `DD-MM-AAAA`, dia/mês português
 abreviado ou completo/ano (por exemplo `02-fev-2026`) e datetime ISO sem fuso
 produzido pelo leitor Excel. Formatos numéricos brasileiros usam dia primeiro,
 explicitamente; ano com dois dígitos e formatos não suportados são sinalizados.

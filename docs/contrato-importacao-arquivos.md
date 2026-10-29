@@ -1,6 +1,6 @@
 # Contrato de importação de arquivos — Primora ETL
 
-**Versão:** 1.2 | **Data:** 29/10/2026
+**Versão:** 1.3 | **Data:** 29/10/2026
 
 **Estado:** importação bruta (Etapa 1), tratamento local, validação matemática e
 auditoria por campo (Etapa 2) implementados. Integrações externas, revisão humana
@@ -250,6 +250,13 @@ Ver também [decisões técnicas](decisoes-tecnicas.md) e [regras das nove colun
 - Sem restringir cidade/UF a Brasília/DF em arquivos futuros.
 - Implementado: datas tratadas em `DATE`, apresentação `DD/MM/AAAA` e horário da auditoria em
   `America/Sao_Paulo`. Isso não altera o valor bruto nem sua serialização atual.
+- Nas regras `2.0.1`, datas com mês textual inglês/português inicial são aceitas
+  explicitamente como `Mês D[D], AAAA`, incluindo `Aug 18, 2022` e `jul 21, 2022`.
+  A vírgula é obrigatória, o ano tem quatro dígitos e o calendário é validado;
+  ISO, formatos brasileiros e dia/mês português já suportados são preservados.
+  A conversão usa `DATA_MES_NOME_INICIAL`; formatos anteriores mantêm
+  `DATA_FORMATO_EXPLICITO`. Cada auditoria registra a versão executada.
+  Ver [homologação e limites da correção](correcao-datas-etapa-2.md).
 - CNPJ, CEP, telefone e `id_cliente` como texto, sem perda de zeros ou letras.
 - Planejado: enriquecimento de CEP/bairro com ViaCEP, BrasilAPI como alternativa e coerência
   geográfica; conflitos não são sobrescritos silenciosamente. Integrações usam mocks nos testes.

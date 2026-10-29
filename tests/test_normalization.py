@@ -369,6 +369,92 @@ def test_ambiguous_numeric_day_month_uses_declared_brazilian_order(clean_record)
 
 
 @pytest.mark.parametrize(
+    ("received", "expected"),
+    [
+        ("Dec 24, 2023", date(2023, 12, 24)),
+        ("Aug 18, 2022", date(2022, 8, 18)),
+        ("Feb 28, 2023", date(2023, 2, 28)),
+        ("jul 21, 2022", date(2022, 7, 21)),
+        ("Feb 18, 2022", date(2022, 2, 18)),
+        ("Apr 3, 2025", date(2025, 4, 3)),
+        ("Dec 16, 2023", date(2023, 12, 16)),
+        ("nov 19, 2021", date(2021, 11, 19)),
+        ("  AUG\t18,\t2022  ", date(2022, 8, 18)),
+        ("março 2, 2023", date(2023, 3, 2)),
+        ("Feb. 29,2024", date(2024, 2, 29)),
+        ("Sept 1, 2023", date(2023, 9, 1)),
+    ],
+)
+def test_named_month_first_dates_preserve_original_and_audit_explicit_rule(
+    clean_record, received, expected
+):
+    record = {**clean_record, "data_cadastro": received}
+    before = copy.deepcopy(record)
+    result = normalize_records([record])[0]
+    assert result.values["data_cadastro"] == expected
+    assert not codes(result, "data_cadastro")
+    assert record == before
+    change = next(change for change in result.changes if change.field == "data_cadastro")
+    assert change.original == received
+    assert change.treated == expected.isoformat()
+    assert change.rule_code == "DATA_MES_NOME_INICIAL"
+    assert change.rule_version == RULE_VERSION == "2.0.1"
+
+
+@pytest.mark.parametrize(
+    "months",
+    [
+        "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(),
+        "January February March April May June July August September October November December".split(),
+        "jan fev mar abr mai jun jul ago set out nov dez".split(),
+        "janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro".split(),
+    ],
+)
+def test_all_english_and_portuguese_month_names_follow_fixed_vocabulary(clean_record, months):
+    for month_number, month in enumerate(months, start=1):
+        result = normalized(clean_record, data_cadastro=f"{month.upper()} 3, 2024")
+        assert result.values["data_cadastro"] == date(2024, month_number, 3)
+        assert not codes(result, "data_cadastro")
+
+
+@pytest.mark.parametrize(
+    ("received", "issue"),
+    [
+        ("Feb 29, 2023", "DATA_INVALIDA"),
+        ("Feb 30, 2024", "DATA_INVALIDA"),
+        ("Apr 31, 2024", "DATA_INVALIDA"),
+        ("Aug 0, 2022", "DATA_INVALIDA"),
+        ("Aug 32, 2022", "DATA_INVALIDA"),
+        ("Aug 18, 0000", "DATA_INVALIDA"),
+        ("Smarch 18, 2022", "DATA_FORMATO_NAO_SUPORTADO"),
+        ("Aug 18 2022", "DATA_FORMATO_NAO_SUPORTADO"),
+        ("Aug18, 2022", "DATA_FORMATO_NAO_SUPORTADO"),
+        ("Aug 18, 22", "DATA_FORMATO_NAO_SUPORTADO"),
+        ("Aug 18th, 2022", "DATA_FORMATO_NAO_SUPORTADO"),
+        ("Aug ١٨, 2022", "DATA_FORMATO_NAO_SUPORTADO"),
+        ("Aug\n18, 2022", "DATA_FORMATO_NAO_SUPORTADO"),
+        ("Aug 18, 2022 trailing", "DATA_FORMATO_NAO_SUPORTADO"),
+        ("08/18/2022", "DATA_INVALIDA"),
+    ],
+)
+def test_month_first_dates_reject_invalid_calendar_and_never_guess_numeric_order(
+    clean_record, received, issue
+):
+    result = normalized(clean_record, data_cadastro=received)
+    assert result.values["data_cadastro"] is None
+    assert issue in codes(result, "data_cadastro")
+
+
+def test_previous_date_formats_keep_their_audit_rule(clean_record):
+    for received in ("2026-02-01", "01/02/2026", "01-02-2026", "1-fev-2026", "2026-02-01T00:00:00"):
+        result = normalized(clean_record, data_cadastro=received)
+        assert result.values["data_cadastro"] == date(2026, 2, 1)
+        change = next(change for change in result.changes if change.field == "data_cadastro")
+        assert change.rule_code == "DATA_FORMATO_EXPLICITO"
+        assert change.rule_version == "2.0.1"
+
+
+@pytest.mark.parametrize(
     ("received", "issue"),
     [
         ("31/02/2026", "DATA_INVALIDA"),

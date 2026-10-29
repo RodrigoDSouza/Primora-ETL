@@ -118,6 +118,11 @@ conhecidas, validam CNPJ/telefone/e-mail/CEP/UF e interpretam datas por formatos
 explícitos. E-mails incluem domínios internacionalizados, sem DNS. Em datas
 `DD/MM/AAAA` e `DD-MM-AAAA`, a ordem é sempre brasileira; ano com dois dígitos e
 formatos desconhecidos são sinalizados, sem inversão automática de dia/mês.
+Desde as regras `2.0.1`, mês textual inglês ou português também pode vir no início,
+com vírgula e ano de quatro dígitos: `Aug 18, 2022`, `Dec 24, 2023` e
+`jul 21, 2022`. Abreviações e nomes completos usam vocabulário local explícito,
+sem inferência nem dependência do idioma do Windows. Consulte a
+[homologação da correção de datas](docs/correcao-datas-etapa-2.md).
 
 O bairro detalhado preserva Norte/Sul e Guará I/II; o agrupamento comercial é
 derivado de um dicionário versionado com contexto do DF. Fora da referência, o
