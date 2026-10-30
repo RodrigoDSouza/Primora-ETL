@@ -119,3 +119,24 @@ uv run python manage.py tratar_importacao UUID_DO_ARQUIVO --reprocessar
 
 Nenhuma funcionalidade da Etapa 3, consulta externa, commit, push ou merge foi
 incluída nesta correção.
+
+## Fundamentação e origem das regras
+
+Revisão documental de 30/10/2026; os 303 testes e os resultados de reprocessamento
+acima são registros históricos, preservados sem nova execução nesta revisão.
+
+- [Python datetime — PY-05](referencias-bibliograficas.md#py-05) fundamenta o tipo
+  `date`, calendário e conversão ISO; [expressões regulares — PY-06](referencias-bibliograficas.md#py-06)
+  fundamentam `fullmatch` e a restrição de dígitos.
+- [Unicode — PY-07](referencias-bibliograficas.md#py-07) sustenta a comparação de
+  nomes em `reference_data.py`; o vocabulário EN/PT é uma referência interna explícita.
+- [PostgreSQL DATE — DB-02](referencias-bibliograficas.md#db-02) e
+  [DateField — DJ-03](referencias-bibliograficas.md#dj-03) fundamentam a persistência;
+  DD/MM/AAAA é escolha de apresentação do projeto, não formato interno do banco.
+- A gramática `Mês D[D], AAAA`, a vírgula obrigatória, os aliases, a ordem brasileira
+  e os códigos de auditoria são decisões internas nas regras `2.0.1`.
+  A documentação Python não impõe esses formatos nem autoriza inferência ambígua.
+- [test_month_first_dates.py](../tests/test_month_first_dates.py) relaciona
+  conversão, tipo físico `date`, auditoria e preservação histórica; os mecanismos
+  de teste são [pytest](referencias-bibliograficas.md#test-01) e
+  [pytest-django](referencias-bibliograficas.md#test-02).

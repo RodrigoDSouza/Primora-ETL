@@ -14,70 +14,150 @@ A validação de CNPJ é matemática, numérica e alfanumérica; não verifica e
 nem situação cadastral. ViaCEP, BrasilAPI, IBGE, aprovação humana, dashboard completo
 e hospedagem permanecem para etapas futuras. O tratamento não faz consultas externas.
 
-## Pré-requisitos
+## Início rápido — Como instalar e executar no Windows
 
-- Windows com PowerShell e Git; VS Code recomendado.
-- [uv](https://docs.astral.sh/uv/getting-started/installation/), para dependências e Python 3.12.
-- Docker Desktop iniciado, com containers Linux e Docker Compose v2.
-- Internet na primeira instalação para baixar Python, bibliotecas e PostgreSQL.
+Use PowerShell, Git, [VS Code para Windows](https://code.visualstudio.com/docs/setup/windows)
+e [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/)
+com containers Linux e Docker Compose v2. A primeira preparação exige internet
+para baixar Python, dependências
+e a imagem PostgreSQL; a execução do tratamento usa regras locais.
 
-Instalação do uv pelo Windows Package Manager, caso necessário:
+### 1. Clonar o repositório e abrir no VS Code
+
+O repositório é privado: sua conta GitHub precisa ter permissão de acesso. Use a
+autenticação do Git/GitHub já configurada, sem inserir tokens na URL do clone.
+
+```powershell
+git clone https://github.com/RodrigoDSouza/Primora-ETL.git
+cd Primora-ETL
+git switch dev-rodrigo
+git branch --show-current
+code .
+```
+
+O desenvolvimento desta etapa ocorre em `dev-rodrigo`. Se o comando `code` não
+estiver disponível, abra o VS Code e escolha **Arquivo → Abrir Pasta**, selecionando
+`Primora-ETL`. Execute os próximos comandos no terminal dessa pasta.
+
+### 2. Instalar uv e preparar o ambiente Python
+
+Instale o [uv](https://docs.astral.sh/uv/getting-started/installation/) pelo Windows
+Package Manager, caso ainda não esteja instalado:
 
 ```powershell
 winget install --id astral-sh.uv --exact
 ```
 
-Reabra o terminal após instalar. `uv sync` baixa o Python indicado em `.python-version`
-se necessário e cria `.venv` com as versões de `uv.lock`.
-
-## Executar localmente
-
-Na pasta do repositório, confirme a branch de desenvolvimento:
+Reabra o terminal e confira a instalação antes de preparar o ambiente:
 
 ```powershell
-git branch --show-current
-# O desenvolvimento desta etapa ocorre exclusivamente em dev-rodrigo.
+uv --version
 uv sync --locked
 ```
 
-Na primeira configuração, copie o exemplo; preserve um `.env` que já exista:
+O uv baixa o Python 3.12 indicado em `.python-version`, se necessário, e cria
+`.venv` com as versões de `uv.lock`. Não é necessário ativar o ambiente virtual
+para usar `uv run`.
+
+### 3. Preparar o `.env` sem substituir uma configuração existente
 
 ```powershell
-Copy-Item .env.example .env
-uv run python -c "import secrets; print(secrets.token_urlsafe(64))"
+if (-not (Test-Path -LiteralPath .env)) {
+    Copy-Item -LiteralPath .env.example -Destination .env
+}
+code .env
 ```
 
-Edite `.env`: use a chave gerada em `DJANGO_SECRET_KEY` e defina uma senha local em
-`POSTGRES_PASSWORD`. Os valores do exemplo são fictícios. Mantenha `DJANGO_DEBUG=True`
-para execução HTTP exclusivamente local. `.env` e uploads estão ignorados no Git.
-
-`POSTGRES_HOST=127.0.0.1` e `POSTGRES_PORT=5432` conectam o Django local ao container.
-Se a porta estiver ocupada, altere **somente** `POSTGRES_PORT` no `.env`, por exemplo
-para `55432`; Compose e Django usam a mesma variável. O banco é exposto apenas em localhost.
+Os valores do exemplo são fictícios. Na primeira configuração, gere uma chave
+Django e uma senha PostgreSQL locais:
 
 ```powershell
+uv run python -c "import secrets; print('DJANGO_SECRET_KEY=' + secrets.token_urlsafe(64)); print('POSTGRES_PASSWORD=' + secrets.token_urlsafe(32))"
+```
+
+Copie as duas linhas geradas para os campos correspondentes no `.env`, preservando
+as demais variáveis. Se o arquivo já tiver chave e senha configuradas, mantenha
+esses valores. `.env` e uploads estão ignorados no Git.
+
+Para HTTP exclusivamente local, mantenha `DJANGO_DEBUG=True`.
+`POSTGRES_HOST=127.0.0.1` e `POSTGRES_PORT=5432` conectam o Django local ao
+container. Se a porta estiver ocupada, altere **somente** `POSTGRES_PORT` no `.env`,
+por exemplo para `55432`: Compose e Django usam a mesma variável. O banco é
+exposto apenas em localhost.
+
+### 4. Iniciar PostgreSQL, aplicar migrations e executar Django
+
+Abra o **Docker Desktop**, aguarde o mecanismo ficar pronto e confira que está
+usando containers Linux. Depois execute:
+
+```powershell
+docker compose version
 docker compose up -d --wait db
 uv run python manage.py migrate
 uv run python manage.py createsuperuser
 uv run python manage.py runserver
 ```
 
-Abra [http://127.0.0.1:8000/](http://127.0.0.1:8000/). O Admin está em `/admin/`,
-e o login em `/conta/entrar/`. Use o superusuário para criar usuários comuns pelo Admin;
-não há cadastro público nesta etapa.
+Crie o superusuário na primeira instalação. Depois, use-o no Admin para cadastrar
+usuários comuns; não há cadastro público nesta etapa.
 
-Para interromper o banco conservando seus dados:
+- Página inicial: [http://127.0.0.1:8000/](http://127.0.0.1:8000/).
+- Login: [http://127.0.0.1:8000/conta/entrar/](http://127.0.0.1:8000/conta/entrar/).
+- Admin: [http://127.0.0.1:8000/admin/](http://127.0.0.1:8000/admin/).
+
+Se o Windows reservar a porta `8000`, inicie com
+`uv run python manage.py runserver 127.0.0.1:18080` e acesse
+`http://127.0.0.1:18080/`, acrescentando `/conta/entrar/` ou `/admin/` quando necessário.
+
+### 5. Executar os testes
+
+Com o PostgreSQL iniciado e o `.env` configurado, abra outro terminal na pasta do
+projeto e execute:
+
+```powershell
+uv run pytest
+```
+
+O pytest-django cria um banco de testes separado. Veja os requisitos de permissão,
+as verificações adicionais e os registros de execução em [Testes e verificações](#testes-e-verificações).
+
+### 6. Parar e reiniciar sem excluir os dados
+
+No terminal do Django, pressione **Ctrl+C**. Para parar somente o banco:
 
 ```powershell
 docker compose stop db
 ```
 
-O volume nomeado `postgres_data` preserva os dados. Alterar a senha no `.env` depois
-da inicialização não altera a senha de um banco existente. Guarde o `.env` local
-junto à configuração privada. Nenhum reset de volume é necessário para uso normal.
+Para retomar, abra o Docker Desktop, execute
+`docker compose up -d --wait db` e inicie novamente o Django com o comando da
+etapa 4. Repita `migrate` quando houver novas migrations; não é necessário recriar
+o superusuário a cada início.
 
-Se o Windows reservar a porta `8000`, use
-`uv run python manage.py runserver 127.0.0.1:18080` e abra `http://127.0.0.1:18080/`.
+O volume nomeado `postgres_data` conserva o banco. Alterar `POSTGRES_PASSWORD`
+no `.env` após a inicialização não altera a senha de um banco existente.
+Guarde o `.env` local junto à configuração privada; o uso normal não exige
+excluir ou reinicializar o volume.
+
+### Alternativa quando uv não estiver no PATH
+
+Primeiro reabra o terminal após instalar uv. Em checkouts que já possuam a
+instalação local `.tools/uv.exe`, esse executável também pode executar
+`.\.tools\uv.exe sync --locked`. Essa pasta é ignorada pelo Git e não acompanha
+um clone novo; nesse caso, siga a instalação da etapa 2.
+
+Se `.venv` já tiver sido preparada, os comandos Django e pytest podem usar
+diretamente seu Python, sem depender de uv no PATH:
+
+```powershell
+.\.venv\Scripts\python.exe manage.py migrate
+.\.venv\Scripts\python.exe manage.py createsuperuser
+.\.venv\Scripts\python.exe manage.py runserver 127.0.0.1:18080
+.\.venv\Scripts\python.exe -m pytest
+```
+
+Esses comandos usam as dependências já instaladas; a preparação inicial continua
+sendo feita por `uv sync --locked`.
 
 ## Utilizar a importação
 
@@ -158,7 +238,6 @@ Regras, política de auditoria e limitações estão no [registro da Etapa 2](do
 Com PostgreSQL iniciado e `.env` configurado:
 
 ```powershell
-uv run pytest
 uv run python manage.py check
 uv run python manage.py makemigrations --check --dry-run
 uv run ruff check .
@@ -242,6 +321,13 @@ os demais documentos descrevem o sistema completo e suas próximas etapas.
 | [Hierarquia de bairros no dashboard — ADR-010](docs/adr-010-hierarquia-bairros-dashboard.md) | Detalhe e agrupamento locais entregues; gráficos e revisão geográfica pendentes |
 | [Plano de testes](docs/plano-de-testes.md) | Cenários funcionais, de dados, APIs e segurança do sistema completo |
 | [Orientações para dados](data/README.md) | Cuidados com amostras, uploads e versionamento |
+
+## Referências bibliográficas
+
+As fontes oficiais, versões confirmadas, datas de acesso e sua relação com o
+código e as regras estão em [Referências bibliográficas](docs/referencias-bibliograficas.md).
+O documento distingue tecnologias efetivamente utilizadas das integrações e
+funcionalidades planejadas.
 
 ## Diretrizes aprovadas e próximos passos
 

@@ -169,3 +169,23 @@ dados tratados e implementar transformações com auditoria em uma etapa separad
 Referências técnicas consultadas: [segurança no Django 5.2](https://docs.djangoproject.com/en/5.2/topics/security/),
 [PostgreSQL e psycopg no Django 5.2](https://docs.djangoproject.com/en/5.2/ref/databases/#postgresql-notes)
 e [instalação do uv](https://docs.astral.sh/uv/getting-started/installation/).
+
+## Fundamentação técnica e decisões do projeto
+
+Revisão de fontes em 30/10/2026; os resultados e comandos históricos acima foram preservados.
+
+| Entrega | Fonte e finalidade | Evidência no código |
+|---|---|---|
+| Autenticação e segurança | [Django auth](referencias-bibliograficas.md#dj-01), [segurança](referencias-bibliograficas.md#dj-05) e [uploads](referencias-bibliograficas.md#dj-06) | `apps/core/urls.py`, views protegidas e upload handlers |
+| Original e integridade | [hashlib](referencias-bibliograficas.md#py-04) e [compare_digest](referencias-bibliograficas.md#py-10) | `services/imports.py`; armazenamento privado e propriedade são escolhas explícitas locais |
+| Quatro formatos | [csv](referencias-bibliograficas.md#py-02), [json](referencias-bibliograficas.md#py-03), [openpyxl](referencias-bibliograficas.md#io-01), [xlrd](referencias-bibliograficas.md#io-02) e [XML protegido](referencias-bibliograficas.md#io-03) | `services/readers/dispatch.py` |
+| Persistência | [JSONField/DateField](referencias-bibliograficas.md#dj-03), [JSONB](referencias-bibliograficas.md#db-01), [psycopg](referencias-bibliograficas.md#db-03) e [transações](referencias-bibliograficas.md#dj-04) | `models.py` e serviços de importação |
+| Ambiente local | [uv](referencias-bibliograficas.md#uv-02), [Compose](referencias-bibliograficas.md#ops-01), [volumes](referencias-bibliograficas.md#ops-03) e [dotenv](referencias-bibliograficas.md#env-01) | `pyproject.toml`, `uv.lock`, `compose.yaml`, `config/settings.py` |
+| Interface e testes | [Bootstrap](referencias-bibliograficas.md#web-01), [HTML](referencias-bibliograficas.md#web-02), [pytest](referencias-bibliograficas.md#test-01) e [pytest-django](referencias-bibliograficas.md#test-02) | Templates e `tests/` |
+
+As bibliotecas fundamentam os mecanismos; onze colunas, limite de 10 MiB,
+separadores, confirmação, autorização por proprietário e prévia de 20 registros
+são decisões internas do [contrato](contrato-importacao-arquivos.md).
+As fontes não demonstram, por si, sucesso de testes nem validação cadastral.
+Metadados e diferenças entre edição consultada e versão do lock estão na
+[bibliografia consolidada](referencias-bibliograficas.md).

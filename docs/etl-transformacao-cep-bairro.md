@@ -1,12 +1,34 @@
 # Especificação da transformação — CEP e bairro
 
 **Primora ETL | v1.0 | 29/10/2026**  
-**Status:** regras de planejamento para implementação e validação pela dupla. **Não há código implementado nem validação real de todos os CEPs da amostra neste documento.**
+**Revisão documental:** 30/10/2026. A normalização local de CEP/bairro está
+implementada; consultas ViaCEP/BrasilAPI/IBGE e revisão humana permanecem planejadas.
+Este documento não afirma validação de existência postal de todos os CEPs da amostra.
 
 ## Objetivo e escopo
 A transformação recebe dados importados como texto de CSV, XLS, XLSX ou JSON e produz: (a) CEP normalizado, (b) bairro normalizado/enriquecido quando seguro, (c) alertas e pendências, (d) auditoria de alterações. O arquivo e valores originais permanecem preservados.
 
 O enunciado descreve CEPs válidos da amostra como reais e CNPJs fictícios. CEP existente não prova que o endereço completo do cliente esteja correto.
+
+## Fontes e fronteira entre implementação e planejamento
+
+- [ViaCEP — GEO-01](referencias-bibliograficas.md#geo-01) documenta o formato de
+  consulta postal e os retornos de erro; [BrasilAPI — GEO-02](referencias-bibliograficas.md#geo-02)
+  é a alternativa planejada. As duas integrações ainda não são chamadas pelo sistema.
+- [IBGE Localidades — GEO-03](referencias-bibliograficas.md#geo-03) fundamenta a
+  futura consulta territorial de UFs/municípios; não valida CNPJ e não é consultado
+  pela implementação atual. CNPJ é fundamentado pela Receita Federal/SERPRO.
+- [Regex](referencias-bibliograficas.md#py-06) e [Unicode](referencias-bibliograficas.md#py-07)
+  sustentam a normalização local em [normalization.py](../apps/etl/services/normalization.py)
+  e [reference_data.py](../apps/etl/services/reference_data.py).
+- A [ADR-010](adr-010-hierarquia-bairros-dashboard.md), os limites, o dicionário de
+  equivalências, o agrupamento comercial, o fallback e a matriz de revisão são
+  decisões internas. Não são regras impostas pelos provedores nem categorias
+  administrativas oficialmente certificadas pelo IBGE.
+
+A implementação atual produz `formato_valido_nao_consultado` para CEP que passa na
+estrutura local. Oito dígitos não comprovam existência, bairro ou município.
+Os resultados locais estão no [registro da Etapa 2](implementacao-etapa-2.md).
 
 ## 1. Política de normalização de CEP
 
@@ -23,17 +45,80 @@ O enunciado descreve CEPs válidos da amostra como reais e CNPJs fictícios. CEP
 
 **Estado sugerido de CEP:** `ausente`, `formato_invalido`, `valor_zerado`, `formato_valido_nao_consultado`, `confirmado_api`, `nao_encontrado_api`, `consulta_indisponivel`, `conflito_geografico`.
 
-## 2. Contrato lógico para consulta de CEP
+## 2. Contrato lógico para consulta de CEP — planejado
 
 **ViaCEP, principal:** `GET https://viacep.com.br/ws/{cep}/json/` — enviar exatamente 8 dígitos. CEP estruturalmente correto mas não encontrado retorna JSON `{"erro": true}`; formato inválido pode retornar HTTP 400. Documentação: https://viacep.com.br/
 
 **BrasilAPI CEP v2, alternativa:** `GET https://brasilapi.com.br/api/cep/v2/{cep}` — usar `state`, `city`, `neighborhood` e `cep`. Documentação: https://brasilapi.com.br/docs
 
+### 2.1 Contrato esperado da BrasilAPI CEP V2 — conferência documental
+
+**Estado no Primora:** integração futura, ainda não implementada. Conferência de
+30/10/2026 por leitura da documentação e do repositório oficial; **nenhuma chamada
+real ao endpoint de CEP nem teste de integração foi executado nesta revisão**.
+
+A interface `/docs` depende de JavaScript. Foi possível conferir seu contrato no
+[arquivo OpenAPI oficial `cep.json`](https://github.com/BrasilAPI/BrasilAPI/blob/0c229b4e56d0c8f789e1162b6a71d6ea1d54fc8b/pages/docs/doc/cep.json),
+no [esquema oficial de erro](https://github.com/BrasilAPI/BrasilAPI/blob/0c229b4e56d0c8f789e1162b6a71d6ea1d54fc8b/pages/docs/doc/error.json)
+e no [handler CEP V2](https://github.com/BrasilAPI/BrasilAPI/blob/0c229b4e56d0c8f789e1162b6a71d6ea1d54fc8b/pages/api/cep/v2/%5Bcep%5D.js),
+fixados no commit `0c229b4e56d0c8f789e1162b6a71d6ea1d54fc8b`. Essa leitura resolve a
+pendência de descrição do contrato, mas não comprova o comportamento da implantação
+em produção ou a disponibilidade dos provedores.
+
+**Requisição prevista:** GET `/api/cep/v2/{cep}`. A especificação aceita texto com
+oito dígitos ou máscara `00000-000`; a política interna do Primora continuará sendo
+enviar apenas os oito dígitos ASCII já validados localmente, mantendo zeros.
+
+**HTTP 200 / JSON:** objeto `AddressV2`. Na especificação, chave obrigatória e valor
+nulo são conceitos diferentes: `neighborhood`, `street` e `timezoneName` são chaves
+obrigatórias, mas admitem `null`.
+
+| Campo | Tipo e presença na fonte consultada | Uso previsto no Primora |
+|---|---|---|
+| `cep` | Texto, obrigatório | Conferir com o CEP solicitado, sem converter em inteiro |
+| `state` | Texto, obrigatório | Referência para UF, sem substituir silenciosamente o recebido |
+| `city` | Texto, obrigatório | Comparar município segundo política geográfica explícita |
+| `neighborhood` | Texto ou `null`, chave obrigatória | Sugestão de bairro; vazio, nulo ou genérico não autoriza preenchimento |
+| `street` | Texto ou `null`, chave obrigatória | Evidência complementar; não é novo campo cadastral obrigatório do Primora |
+| `timezoneName` | Texto ou `null`, chave obrigatória | Informação complementar; não altera o fuso configurado da aplicação |
+| `location` | Objeto obrigatório | Geolocalização informativa; não comprova endereço exato |
+| `location.type` | Texto obrigatório, enum `Point` | Descritor do objeto; não exige implementar mapas |
+| `location.coordinates` | Objeto obrigatório | Contém coordenadas nomeadas, não uma lista posicional |
+| `location.coordinates.longitude` / `latitude` | Textos ou `null`, chaves obrigatórias no objeto | Tratar valores indisponíveis sem inventar coordenadas |
+| `ibge` | Objeto opcional; `city` e `state` podem ser textos ou `null` | Códigos complementares que o provedor disponibilizar; não significam cliente IBGE implementado |
+| `service` | Texto retornado pelo serviço-base no handler; não listado em `AddressV2` | Registrar provedor quando presente, sem torná-lo obrigatório por dedução do schema |
+
+O último item é uma diferença entre o esquema e o código oficial consultado:
+o handler combina o resultado do serviço-base com `location` e `timezoneName`.
+A implementação futura deverá tolerar campos adicionais e validar o que utiliza.
+Não se presume que todos os provedores retornem bairro específico ou coordenadas
+úteis; ausência ou payload incompatível será informação indisponível, não dado inventado.
+
+**Erros documentados:** o schema `ErrorMessage` contém `name`, `message` e `type`
+como textos obrigatórios. O handler também pode acrescentar `errors` como lista.
+Nomes e mensagens ilustrativos não serão usados como identificadores imutáveis.
+
+| HTTP | Significado na documentação | Tratamento futuro previsto |
+|---|---|---|
+| `400` | Entrada inválida/malformada; `validation_error` nos exemplos/handler | Sinalizar a requisição, preservando o registro bruto |
+| `404` | CEP não encontrado nos provedores; `service_error` | Registrar evidência e erros de provedor; falha agregada não comprova inexistência absoluta |
+| `500` | Erro interno; `internal_error` | Registrar indisponibilidade, sem classificar o CEP como inexistente |
+
+Timeout, falha de rede, resposta não JSON ou incompatível também serão tratados
+como consulta indisponível. Esses controles e os testes com mocks continuam
+planejados. A semântica real de cada provedor e o comportamento em produção
+deverão ser conferidos quando a integração for implementada.
+
+### 2.2 Política interna para as consultas futuras
+
 Regras:
 - Validar formato localmente ANTES da chamada.
-- Um CEP distinto deve ser consultado no máximo uma vez por execução; reutilizar resultado dentro do lote.
+- Cada CEP distinto terá um ciclo de consulta por execução, com no máximo uma chamada a cada provedor; reutilizar o resultado dentro do lote.
 - Aplicar timeout curto e configurável; falhas de rede/5xx/timeouts podem acionar o provedor alternativo.
-- Ausência comprovada em um provedor (`erro: true` / 404) não equivale a falha de rede; a política pode consultar segunda fonte para resolver divergência, mas não converter erro em dado verdadeiro.
+- Ausência sinalizada por um provedor não equivale a falha de rede. No ViaCEP,
+  `erro: true` informa que o CEP não foi encontrado; na BrasilAPI, o HTTP 404 deve
+  ser lido com `type`/erros dos provedores, sem transformar indisponibilidade em
+  inexistência comprovada. Uma segunda fonte pode esclarecer divergências.
 - Se ambos retornarem dados contraditórios, classificar como `fontes_divergentes` e solicitar revisão (não escolher arbitrariamente).
 - Registrar `cep_consultado`, provedor, resultado resumido, data/hora, erro e versão de regra; nunca expor segredos ou detalhes sensíveis nos logs.
 - Não acoplar o DataFrame ao cliente HTTP: encapsular consultas por interface/serviço para testes com respostas simuladas.
@@ -107,7 +192,8 @@ Para bairro, revisão rejeitada mantém valor tratado anterior e cria evento his
 | BAIRRO-T08 | Usuário rejeita proposta | Tratado anterior preservado, decisão auditada |
 | BAIRRO-T09 | Reprocessar o mesmo lote | Sem alterações duplicadas dentro da mesma execução e com histórico rastreável |
 
-Os testes devem usar **mocks** para resultados de API. Nenhuma chamada real ou execução de teste é afirmada aqui.
+Os futuros testes de API devem usar **mocks**. Esta matriz não afirma execução
+de consultas externas; testes de regras locais já estão documentados na Etapa 2.
 
 ## 7. Indicadores propostos no dashboard
 
@@ -128,7 +214,7 @@ Os testes devem usar **mocks** para resultados de API. Nenhuma chamada real ou e
 4. Tamanho máximo dos arquivos e retenção dos originais no ambiente local.
 
 ## Referências
-- https://viacep.com.br/
-- https://brasilapi.com.br/docs
+
+- [Fontes postais e geográficas, metadados e estado da integração](referencias-bibliograficas.md#apis-geográficas-e-postais-planejadas).
 - [Análise das 11 colunas](analise-validacoes.md)
 - [Modelagem e fluxo ETL](modelagem-dados-e-fluxo-etl.md)

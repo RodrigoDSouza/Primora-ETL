@@ -283,3 +283,23 @@ Referências: [ADR-010](adr-010-hierarquia-bairros-dashboard.md),
 [contrato](contrato-importacao-arquivos.md),
 [documentação phonenumbers](https://github.com/daviddrysdale/python-phonenumbers)
 e [email-validator](https://github.com/JoshData/python-email-validator).
+
+## Fontes, código e limites da fundamentação
+
+Revisão bibliográfica em 30/10/2026, sem reexecutar a suíte ou alterar os números
+da entrega inicial `2.0.0` e da homologação posterior.
+
+| Assunto | Fonte | Aplicação e decisão interna |
+|---|---|---|
+| CNPJ | [Manual Receita/SERPRO — CNPJ-01](referencias-bibliograficas.md#cnpj-01) e [composição — CNPJ-02](referencias-bibliograficas.md#cnpj-02) | `calculate_cnpj_digits`/`_cnpj` e vetores oficiais em `test_normalization.py`; estados e preservação de inválidos são políticas locais |
+| Tabela e duplicidades | [DataFrame](referencias-bibliograficas.md#pd-01) e [duplicated](referencias-bibliograficas.md#pd-02) | `normalize_records`; nenhuma linha descartada e contagem por execução definidas pelo Primora |
+| Contatos | [phonenumbers](referencias-bibliograficas.md#val-01), [email-validator](referencias-bibliograficas.md#val-02) e [idna](referencias-bibliograficas.md#val-03) | `_phone`/`_email`; validação local, sem DNS, titularidade ou entregabilidade comprovada |
+| Datas e Unicode | [datetime](referencias-bibliograficas.md#py-05), [re](referencias-bibliograficas.md#py-06), [Unicode](referencias-bibliograficas.md#py-07) e [DATE](referencias-bibliograficas.md#db-02) | Gramáticas, aliases e apresentação são políticas internas documentadas e testadas |
+| Auditoria e snapshots | [ORM](referencias-bibliograficas.md#dj-02), [transações](referencias-bibliograficas.md#dj-04) e [JSONB](referencias-bibliograficas.md#db-01) | `processing.py` e novos modelos; reprocessamento e idempotência são desenho interno |
+| Testes e análise estática | [pytest](referencias-bibliograficas.md#test-01), [pytest-django](referencias-bibliograficas.md#test-02), [Ruff](referencias-bibliograficas.md#test-03) e [xlwt](referencias-bibliograficas.md#test-04) | Testes sintéticos e regressões; fontes das ferramentas não substituem resultados medidos |
+
+Referências geográficas locais e agrupamentos comerciais são curadoria interna da
+ADR-010. [ViaCEP](referencias-bibliograficas.md#geo-01),
+[BrasilAPI](referencias-bibliograficas.md#geo-02) e
+[IBGE](referencias-bibliograficas.md#geo-03) continuam como integrações planejadas,
+sem fundamentar uma alegação de existência postal ou coerência município/UF já verificada.

@@ -1,29 +1,66 @@
 # Registro de decisões técnicas (ADR)
-Atualização: 29/10/2026. Sujeito a revisão conjunta.
+Decisões registradas em 29/10/2026; revisão documental e de fontes em 30/10/2026.
+O estado abaixo distingue a implementação das regras `2.0.1` do planejamento.
 
-| ADR | Decisão | Razão |
-|---|---|---|
-| 001 | Página inicial pública; operações autenticadas | Apresentação aberta sem expor arquivos e cadastros |
-| 002 | Normalizações seguras automáticas; ambiguidades para revisão | Qualidade sem substituir suposições por fatos |
-| 003 | Desenvolvimento local em Django + pandas + PostgreSQL/Docker; Render + Supabase depois | Reduz riscos e custos no período de entrega |
-| 004 | Preencher bairro vazio a partir de CEP válido via ViaCEP e BrasilAPI alternativa, quando fonte tiver bairro específico e cidade/UF consistentes; conflitos revisados | Enriquecimento justificado e auditável |
-| 005 | Suporte planejado a CSV, XLS, XLSX e JSON | Requisitos do grupo e entrada tabular uniforme |
-| 006 | Datas exibidas em DD/MM/AAAA; PostgreSQL DATE; horários de auditoria em America/Sao_Paulo | Convenção brasileira sem degradar tipos |
-| 007 | Separação lógica Landing/Bronze/Silver/Gold; sem DW/Data Lake completos | Didática e rastreabilidade sem excesso de infraestrutura |
-| 008 | Conservar originais e auditoria por campo; nenhuma exclusão silenciosa | Permitir explicação e revisão do tratamento |
+| ADR | Decisão e finalidade | Estado | Fundamentação |
+|---|---|---|---|
+| 001 | Página pública; operações autenticadas e dados por proprietário | Implementada | [Django auth](referencias-bibliograficas.md#dj-01) e [segurança](referencias-bibliograficas.md#dj-05); política de acesso por objeto interna |
+| 002 | Normalizações determinísticas; ambiguidades sem correção inventada | Regras locais implementadas; revisão humana planejada | [pandas](referencias-bibliograficas.md#pd-01); critérios de correção e severidade internos |
+| 003 | Django local, pandas e PostgreSQL/Docker; Render/Supabase posteriormente | Ambiente local implementado; hospedagem planejada | [Compose](referencias-bibliograficas.md#ops-01), [JSONB](referencias-bibliograficas.md#db-01), [Render](referencias-bibliograficas.md#plan-02) e [Supabase](referencias-bibliograficas.md#plan-03) |
+| 004 | CEP como referência de enriquecimento; preencher somente com bairro específico e cidade/UF coerentes; conflitos revisados | Integrações e revisão planejadas | [ViaCEP](referencias-bibliograficas.md#geo-01) e [BrasilAPI](referencias-bibliograficas.md#geo-02); matriz de decisão interna |
+| 005 | CSV, XLS, XLSX e JSON como entradas tabulares | Implementada | [csv](referencias-bibliograficas.md#py-02), [json](referencias-bibliograficas.md#py-03), [openpyxl](referencias-bibliograficas.md#io-01) e [xlrd](referencias-bibliograficas.md#io-02) |
+| 006 | DATE no banco, DD/MM/AAAA na apresentação e horário America/Sao_Paulo | Implementada, incluindo meses EN/PT nas regras 2.0.1 | [datetime](referencias-bibliograficas.md#py-05), [PostgreSQL](referencias-bibliograficas.md#db-02), [Django time zones](referencias-bibliograficas.md#dj-07) e [IANA](referencias-bibliograficas.md#tz-01); formatos e fuso escolhidos internamente |
+| 007 | Camadas lógicas Landing/Bronze/Silver/Gold, sem exigir DW/Data Lake | Originais e tratados implementados; camada analítica completa planejada | [Padrão Medallion](referencias-bibliograficas.md#plan-04) como inspiração, sem adoção de Databricks |
+| 008 | Preservar arquivo/bruto e auditar alterações; nenhuma exclusão silenciosa | Implementada para regras locais | [SHA-256](referencias-bibliograficas.md#py-04) e [transações](referencias-bibliograficas.md#dj-04); snapshots e retenção são políticas internas |
+| 010 | Bairro detalhado e agrupamento comercial, preservando Norte/Sul/I/II; sem RA/setor obrigatórios | Dicionário local implementado; gráficos e confronto externo planejados | [ADR-010](adr-010-hierarquia-bairros-dashboard.md) é regra interna de negócio, não classificação oficial atribuída ao IBGE |
+| 011 | CNPJ de 14 posições, numérico ou alfanumérico, com cálculo oficial de DV | Implementada sem consulta de situação cadastral | [Manual Receita/SERPRO](referencias-bibliograficas.md#cnpj-01), [perguntas e respostas](referencias-bibliograficas.md#cnpj-02) e [regras detalhadas](etl-transformacao-demais-colunas.md) |
+| 012 | Onze cabeçalhos em qualquer ordem, vazios permitidos, extras no bruto, JSON array e uma aba Excel selecionada | Importação implementada; diferenças do contrato alvo documentadas | [Contrato interno](contrato-importacao-arquivos.md); bibliotecas de leitura sustentam o mecanismo, não impõem esse esquema |
+| 013 | Python 3.12 e Django 5.2 LTS no backend; lógica e clientes HTTP em Python; interface com Django Templates, HTML, CSS e Bootstrap | Diretriz obrigatória vigente; integrações externas permanecem planejadas | Diretriz do usuário registrada em 30/10/2026; condições detalhadas abaixo |
 
-| 010 | Preservar bairro detalhado (Guará I/II, Taguatinga Norte/Sul etc.) e derivar bairro_agrupamento para indicadores consolidados; sem colunas obrigatórias de RA/setor | Evitar fragmentação nos gráficos sem perder precisão; ver [ADR-010](adr-010-hierarquia-bairros-dashboard.md) |
+## Diretriz tecnológica obrigatória — ADR-013
 
-| 011 | Preparar ETL para bases futuras, com CNPJ numérico e alfanumérico de 14 caracteres e validação oficial dos dígitos verificadores | Evita acoplamento ao CSV inicial e atende à evolução do CNPJ; [regras detalhadas](etl-transformacao-demais-colunas.md) |
+Registrada em 30/10/2026 por determinação do usuário, aplicável às próximas etapas:
 
-| 012 | Contrato inicial: quatro formatos, onze colunas de entrada em qualquer ordem, valores vazios permitidos com alertas, colunas extras preservadas no bruto, ausência de colunas bloqueia execução, JSON array de objetos e Excel uma aba selecionada | Evita rejeitar registros por inconsistências de dados, preservando controle sobre o formato do arquivo; [contrato](contrato-importacao-arquivos.md) |
+- Manter Python 3.12 e Django 5.2 LTS como tecnologias principais do backend.
+- Implementar toda a lógica de ETL, normalização, validação, integração com APIs,
+  auditoria e persistência em Python.
+- Implementar as futuras integrações com ViaCEP, BrasilAPI e IBGE usando clientes
+  HTTP Python, sem necessidade de Node.js. Essas integrações continuam planejadas,
+  ainda não implementadas.
+- Manter a interface com Django Templates, HTML, CSS e Bootstrap. A introdução de
+  React, Vue, Angular, Node.js ou outro framework JavaScript exige autorização
+  explícita do usuário.
+- Usar exemplos externos em JavaScript apenas para compreender o contrato HTTP;
+  implementar a funcionalidade equivalente em Python.
 
-## Escolhas de bibliotecas
-- pandas: limpeza e integração tabular.
-- openpyxl: XLSX; xlrd: XLS legado; csv e json da biblioteca padrão conforme leitura/validação necessária.
-- Django ORM: persistência e auditoria; Django auth: segurança.
-- pytest/pytest-django: cobertura de transformações, acessos e consultas externas simuladas.
-- Bootstrap + Chart.js: apresentação HTML sem adotar stack frontend pesada.
+Este registro não altera funcionalidades, dependências ou versões de regras.
+
+## Escolhas de bibliotecas e evidências
+
+- [pandas](referencias-bibliograficas.md#pd-01): tabularização e
+  [duplicidades por execução](referencias-bibliograficas.md#pd-02), sem descartar linhas.
+- [openpyxl](referencias-bibliograficas.md#io-01), [xlrd](referencias-bibliograficas.md#io-02)
+  e [defusedxml](referencias-bibliograficas.md#io-03): Excel e inspeção XML segura.
+- [ORM](referencias-bibliograficas.md#dj-02), [campos Django](referencias-bibliograficas.md#dj-03),
+  [psycopg](referencias-bibliograficas.md#db-03) e transações: persistência local e auditoria.
+- [phonenumbers](referencias-bibliograficas.md#val-01) e
+  [email-validator](referencias-bibliograficas.md#val-02): validação local;
+  e-mail sem DNS e telefone sem completar dígitos.
+- [uv](referencias-bibliograficas.md#uv-02) e [python-dotenv](referencias-bibliograficas.md#env-01):
+  ambiente e configuração privada.
+- [pytest](referencias-bibliograficas.md#test-01), [pytest-django](referencias-bibliograficas.md#test-02),
+  [xlwt](referencias-bibliograficas.md#test-04) e [Ruff](referencias-bibliograficas.md#test-03): testes e qualidade.
+  Consultas externas com mocks são previstas para futuras integrações.
+- [Bootstrap CSS](referencias-bibliograficas.md#web-01),
+  [HTML](referencias-bibliograficas.md#web-02) e [CSS próprio](referencias-bibliograficas.md#web-03)
+  estão em uso. [Chart.js](referencias-bibliograficas.md#plan-01) permanece planejado.
+
+O inventário e as versões resolvidas estão na [bibliografia](referencias-bibliograficas.md)
+e em `uv.lock`. Regras de tamanho, nomes canônicos, snapshots e métricas são decisões
+internas; a fonte de uma biblioteca não certifica essas escolhas nem os resultados da amostra.
 
 ## Questões ainda abertas
-Dicionário de nomes de bairro e vendedores, contratos de JSON, tamanho máximo de upload, política de aprovação em lote, armazenamento local de originais, e rubrica de avaliação.
+Dicionário definitivo de bairros/vendedores, alinhamento ao contrato JSON alvo,
+dimensionamento dos limites após benchmark, retenção dos originais, revisão humana,
+hospedagem e rubrica de avaliação. Os limites atuais e o armazenamento privado já
+estão implementados; as pendências não significam ausência dessas funcionalidades.
