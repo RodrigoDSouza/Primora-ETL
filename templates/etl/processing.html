@@ -103,7 +103,7 @@
                     <tr{% if field.changes %} class="comparison-changed"{% endif %}>
                       <th scope="row"><span>{{ field.label }}</span>{% if field.changes %}<small class="normalization-mark">Normalizado</small>{% endif %}</th>
                       <td class="comparison-value">{{ field.original|default_if_none:'∅' }}</td>
-                      <td class="comparison-value comparison-treated">{{ field.treated|default_if_none:'∅' }}</td>
+                      <td class="comparison-value comparison-treated">{% if field.name == 'telefone' %}{% include 'etl/includes/phone_value.html' with value=field.treated only %}{% else %}{{ field.treated|default_if_none:'∅' }}{% endif %}</td>
                       <td>
                         {% for issue in field.issues %}
                           <div class="quality-issue quality-issue-{{ issue.severidade }}">
@@ -127,7 +127,7 @@
                 <div class="table-scroll audit-scroll" tabindex="0" role="region" aria-label="Auditoria do registro {{ row.numero_linha }}">
                   <table class="data-table audit-table">
                     <thead><tr><th scope="col">Campo</th><th scope="col">Original</th><th scope="col">Tratado</th><th scope="col">Regra / versão</th><th scope="col">Data e hora</th></tr></thead>
-                    <tbody>{% for change in row.changes %}<tr><th scope="row">{{ change.campo }}</th><td class="comparison-value">{{ change.valor_original|default_if_none:'∅' }}</td><td class="comparison-value">{{ change.valor_tratado|default_if_none:'∅' }}</td><td><code>{{ change.codigo_regra }}</code><small class="audit-rule-version">{{ change.versao_regra }}</small></td><td>{{ change.criado_em|date:'d/m/Y H:i:s' }}</td></tr>{% endfor %}</tbody>
+                    <tbody>{% for change in row.changes %}<tr><th scope="row">{{ change.campo }}</th><td class="comparison-value">{{ change.valor_original|default_if_none:'∅' }}</td><td class="comparison-value">{% if change.campo == 'telefone' %}{% include 'etl/includes/phone_value.html' with value=change.valor_tratado only %}{% else %}{{ change.valor_tratado|default_if_none:'∅' }}{% endif %}</td><td><code>{{ change.codigo_regra }}</code><small class="audit-rule-version">{{ change.versao_regra }}</small></td><td>{{ change.criado_em|date:'d/m/Y H:i:s' }}</td></tr>{% endfor %}</tbody>
                   </table>
                 </div>
               {% else %}<p class="muted audit-empty">Nenhum valor deste registro foi alterado pelas regras locais.</p>{% endif %}

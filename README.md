@@ -235,6 +235,36 @@ Esse comando local usa o proprietário registrado da importação e imprime some
 identificador, status, versão e indicadores. As telas web exigem login do proprietário.
 Regras, política de auditoria e limitações estão no [registro da Etapa 2](docs/implementacao-etapa-2.md).
 
+### Apresentação de telefones
+
+O dado bruto mantém o telefone recebido no arquivo. Quando válido e inequívoco,
+o tratamento grava `ClienteTratado.telefone` em E.164, por exemplo `+5561999991234`.
+Nas telas, esse mesmo valor aparece como `(61) 99999-1234`; um fixo como
+`+556133331234` aparece como `(61) 3333-1234`. A máscara é aplicada na leitura,
+sem atualizar o PostgreSQL ou exigir reprocessamento dos históricos.
+
+Números de outros países mantêm DDI na apresentação internacional, por exemplo
+`+44 20 8366 1177`. Inválidos e incompletos permanecem como estão, sem completar
+DDD ou dígitos. Na comparação e auditoria, nulos aparecem como `∅` e texto vazio
+permanece vazio.
+Comparações e auditorias identificam o original e o tratado, com acesso ao valor
+armazenado quando a apresentação difere. O Admin também distingue apresentação
+e armazenamento. Logs e dados técnicos conservam suas representações.
+
+O formatador reutiliza `phonenumbers`, port Python de libphonenumber, já presente
+no projeto (`>=9,<10`; lock `9.0.42`). A validação usa padrões dos metadados locais,
+sem confirmar atribuição atual, linha ativa ou titularidade. Metadados podem ser
+atualizados e não substituem a regulamentação da Anatel. A gramática de entrada,
+a comparação exata dos dígitos e a preservação são políticas do Primora.
+
+O [contrato técnico](docs/apresentacao-telefones.md) distingue estrutura,
+numeração atribuível, ativação e titularidade e mapeia as APIs usadas. As fontes
+estão centralizadas em [Anatel](docs/referencias-bibliograficas.md#tel-01),
+[nono dígito](docs/referencias-bibliograficas.md#tel-02),
+[ITU-T E.164](docs/referencias-bibliograficas.md#tel-03),
+[phonenumbers](docs/referencias-bibliograficas.md#val-01) e
+[libphonenumber](docs/referencias-bibliograficas.md#val-04).
+
 ### Consultar CEPs — Etapa 3A
 
 Aplique as migrations com `uv run python manage.py migrate`. Para habilitar
@@ -292,12 +322,17 @@ persistência, auditoria, rollback, histórico e reprocessamento concorrente. Re
 executados constam nos registros da [Etapa 1](docs/implementacao-etapa-1.md)
 e [Etapa 2](docs/implementacao-etapa-2.md). Os novos testes de CEP usam mocks de
 HTTP; cenários e evidências atuais estão na [Etapa 3A](docs/implementacao-etapa-3a.md).
+Na melhoria de apresentação de telefones, a suíte completa passou com 520 testes,
+incluindo 31 novos casos; comandos e resultados estão no
+[registro da apresentação de telefones](docs/apresentacao-telefones.md#verificação-e-limites).
 
 ## Organização e bibliotecas
 
 ```text
 apps/core/                 Página pública, login/logout e layout
 apps/etl/                  Models, formulários e views de importação
+apps/etl/presentation.py   Formatação de telefones para leitura, sem persistência
+apps/etl/templatetags/     Filtros de apresentação Django
 apps/etl/services/         Leitura, normalização local e persistência transacional
 apps/etl/management/       Comando administrativo de tratamento
 apps/etl/services/readers/ CSV, JSON e Excel limitados e pré-validados
@@ -319,7 +354,7 @@ docs/                     Contrato, registro da etapa e planejamento preservado
 | `urllib.request` / `urllib.error` | Cliente HTTP postal em Python, sem dependência adicional |
 | defusedxml | Proteção do parser XML das planilhas |
 | python-dotenv | Configuração por `.env` sem versionar segredos |
-| phonenumbers | Validação local e formato E.164 sem inventar dígitos |
+| phonenumbers | Validação local, E.164 persistido e apresentação nacional/internacional |
 | email-validator / idna | Sintaxe e normalização de domínio internacionalizado, sem DNS |
 | pytest / pytest-django | Testes unitários e integrados |
 | xlwt (desenvolvimento) | Geração de XLS sintético para testes |
@@ -348,6 +383,7 @@ os demais documentos descrevem o sistema completo e suas próximas etapas.
 | [Registro da Etapa 1](docs/implementacao-etapa-1.md) | Arquivos entregues, modelos, decisões, testes executados e limitações |
 | [Registro da Etapa 2](docs/implementacao-etapa-2.md) | Regras locais, snapshots de tratamento, auditoria, testes e amostra de 47 registros |
 | [Registro da Etapa 3A](docs/implementacao-etapa-3a.md) | Clientes de CEP, limites, enriquecimento conservador, mocks e homologação pendente |
+| [Apresentação de telefones](docs/apresentacao-telefones.md) | Bruto, E.164 persistido, filtro Django e apresentação nacional/internacional |
 | [Contrato de importação CSV, XLS, XLSX e JSON](docs/contrato-importacao-arquivos.md) | Pré-validação, formatos, segurança e diferenças entre implementação atual e regras aprovadas |
 | [Análise e validações](docs/analise-validacoes.md) | Planejamento completo; regras locais na Etapa 2, CEP na Etapa 3A e revisão pendente |
 | [ETL: demais nove colunas](docs/etl-transformacao-demais-colunas.md) | Especificação de regras, CNPJ alfanumérico e bases futuras |

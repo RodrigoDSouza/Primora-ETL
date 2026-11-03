@@ -67,6 +67,9 @@
 .audit-table code { font-size: .68rem; overflow-wrap: anywhere; }
 .audit-rule-version { display: block; color: var(--muted); margin-top: 5px; font-size: .68rem; }
 .audit-empty { margin: 13px 0 0; }
+.phone-storage { margin-top: 6px; white-space: normal; }
+.phone-storage > summary { padding: 0; font-size: .68rem; font-weight: 400; color: var(--muted); cursor: pointer; }
+.phone-storage > code { display: block; margin-top: 4px; }
 .processing-pagination { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 28px; font-size: .8rem; color: var(--muted); }
 .processing-empty { margin-top: 28px; background: var(--bg); }
 .processing-empty h2 { font-size: 1.2rem; }

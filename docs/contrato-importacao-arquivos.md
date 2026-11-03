@@ -263,6 +263,12 @@ Ver também [decisões técnicas](decisoes-tecnicas.md) e [regras das nove colun
   `DATA_FORMATO_EXPLICITO`. Cada auditoria registra a versão executada.
   Ver [homologação e limites da correção](correcao-datas-etapa-2.md).
 - CNPJ, CEP, telefone e `id_cliente` como texto, sem perda de zeros ou letras.
+- Telefones válidos e inequívocos continuam persistidos em E.164. Nas telas, o
+  tratado brasileiro aparece como `(61) 99999-1234` ou `(61) 3333-1234`; outros
+  países usam apresentação internacional com DDI. Bruto e tratado são identificados
+  separadamente, com acesso ao armazenado quando a máscara difere. Inválidos e
+  incompletos permanecem literais; não há alteração de dados históricos. Ver
+  [apresentação de telefones](apresentacao-telefones.md).
 - Etapa 3A: enriquecimento de CEP/bairro com ViaCEP e BrasilAPI como alternativa,
   sob opt-in e limites. Conflitos são preservados com sugestões para revisão;
   preenchimento de bairro exige evidência específica e UF/cidade coerentes.

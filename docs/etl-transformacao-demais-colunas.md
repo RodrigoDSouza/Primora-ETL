@@ -5,6 +5,8 @@
 nas regras `2.0.1`; confronto com APIs e revisão humana permanecem planejados.
 Os resultados executados estão nos registros da [Etapa 2](implementacao-etapa-2.md)
 e da [correção de datas](correcao-datas-etapa-2.md).
+**Complemento documental de telefonia:** 03/11/2026; referências e comportamento
+existente conferidos, sem alteração das regras.
 
 ## Princípio: aceitar bases futuras, não apenas a amostra
 O CSV do professor (47 linhas, 11 colunas) é um conjunto de referência, não um limite do produto. O sistema recebe CSV, XLS, XLSX e JSON com validação de esquema, tipos e regras versionadas. Originais e colunas extras são preservados; ausência de cabeçalho obrigatório bloqueia a importação. A qualidade é verificada no tratamento sem excluir linhas inconsistentes. Não fixar nomes de clientes, vendedores, cidade ou UF na lógica.
@@ -16,7 +18,7 @@ O CSV do professor (47 linhas, 11 colunas) é um conjunto de referência, não u
 | `id_cliente` | Preservar texto, aparar espaços exteriores | Verificar ausências e duplicação dentro de cada arquivo; não exigir `CLI0001` universalmente |
 | `razao_social` | Aparar espaços e repetições de espaço | Nome vazio/suspeito gera alerta; não alterar palavras ou siglas por palpite |
 | `cnpj` | Remover máscara permitida (`.`, `/`, `-`, espaços externos) e converter a maiúsculas | Validar alfanumérico nas 12 primeiras posições, 2 dígitos verificadores numéricos; aplicar algoritmo oficial, sem inventar caracteres; CNPJ fictício da amostra não equivale a empresa real |
-| `telefone` | Normalizar DDI +55, DDD e máscara quando interpretação for inequívoca | Alertar DDD/tamanho inválido; não inventar nono dígito nem substituir número |
+| `telefone` | Interpretar brasileiro com DDD ou internacional explícito; persistir E.164 somente com validade e dígitos correspondentes | Sem completar DDD/nono dígito; inválido fica no tratado após aparar espaços externos, com alerta e bruto intacto; máscara nacional é somente apresentação |
 | `email` | Aparar espaços exteriores; comparar domínio ignorando caixa quando apropriado | Sintaxe e domínio IDN/Unicode com critério explícito; duplicidade é alerta, não exclusão |
 | `cidade` | Corrigir espaços e grafias conhecidas de capitais via referência local | Confronto município/UF no IBGE e coerência com CEP planejados; não presumir Brasília |
 | `uf` | Aparar, maiúsculas e converter nome completo pela lista local das 27 UFs | Validar sigla localmente; confronto com município/CEP planejado |
@@ -54,7 +56,7 @@ excede 14 posições são políticas locais; não significam consulta cadastral.
 | Regra | Fonte do mecanismo | Limite da fundamentação |
 |---|---|---|
 | Texto, tabela e duplicidades | [pandas DataFrame](referencias-bibliograficas.md#pd-01) e [duplicated](referencias-bibliograficas.md#pd-02) | Preservar linhas/zeros e escopo de execução são decisões internas |
-| Telefone | [phonenumbers](referencias-bibliograficas.md#val-01) | Metadados locais; sem inventar nono dígito ou confirmar titularidade |
+| Telefone | [Anatel](referencias-bibliograficas.md#tel-01), [nono dígito](referencias-bibliograficas.md#tel-02), [E.164](referencias-bibliograficas.md#tel-03), [phonenumbers](referencias-bibliograficas.md#val-01) e [libphonenumber](referencias-bibliograficas.md#val-04) | Plano brasileiro, padrão internacional e APIs são fundamentos externos; gramática, retorno exato e preservação são políticas internas; não confirma ativação/titularidade |
 | E-mail e IDN | [email-validator](referencias-bibliograficas.md#val-02) e [idna](referencias-bibliograficas.md#val-03) | Sintaxe com `check_deliverability=False`; nenhuma consulta DNS |
 | Datas | [datetime](referencias-bibliograficas.md#py-05), [re](referencias-bibliograficas.md#py-06) e [DATE](referencias-bibliograficas.md#db-02) | DD/MM, gramática EN/PT e rejeição de ambiguidades são contrato interno, não exigência da biblioteca |
 | Cidade, UF, bairro e vendedor | [Unicode](referencias-bibliograficas.md#py-07); [IBGE](referencias-bibliograficas.md#geo-03) como integração futura | Dicionários locais não comprovam coerência geográfica; agrupamento e aliases são internos |
@@ -62,6 +64,28 @@ excede 14 posições são políticas locais; não significam consulta cadastral.
 O parser de datas usa expressões explícitas e `datetime.date`; não usa inferência
 de `python-dateutil`. Consulte a [bibliografia completa](referencias-bibliograficas.md)
 para versões da documentação e versões efetivamente resolvidas.
+
+### Telefones: norma, metadados e apresentação
+
+As fontes Anatel TEL-01/TEL-02 sustentam os comprimentos convencionais de DDD,
+fixo e celular e a migração do nono dígito. TEL-03 fundamenta a numeração
+internacional. VAL-01 é a biblioteca Python efetivamente usada; VAL-04 documenta
+sua origem e os limites dos metadados regionais, atualizáveis e sujeitos a atraso.
+Esses metadados não substituem a regulamentação brasileira.
+
+No código existente, `_phone` chama `parse()`, `is_valid_number()` e
+`format_number(..., E164)`. `parse()` isolado não valida a numeração.
+O Primora não chama `is_possible_number()`; compatibilidade com os padrões
+conhecidos não comprova atribuição atual, existência de linha ativa ou titularidade.
+O sistema não faz essas verificações externas.
+
+O [formatador de apresentação](../apps/etl/presentation.py) já implementado usa
+`NATIONAL` para brasileiros válidos e `INTERNATIONAL` nos demais, preservando
+E.164 no banco. Não acrescentar dígitos, exigir retorno E.164 exato e aceitar
+`00` como convenção de entrada são decisões internas, não correções normativas.
+O fluxo completo, as diferenças entre bruto/tratado/apresentação e a distinção
+entre estrutura, faixa atribuível, ativação e titularidade estão no
+[contrato de telefones](apresentacao-telefones.md).
 
 ## Casos de teste candidatos
 

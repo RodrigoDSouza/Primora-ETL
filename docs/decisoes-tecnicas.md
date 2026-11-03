@@ -1,6 +1,7 @@
 # Registro de decisões técnicas (ADR)
 Decisões registradas em 29/10/2026; revisão documental e de fontes em 30/10/2026.
 Atualização da Etapa 3A em 03/11/2026; as regras locais `2.0.1` são preservadas.
+Referências de telefonia complementadas em 03/11/2026, sem mudança funcional.
 
 | ADR | Decisão e finalidade | Estado | Fundamentação |
 |---|---|---|---|
@@ -83,9 +84,14 @@ Sem IBGE, interface completa de aprovação/rejeição, dashboard Gold ou nova s
   e [defusedxml](referencias-bibliograficas.md#io-03): Excel e inspeção XML segura.
 - [ORM](referencias-bibliograficas.md#dj-02), [campos Django](referencias-bibliograficas.md#dj-03),
   [psycopg](referencias-bibliograficas.md#db-03) e transações: persistência local e auditoria.
-- [phonenumbers](referencias-bibliograficas.md#val-01) e
-  [email-validator](referencias-bibliograficas.md#val-02): validação local;
-  e-mail sem DNS e telefone sem completar dígitos.
+- [phonenumbers](referencias-bibliograficas.md#val-01), port Python de
+  [libphonenumber](referencias-bibliograficas.md#val-04): parse, validação por
+  metadados e formatos E.164/nacional/internacional. Plano brasileiro e nono
+  dígito são fundamentados em [TEL-01](referencias-bibliograficas.md#tel-01) e
+  [TEL-02](referencias-bibliograficas.md#tel-02); numeração internacional em
+  [TEL-03](referencias-bibliograficas.md#tel-03). Não confirma linha ativa ou titularidade.
+- [email-validator](referencias-bibliograficas.md#val-02): validação local de
+  sintaxe, com entregabilidade desativada e sem DNS.
 - [uv](referencias-bibliograficas.md#uv-02) e [python-dotenv](referencias-bibliograficas.md#env-01):
   ambiente e configuração privada.
 - [pytest](referencias-bibliograficas.md#test-01), [pytest-django](referencias-bibliograficas.md#test-02),
@@ -98,6 +104,22 @@ Sem IBGE, interface completa de aprovação/rejeição, dashboard Gold ou nova s
 O inventário e as versões resolvidas estão na [bibliografia](referencias-bibliograficas.md)
 e em `uv.lock`. Regras de tamanho, nomes canônicos, snapshots e métricas são decisões
 internas; a fonte de uma biblioteca não certifica essas escolhas nem os resultados da amostra.
+
+### Alcance da decisão para telefones
+
+As ADRs 002 e 008 se concretizam em `_phone`: entradas nacionais são interpretadas
+como brasileiras nos casos previstos, `00` é uma convenção aceita, separadores
+são explícitos e o E.164 precisa conservar os dígitos esperados. Inválidos
+permanecem como texto aparado, sem excluir a linha; o bruto é preservado.
+Esses critérios e a proibição de completar DDD/nono dígito são decisões do
+Primora, sem atribuí-las à Anatel.
+
+O formatador `format_phone` e o filtro `telefone_apresentacao` já usam os
+formatos da biblioteca na interface, sem alterar o dado persistido. Estrutura,
+compatibilidade com padrões atribuíveis, ativação e titularidade têm alcances
+distintos. Metadados locais atualizáveis não substituem a regulamentação oficial.
+Ver [mapeamento do código e limites](apresentacao-telefones.md) e
+[fontes verificadas e pendência normativa](referencias-bibliograficas.md#conferência-de-telefonia--03112026).
 
 ## Questões ainda abertas
 Dicionário definitivo de bairros/vendedores, alinhamento ao contrato JSON alvo,

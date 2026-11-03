@@ -9,6 +9,7 @@ from .models import (
     RegistroBruto,
     ResultadoValidacao,
 )
+from .presentation import format_phone
 
 
 class ReadOnlyImportAdmin(admin.ModelAdmin):
@@ -66,12 +67,32 @@ class RegistroBrutoAdmin(ReadOnlyImportAdmin):
 class ClienteTratadoAdmin(ReadOnlyImportAdmin):
     list_display = ("id_cliente", "execucao", "status_cnpj", "status_qualidade", "processado_em")
     list_filter = ("status_qualidade", "status_cnpj", "status_cep")
+    exclude = ("telefone",)
+    readonly_fields = ("telefone_apresentado", "telefone_armazenado")
+
+    @admin.display(description="Telefone (apresentação)")
+    def telefone_apresentado(self, obj):
+        return format_phone(obj.telefone)
+
+    @admin.display(description="Telefone (armazenado; E.164 quando válido)")
+    def telefone_armazenado(self, obj):
+        return obj.telefone
 
 
 @admin.register(AlteracaoAuditada)
 class AlteracaoAuditadaAdmin(ReadOnlyImportAdmin):
     list_display = ("cliente", "execucao", "campo", "codigo_regra", "versao_regra", "criado_em")
     list_filter = ("campo", "codigo_regra", "versao_regra")
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        if obj is not None and obj.campo == "telefone":
+            return (*fields, "telefone_tratado_apresentado")
+        return fields
+
+    @admin.display(description="Telefone tratado (apresentação)")
+    def telefone_tratado_apresentado(self, obj):
+        return format_phone(obj.valor_tratado)
 
 
 @admin.register(ResultadoValidacao)

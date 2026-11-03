@@ -1,0 +1,1 @@
+{% load etl_display %}{% if value is None %}∅{% else %}{% with formatted=value|telefone_apresentacao %}{{ formatted }}{% if formatted != value %}<details class="phone-storage"><summary>Valor armazenado (E.164)</summary><code>{{ value }}</code></details>{% endif %}{% endwith %}{% endif %}

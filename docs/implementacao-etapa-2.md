@@ -7,6 +7,10 @@ português. A [correção de datas](correcao-datas-etapa-2.md) registra os novos
 o reprocessamento explícito e a comparação das oito datas. Os resultados iniciais
 `2.0.0` abaixo são históricos e não foram substituídos pelos resultados corrigidos.
 
+A melhoria de [apresentação de telefones](apresentacao-telefones.md), de 03/11/2026,
+acrescenta máscara nacional nas telas e conserva o E.164 persistido. Não altera
+as regras `2.0.1`, os snapshots nem as evidências históricas desta entrega.
+
 A Etapa 2 evolui a fundação existente. Não houve commit, push, merge, alteração
 remota nem modificação do Pull Request #4. Os registros de implementação documentam
 o que foi entregue; os documentos originais de planejamento continuam como

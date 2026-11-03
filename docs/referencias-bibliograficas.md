@@ -6,16 +6,25 @@
 e PY-11 foi acrescentada para o cliente HTTP implementado. A conferência de versões
 e as demais datas abaixo continuam sendo o registro histórico de 30 out. 2026.
 
+**Apresentação de telefones:** 03 nov. 2026. VAL-01 foi revisitada para os formatos
+nacional e internacional; a data desta entrada foi atualizada sem alterar as
+demais datas ou versões registradas no inventário.
+
+**Revisão das fontes de telefonia:** 03 nov. 2026. Acrescentadas TEL-01 a TEL-03
+e VAL-04; VAL-01 foi complementada após leitura do código, templates, testes e
+lock. Esta revisão altera somente documentação, sem reexecutar as suítes.
+
 ## Critérios de apresentação e escopo
 
-As 60 referências abaixo usam apresentação próxima da ABNT NBR 6023:
+As referências abaixo usam apresentação próxima da ABNT NBR 6023:
 responsável, título, edição/data quando confirmada, endereço e data de acesso.
 `[s. d.]` indica data de publicação não identificada; data de atualização ou
 versão da documentação, quando informada, não é tratada como lançamento do pacote.
 
 As fontes são documentação oficial, projetos mantenedores e instituições públicas.
-Cada entrada registra finalidade e estado no Primora. Os links foram acessados
-na data acima. O contrato CEP V2 foi conferido no OpenAPI oficial que alimenta a
+Cada entrada registra finalidade e estado no Primora. As datas de acesso são
+registradas por entrada; a conferência de telefonia consta ao final. O contrato
+CEP V2 foi conferido no OpenAPI oficial que alimenta a
 documentação da BrasilAPI; a limitação da interface JavaScript e as verificações
 ainda pendentes estão registradas em GEO-02 e na seção de conferência. Não foram
 atribuídos DOI ou dados editoriais ausentes.
@@ -316,14 +325,68 @@ Disponível em: [fonte oficial](https://github.com/tiran/defusedxml). Acesso em:
 
 **Estado:** Utilizado. **Finalidade no Primora:** `iterparse` protegido na inspeção XML do XLSX; limites de tamanho e coordenadas são definidos adicionalmente pelo projeto.
 
+## Numeração telefônica brasileira e internacional
+
+### TEL-01
+
+BRASIL. Agência Nacional de Telecomunicações. **Plano de Numeração Brasileiro**.
+Publicado em: 3 mar. 2015. Atualizado em: 28 ago. 2026.
+Disponível em: [página oficial](https://www.gov.br/anatel/pt-br/regulado/numeracao/plano-de-numeracao-brasileiro).
+Acesso em: 03 nov. 2026.
+
+**Estado:** Referência institucional brasileira. **Finalidade no Primora:**
+Fundamenta código de país 55, código de área/DDD com dois dígitos, assinante
+STFC com oito e SMP com nove. A soma DDD + assinante corresponde a 10/11 dígitos
+nesses serviços convencionais; não descreve todos os serviços especiais.
+`_phone` usa os metadados de VAL-01, sem consultar a Anatel em cada validação.
+A política de interpretar entradas nacionais como brasileiras é do Primora.
+
+### TEL-02
+
+BRASIL. Agência Nacional de Telecomunicações. **Nono Dígito**.
+Publicado em: 2 mar. 2015. Atualizado em: 8 dez. 2020.
+Disponível em: [página oficial](https://www.gov.br/anatel/pt-br/regulado/numeracao/codigos-nacionais/nono-digito).
+Acesso em: 03 nov. 2026.
+
+**Estado:** Referência institucional sobre a migração do SMP. **Finalidade no
+Primora:** Fundamenta o formato móvel `9XXXX-XXXX` e a conclusão nacional da
+migração em 14 fev. 2017. Não autoriza inferir o telefone pretendido de um registro
+incompleto: não acrescentar nono dígito ou DDD é política conservadora de `_phone`.
+
+### TEL-03
+
+INTERNATIONAL TELECOMMUNICATION UNION (ITU). **The international public
+telecommunication numbering plan**. Recommendation ITU-T E.164 (02/2026),
+edição 7.0, aprovada em 13 fev. 2026. 2026.
+Disponível em: [registro oficial da edição](https://www.itu.int/rec/T-REC-E.164-202602-I/en)
+e [texto integral oficial](https://www.itu.int/rec/dologin_pub.asp?id=T-REC-E.164-202602-I!!PDF-E&lang=e&type=items).
+Acesso em: 03 nov. 2026.
+
+**Estado:** Padrão internacional; edição indicada como vigente no catálogo
+consultado. **Finalidade no Primora:** As seções 6.1 e 6.2.2 fundamentam o limite
+de 15 dígitos e a composição código de país + número nacional significativo.
+A seção 7.3 distingue prefixos de discagem do número. O projeto persiste a
+representação textual produzida por `PhoneNumberFormat.E164`; máscaras visuais
+são geradas pela biblioteca, sem serem atribuídas à E.164 ou à Anatel como
+regras de correção. Não é comprovação de linha ativa ou titularidade.
+
 ## Bibliotecas de telefone e e-mail
 
 ### VAL-01
 
 PROJETO PYTHON-PHONENUMBERS. **phonenumbers Python Library**. README contínuo; pacote resolvido: 9.0.42. [s. d.].
-Disponível em: [fonte oficial](https://github.com/daviddrysdale/python-phonenumbers). Acesso em: 30 out. 2026.
+Disponível em: [fonte oficial](https://github.com/daviddrysdale/python-phonenumbers#example-usage) e [documentação da API](https://daviddrysdale.github.io/python-phonenumbers/). Acesso em: 03 nov. 2026.
 
-**Estado:** Utilizado. **Finalidade no Primora:** Validação local e formato E.164 em `_phone`; a comparação de dígitos impede aceitar correção implícita do número.
+**Estado:** Dependência Python utilizada; port de libphonenumber, mantido pelo
+projeto Python. **Finalidade no Primora:** `parse()` interpreta o candidato;
+`is_valid_number()` verifica padrões nos metadados regionais; `format_number()`
+gera `E164` para `_phone`. `format_phone` usa `NATIONAL` para região `BR` e
+`INTERNATIONAL` para os demais números válidos. Ambos exigem retorno E.164 exato
+para impedir correções implícitas. O parse isolado não é prova de validade.
+Metadados são locais e atualizáveis; não substituem a regulamentação da Anatel
+nem comprovam ativação ou titularidade. `pyproject.toml` declara `>=9,<10`;
+`uv.lock` resolve `9.0.42`. A API publicada identifica-se como `8.13.17`, sem
+substituir a versão resolvida. Ver [contrato e mapeamento](apresentacao-telefones.md).
 
 ### VAL-02
 
@@ -338,6 +401,23 @@ DAVIES, Kim. **Internationalized Domain Names for Python (IDNA 2008 and UTS #46)
 Disponível em: [fonte oficial](https://github.com/kjd/idna). Acesso em: 30 out. 2026.
 
 **Estado:** Utilizado indiretamente. **Finalidade no Primora:** Suporte IDNA de email-validator; não há chamada direta a esse pacote no normalizador do Primora.
+
+### VAL-04
+
+GOOGLE. **libphonenumber**; **Frequently Asked Questions (FAQ)**.
+README e FAQ contínuos, sem edição fixada nesta revisão. [s. d.].
+Disponível em: [repositório oficial](https://github.com/google/libphonenumber)
+e [FAQ oficial](https://github.com/google/libphonenumber/blob/master/FAQ.md).
+Acesso em: 03 nov. 2026.
+
+**Estado:** Base tecnológica de VAL-01; não é dependência Google instalada ou
+importada diretamente no Primora. **Finalidade no Primora:** Fundamenta análise,
+formatos e padrões regionais. A FAQ distingue faixas atribuíveis de atribuição
+efetiva e contato possível, descreve a origem dos metadados e seu possível atraso.
+`isPossibleNumber` considera comprimento; `isValidNumber` considera também
+padrões/prefixos. O código usa `is_valid_number`, sem chamar
+`is_possible_number`. Parser permissivo e prefixos dependentes do país justificam
+documentar separadamente as restrições internas de entrada e retorno exato.
 
 ## Validação do CNPJ numérico e alfanumérico
 
@@ -528,6 +608,7 @@ Disponível em: [fonte oficial](https://docs.databricks.com/aws/en/lakehouse/med
 | Assunto | Fundamentação externa | Decisão ou evidência interna |
 |---|---|---|
 | CNPJ | CNPJ-01 e CNPJ-02: estrutura e algoritmo oficial | `calculate_cnpj_digits`, `_cnpj` e testes com vetor oficial; estados de qualidade, tratamento de ausências e proibição de inventar DV são políticas do projeto |
+| Telefones | TEL-01/TEL-02: plano brasileiro e nono dígito; TEL-03: E.164; VAL-01/VAL-04: APIs, metadados e limites | `_phone` valida sem completar dígitos; `format_phone` só apresenta; separadores, prefixo `00`, região presumida, retorno exato, preservação e auditoria são políticas internas |
 | Datas | PY-05, PY-06, PY-07 e DB-02: calendário, expressões, Unicode e DATE | Gramáticas EN/PT, vírgula obrigatória, ordem DD/MM, rejeição de ano ambíguo e códigos DATA_* estão em `normalization.py` e nos testes |
 | CEP | GEO-01/GEO-02 descrevem o contrato postal; PY-06 sustenta a regex e PY-11 o transporte | Normalização local não prova existência; clientes da Etapa 3A têm mocks e habilitação explícita, com homologação real pendente |
 | Bairro e vendedor | Mecanismos Unicode em PY-07; nenhuma fonte externa aprova o agrupamento comercial | ADR-010, dicionário local, preservação Norte/Sul/I/II e aliases pessoais são decisões internas; não atribuídas ao IBGE |
@@ -543,6 +624,10 @@ Mapeamento direto: [normalização](../apps/etl/services/normalization.py),
 [modelos](../apps/etl/models.py),
 [testes unitários](../tests/test_normalization.py) e
 [testes de datas e histórico](../tests/test_month_first_dates.py).
+Para telefones: [apresentação](../apps/etl/presentation.py),
+[filtro Django](../apps/etl/templatetags/etl_display.py),
+[template](../templates/etl/processing.html) e
+[testes de apresentação/persistência](../tests/test_phone_presentation.py).
 
 ## Conferência histórica de 30/10/2026, diferenças de edição e pendências
 
@@ -600,4 +685,29 @@ bairro, divergências, cache e limites são decisões internas descritas na
 [especificação CEP/bairro](etl-transformacao-cep-bairro.md) e na ADR-014.
 Homologação HTTP real, disponibilidade dos provedores e validação em produção
 continuam pendentes; resultados de execução estão no registro da nova etapa.
+
+### Conferência de telefonia — 03/11/2026
+
+TEL-01, TEL-02, TEL-03, VAL-01 e VAL-04 tiveram suas URLs oficiais e conteúdos
+verificados nesta revisão. Na ITU, foram consultados o catálogo, a edição
+02/2026 e seu PDF. As versões de dependência foram conferidas por leitura de
+`pyproject.toml` e `uv.lock`, sem instalar ou atualizar pacotes. As referências
+da biblioteca e sua API permanecem centralizadas em VAL-01, sem nova entrada
+duplicada; outras páginas remetem a estes identificadores.
+
+**Pendência de fonte normativa:** TEL-01 aponta a
+[Resolução nº 749, de 15 de março de 2022](https://informacoes.anatel.gov.br/legislacao/resolucoes/2022/1641-resolucao-749).
+O portal de legislação redirecionou para manutenção; alternativas de acesso ao
+DOU também falharam. O teor e a vigência consolidada desse ato não foram
+conferidos diretamente. Nenhum artigo ou obrigação específica é atribuído a
+ele nesta revisão; as afirmações sobre numeração usam as páginas institucionais
+efetivamente lidas em TEL-01/TEL-02. Essa pendência não implica inexistência do ato.
+
+Esta é uma revisão bibliográfica, sem consultas de números pessoais, verificação
+de linhas ou nova execução da suíte. O comportamento foi confrontado com o código
+e os testes existentes; os resultados de execução anteriores foram preservados.
+Nos cinco arquivos revisados, foram conferidos 149 links internos, incluindo
+âncoras, sem falhas. O catálogo contém 64 identificadores bibliográficos únicos.
+`git diff --check` passou; arquivos fora da documentação foram comparados por
+SHA-256 antes e depois desta tarefa para conferir a ausência de alterações.
 
