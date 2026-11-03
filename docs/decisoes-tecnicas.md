@@ -1,21 +1,22 @@
 # Registro de decisões técnicas (ADR)
 Decisões registradas em 29/10/2026; revisão documental e de fontes em 30/10/2026.
-O estado abaixo distingue a implementação das regras `2.0.1` do planejamento.
+Atualização da Etapa 3A em 03/11/2026; as regras locais `2.0.1` são preservadas.
 
 | ADR | Decisão e finalidade | Estado | Fundamentação |
 |---|---|---|---|
 | 001 | Página pública; operações autenticadas e dados por proprietário | Implementada | [Django auth](referencias-bibliograficas.md#dj-01) e [segurança](referencias-bibliograficas.md#dj-05); política de acesso por objeto interna |
 | 002 | Normalizações determinísticas; ambiguidades sem correção inventada | Regras locais implementadas; revisão humana planejada | [pandas](referencias-bibliograficas.md#pd-01); critérios de correção e severidade internos |
 | 003 | Django local, pandas e PostgreSQL/Docker; Render/Supabase posteriormente | Ambiente local implementado; hospedagem planejada | [Compose](referencias-bibliograficas.md#ops-01), [JSONB](referencias-bibliograficas.md#db-01), [Render](referencias-bibliograficas.md#plan-02) e [Supabase](referencias-bibliograficas.md#plan-03) |
-| 004 | CEP como referência de enriquecimento; preencher somente com bairro específico e cidade/UF coerentes; conflitos revisados | Integrações e revisão planejadas | [ViaCEP](referencias-bibliograficas.md#geo-01) e [BrasilAPI](referencias-bibliograficas.md#geo-02); matriz de decisão interna |
+| 004 | CEP como referência de enriquecimento; preencher somente com bairro específico e cidade/UF coerentes; conflitos revisados | ViaCEP/BrasilAPI implementados sob ativação explícita; revisão humana planejada | [ViaCEP](referencias-bibliograficas.md#geo-01) e [BrasilAPI](referencias-bibliograficas.md#geo-02); matriz de decisão interna |
 | 005 | CSV, XLS, XLSX e JSON como entradas tabulares | Implementada | [csv](referencias-bibliograficas.md#py-02), [json](referencias-bibliograficas.md#py-03), [openpyxl](referencias-bibliograficas.md#io-01) e [xlrd](referencias-bibliograficas.md#io-02) |
 | 006 | DATE no banco, DD/MM/AAAA na apresentação e horário America/Sao_Paulo | Implementada, incluindo meses EN/PT nas regras 2.0.1 | [datetime](referencias-bibliograficas.md#py-05), [PostgreSQL](referencias-bibliograficas.md#db-02), [Django time zones](referencias-bibliograficas.md#dj-07) e [IANA](referencias-bibliograficas.md#tz-01); formatos e fuso escolhidos internamente |
 | 007 | Camadas lógicas Landing/Bronze/Silver/Gold, sem exigir DW/Data Lake | Originais e tratados implementados; camada analítica completa planejada | [Padrão Medallion](referencias-bibliograficas.md#plan-04) como inspiração, sem adoção de Databricks |
-| 008 | Preservar arquivo/bruto e auditar alterações; nenhuma exclusão silenciosa | Implementada para regras locais | [SHA-256](referencias-bibliograficas.md#py-04) e [transações](referencias-bibliograficas.md#dj-04); snapshots e retenção são políticas internas |
-| 010 | Bairro detalhado e agrupamento comercial, preservando Norte/Sul/I/II; sem RA/setor obrigatórios | Dicionário local implementado; gráficos e confronto externo planejados | [ADR-010](adr-010-hierarquia-bairros-dashboard.md) é regra interna de negócio, não classificação oficial atribuída ao IBGE |
+| 008 | Preservar arquivo/bruto e auditar alterações; nenhuma exclusão silenciosa | Implementada para regras locais e enriquecimento da Etapa 3A | [SHA-256](referencias-bibliograficas.md#py-04) e [transações](referencias-bibliograficas.md#dj-04); snapshots e retenção são políticas internas |
+| 010 | Bairro detalhado e agrupamento comercial, preservando Norte/Sul/I/II; sem RA/setor obrigatórios | Dicionário local e confronto postal implementados; gráficos planejados | [ADR-010](adr-010-hierarquia-bairros-dashboard.md) é regra interna de negócio, não classificação oficial atribuída ao IBGE |
 | 011 | CNPJ de 14 posições, numérico ou alfanumérico, com cálculo oficial de DV | Implementada sem consulta de situação cadastral | [Manual Receita/SERPRO](referencias-bibliograficas.md#cnpj-01), [perguntas e respostas](referencias-bibliograficas.md#cnpj-02) e [regras detalhadas](etl-transformacao-demais-colunas.md) |
 | 012 | Onze cabeçalhos em qualquer ordem, vazios permitidos, extras no bruto, JSON array e uma aba Excel selecionada | Importação implementada; diferenças do contrato alvo documentadas | [Contrato interno](contrato-importacao-arquivos.md); bibliotecas de leitura sustentam o mecanismo, não impõem esse esquema |
-| 013 | Python 3.12 e Django 5.2 LTS no backend; lógica e clientes HTTP em Python; interface com Django Templates, HTML, CSS e Bootstrap | Diretriz obrigatória vigente; integrações externas permanecem planejadas | Diretriz do usuário registrada em 30/10/2026; condições detalhadas abaixo |
+| 013 | Python 3.12 e Django 5.2 LTS no backend; lógica e clientes HTTP em Python; interface com Django Templates, HTML, CSS e Bootstrap | Diretriz obrigatória vigente; CEP implementado em Python na Etapa 3A | Diretriz do usuário registrada em 30/10/2026; condições detalhadas abaixo |
+| 014 | Integração postal opcional, limitada e auditável, sem alterar snapshots históricos | Implementada na Etapa 3A; mocks executados, homologação real pendente | [urllib](referencias-bibliograficas.md#py-11), GEO-01/GEO-02 e [registro da Etapa 3A](implementacao-etapa-3a.md); políticas de limites/enriquecimento internas |
 
 ## Diretriz tecnológica obrigatória — ADR-013
 
@@ -25,8 +26,8 @@ Registrada em 30/10/2026 por determinação do usuário, aplicável às próxima
 - Implementar toda a lógica de ETL, normalização, validação, integração com APIs,
   auditoria e persistência em Python.
 - Implementar as futuras integrações com ViaCEP, BrasilAPI e IBGE usando clientes
-  HTTP Python, sem necessidade de Node.js. Essas integrações continuam planejadas,
-  ainda não implementadas.
+  HTTP Python, sem necessidade de Node.js. Em 03/11/2026, ViaCEP/BrasilAPI foram
+  implementados na Etapa 3A; IBGE continua planejado.
 - Manter a interface com Django Templates, HTML, CSS e Bootstrap. A introdução de
   React, Vue, Angular, Node.js ou outro framework JavaScript exige autorização
   explícita do usuário.
@@ -34,6 +35,45 @@ Registrada em 30/10/2026 por determinação do usuário, aplicável às próxima
   implementar a funcionalidade equivalente em Python.
 
 Este registro não altera funcionalidades, dependências ou versões de regras.
+
+## Consulta postal controlada — ADR-014
+
+Registrada em 03/11/2026. `normalization.py` permanece determinístico e local,
+com versão `2.0.1`; enriquecimento ocorre depois, no perfil externo versionado
+`3a.1+local2.0.1`. Habilitação exige `ETL_CEP_ENABLED=True` e `--consultar-cep`
+no comando administrativo. As views não ativam HTTP. O cliente usa a biblioteca
+padrão `urllib`, suficiente para GETs HTTPS limitados, sem nova dependência.
+
+ViaCEP é principal. BrasilAPI CEP V2 é alternativa em falha técnica, não encontrado
+e bairro incompleto/genérico; cotejo explícito pode ser solicitado por
+`--verificar-fontes`. Cada CEP tem no máximo uma chamada por fonte/execução.
+No cotejo explícito, limite que impede a segunda chamada ou indisponibilidade de
+qualquer fonte bloqueiam enriquecimento; uma resposta isolada não completa o cotejo.
+Timeout, teto de CEPs e requisições, orçamento de tempo e intervalo são obrigatórios.
+O retorno `erro: true` do ViaCEP é distinguido de indisponibilidade; HTTP 404
+agregado da BrasilAPI não é prova suficiente de inexistência. Fontes contraditórias
+geram pendência, sem seleção arbitrária.
+
+Somente CEP é enviado. Tentativas são normalizadas para campos postais e códigos
+sanitizados; não se persiste payload integral nem mensagens arbitrárias.
+`ConsultaCEP` é única por execução/CEP. Seu vínculo opcional ao cliente e
+`ResultadoValidacao.detalhes` permitem rastrear evidência e propostas;
+`AlteracaoAuditada` registra somente mudanças aplicadas. A migration é aditiva
+e não recalcula resultados anteriores.
+Sem tentativas por limite, `consultado_em` é nulo. Rollback desfaz as evidências
+parciais e preserva na execução a configuração e as contagens de HTTP já realizado.
+
+O bairro existente é preservado. Preenchimento exige ausência no bruto, contexto
+completo/coerente, CEP exato, bairro específico e logradouro. Centro, Zona Rural,
+nome do município/UF e nomes abrangentes do DF não autorizam preenchimento automático.
+UF/cidade não são completados nesta etapa. Detalhes Norte/Sul/I/II e equivalências
+da ADR-010 são mantidos; divergências de nomenclatura do DF exigem revisão contextual.
+Para UF DF no cadastro e na API, cidade diferente gera pendência
+`CEP_LOCALIDADE_DF_PENDENTE`, sem presumir conflito municipal e sem preencher bairro.
+Esses critérios conservadores são política interna, sem certificação pelo provedor.
+
+Os testes usam mocks; a homologação real dos endpoints permanece pendente.
+Sem IBGE, interface completa de aprovação/rejeição, dashboard Gold ou nova stack.
 
 ## Escolhas de bibliotecas e evidências
 
@@ -50,7 +90,7 @@ Este registro não altera funcionalidades, dependências ou versões de regras.
   ambiente e configuração privada.
 - [pytest](referencias-bibliograficas.md#test-01), [pytest-django](referencias-bibliograficas.md#test-02),
   [xlwt](referencias-bibliograficas.md#test-04) e [Ruff](referencias-bibliograficas.md#test-03): testes e qualidade.
-  Consultas externas com mocks são previstas para futuras integrações.
+  Consultas externas de CEP são verificadas com mocks na Etapa 3A.
 - [Bootstrap CSS](referencias-bibliograficas.md#web-01),
   [HTML](referencias-bibliograficas.md#web-02) e [CSS próprio](referencias-bibliograficas.md#web-03)
   estão em uso. [Chart.js](referencias-bibliograficas.md#plan-01) permanece planejado.

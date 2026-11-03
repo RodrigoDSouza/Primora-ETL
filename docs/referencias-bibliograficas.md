@@ -2,9 +2,13 @@
 
 **Revisão e acesso:** 30 out. 2026 · **Implementação examinada:** Etapas 1 e 2, regras `2.0.1`.
 
+**Atualização incremental:** 03 nov. 2026, Etapa 3A. GEO-01/GEO-02 foram revisitadas
+e PY-11 foi acrescentada para o cliente HTTP implementado. A conferência de versões
+e as demais datas abaixo continuam sendo o registro histórico de 30 out. 2026.
+
 ## Critérios de apresentação e escopo
 
-As 59 referências abaixo usam apresentação próxima da ABNT NBR 6023:
+As 60 referências abaixo usam apresentação próxima da ABNT NBR 6023:
 responsável, título, edição/data quando confirmada, endereço e data de acesso.
 `[s. d.]` indica data de publicação não identificada; data de atualização ou
 versão da documentação, quando informada, não é tratada como lançamento do pacote.
@@ -96,6 +100,20 @@ PYTHON SOFTWARE FOUNDATION. **hmac — Keyed-Hashing for Message Authentication*
 Disponível em: [fonte oficial](https://docs.python.org/3.12/library/hmac.html). Acesso em: 30 out. 2026.
 
 **Estado:** Utilizado. **Finalidade no Primora:** Somente `compare_digest` na comparação do SHA-256 em `services/imports.py`; o projeto não gera uma assinatura HMAC do upload.
+
+### PY-11
+
+PYTHON SOFTWARE FOUNDATION. **urllib.request — Extensible library for opening URLs**.
+Documentação Python 3.12. [s. d.].
+Disponível em: [fonte oficial](https://docs.python.org/3.12/library/urllib.request.html).
+Acesso em: 03 nov. 2026.
+
+**Estado:** Utilizado na Etapa 3A. **Finalidade no Primora:** GET HTTPS por cliente
+Python injetável, timeout e tratamento de erros HTTP/rede em
+`apps/etl/services/cep/clients.py`. A validação TLS padrão é mantida; bloqueio de
+redirecionamento, resposta de até 32 KiB, ausência de retries e limites por execução
+são decisões internas. O timeout cobre operações bloqueantes e não garante um
+prazo total rígido, inclusive DNS. Não foi acrescentada dependência ao lock.
 
 ## Django, autenticação, ORM e segurança
 
@@ -413,21 +431,37 @@ Disponível em: [fonte oficial](https://www.w3.org/TR/2026/NOTE-css-2026-2026062
 
 **Estado:** Utilizado como referência técnica. **Finalidade no Primora:** Fundamenta CSS de apresentação e responsividade; não significa implementação de todos os módulos do snapshot.
 
-## APIs geográficas e postais planejadas
+## APIs geográficas e postais
 
 ### GEO-01
 
 VIACEP. **ViaCEP — Webservice CEP e IBGE gratuito**. Documentação contínua. [s. d.].
-Disponível em: [fonte oficial](https://viacep.com.br/). Acesso em: 30 out. 2026.
+Disponível em: [fonte oficial](https://viacep.com.br/). Acesso em: 30 out. e 03 nov. 2026.
 
-**Estado:** Planejado. **Finalidade no Primora:** Consulta postal futura; o formato de 8 dígitos e respostas de erro orientam a integração. Hoje o CEP recebe somente normalização/validação local.
+**Estado:** Cliente implementado na Etapa 3A, desabilitado por padrão e exercitado
+com mocks. **Finalidade no Primora:** Fonte postal principal; contrato de oito
+dígitos e indicação `erro: true` de não encontrado. O aviso oficial sobre bloqueio
+por uso massivo fundamenta a cautela operacional; os tetos são política interna.
+Homologação real do endpoint e validação em produção permanecem pendentes.
 
 ### GEO-02
 
 PROJETO BRASILAPI. **BrasilAPI — Documentação**. Documentação interativa; CEP v2 é a integração prevista. [s. d.].
 Disponível em: [fonte oficial](https://brasilapi.com.br/docs). Acesso em: 30 out. 2026.
 
-**Estado:** Planejado, ainda não implementado. **Finalidade no Primora:** Alternativa futura à consulta postal. A interface depende de JavaScript; o contrato foi conferido no [OpenAPI oficial CEP V2](https://github.com/BrasilAPI/BrasilAPI/blob/0c229b4e56d0c8f789e1162b6a71d6ea1d54fc8b/pages/docs/doc/cep.json) e no [schema de erros](https://github.com/BrasilAPI/BrasilAPI/blob/0c229b4e56d0c8f789e1162b6a71d6ea1d54fc8b/pages/docs/doc/error.json), com o [handler oficial](https://github.com/BrasilAPI/BrasilAPI/blob/0c229b4e56d0c8f789e1162b6a71d6ea1d54fc8b/pages/api/cep/v2/%5Bcep%5D.js) como complemento. Acesso em: 30 out. 2026. O [contrato esperado](etl-transformacao-cep-bairro.md#21-contrato-esperado-da-brasilapi-cep-v2--conferência-documental) registra campos, nulabilidade e HTTP 200/400/404/500. Não houve consulta real de CEP nem teste de integração.
+**Estado:** Cliente CEP V2 implementado na Etapa 3A, desabilitado por padrão e
+exercitado com mocks. **Finalidade no Primora:** Alternativa postal e cotejo
+controlado. A interface depende de JavaScript; o contrato foi conferido no
+[OpenAPI oficial CEP V2](https://github.com/BrasilAPI/BrasilAPI/blob/0c229b4e56d0c8f789e1162b6a71d6ea1d54fc8b/pages/docs/doc/cep.json)
+e no [schema de erros](https://github.com/BrasilAPI/BrasilAPI/blob/0c229b4e56d0c8f789e1162b6a71d6ea1d54fc8b/pages/docs/doc/error.json),
+com o [handler oficial](https://github.com/BrasilAPI/BrasilAPI/blob/0c229b4e56d0c8f789e1162b6a71d6ea1d54fc8b/pages/api/cep/v2/%5Bcep%5D.js)
+como complemento em 30 out. 2026. OpenAPI e
+[handler atual](https://github.com/BrasilAPI/BrasilAPI/blob/master/pages/api/cep/v2/%5Bcep%5D.js)
+foram revisitados em 03 nov. 2026. O
+[contrato esperado](etl-transformacao-cep-bairro.md#21-contrato-esperado-da-brasilapi-cep-v2--conferência-documental)
+registra campos e nulabilidade. O erro agregado HTTP 404 é interpretado
+conservadoramente como indisponibilidade; essa classificação é política interna.
+Não houve homologação real do endpoint nem validação em produção.
 
 ### GEO-03
 
@@ -495,7 +529,7 @@ Disponível em: [fonte oficial](https://docs.databricks.com/aws/en/lakehouse/med
 |---|---|---|
 | CNPJ | CNPJ-01 e CNPJ-02: estrutura e algoritmo oficial | `calculate_cnpj_digits`, `_cnpj` e testes com vetor oficial; estados de qualidade, tratamento de ausências e proibição de inventar DV são políticas do projeto |
 | Datas | PY-05, PY-06, PY-07 e DB-02: calendário, expressões, Unicode e DATE | Gramáticas EN/PT, vírgula obrigatória, ordem DD/MM, rejeição de ano ambíguo e códigos DATA_* estão em `normalization.py` e nos testes |
-| CEP | GEO-01 descreve o contrato postal futuro; PY-06 sustenta a regex local | Remoção restrita de separadores e estados locais não provam existência do CEP; integrações permanecem planejadas |
+| CEP | GEO-01/GEO-02 descrevem o contrato postal; PY-06 sustenta a regex e PY-11 o transporte | Normalização local não prova existência; clientes da Etapa 3A têm mocks e habilitação explícita, com homologação real pendente |
 | Bairro e vendedor | Mecanismos Unicode em PY-07; nenhuma fonte externa aprova o agrupamento comercial | ADR-010, dicionário local, preservação Norte/Sul/I/II e aliases pessoais são decisões internas; não atribuídas ao IBGE |
 | Integridade e privacidade | PY-04, PY-10, DJ-05 e DJ-06 | Nomes aleatórios, proprietário, armazenamento privado e limites definidos pelo projeto |
 | Reprocessamento | DJ-02 e DJ-04 fornecem ORM e transações | Snapshots, versão de regras, formulário idempotente e indicadores por execução são política interna testada |
@@ -510,7 +544,12 @@ Mapeamento direto: [normalização](../apps/etl/services/normalization.py),
 [testes unitários](../tests/test_normalization.py) e
 [testes de datas e histórico](../tests/test_month_first_dates.py).
 
-## Conferência, diferenças de edição e pendências
+## Conferência histórica de 30/10/2026, diferenças de edição e pendências
+
+Os estados da tabela abaixo foram registrados antes da Etapa 3A. Para a situação
+atual da integração, consulte GEO-01/GEO-02 e o
+[registro da Etapa 3A](implementacao-etapa-3a.md); os testes novos não transformam
+a leitura documental histórica em homologação de produção.
 
 ### Versões do lock, do ambiente e das referências
 
@@ -550,4 +589,15 @@ funcionais. Não houve alteração de bibliotecas, configurações ou lock.
   não foram fixadas no projeto por esta revisão.
 - **Limite da revisão:** somente documentação foi alterada. As suítes não foram
   reexecutadas; os resultados já registrados nas etapas e na homologação foram preservados.
+
+### Atualização da Etapa 3A — 03/11/2026
+
+ViaCEP e BrasilAPI passaram de planejamento para clientes Python implementados
+e exercitados com mocks. O uso de `urllib` foi registrado em PY-11, sem mudança
+de dependências. Campos não utilizados da resposta, mensagens arbitrárias e
+payload integral não são persistidos. Política de fallback, especificidade de
+bairro, divergências, cache e limites são decisões internas descritas na
+[especificação CEP/bairro](etl-transformacao-cep-bairro.md) e na ADR-014.
+Homologação HTTP real, disponibilidade dos provedores e validação em produção
+continuam pendentes; resultados de execução estão no registro da nova etapa.
 

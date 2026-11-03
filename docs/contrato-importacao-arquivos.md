@@ -1,10 +1,11 @@
 # Contrato de importação de arquivos — Primora ETL
 
-**Versão:** 1.3 | **Data:** 29/10/2026
+**Versão:** 1.4 | **Data:** 03/11/2026
 
 **Estado:** importação bruta (Etapa 1), tratamento local, validação matemática e
-auditoria por campo (Etapa 2) implementados. Integrações externas, revisão humana
-e dashboard completo permanecem planejados.
+auditoria por campo (Etapa 2) implementados. A Etapa 3A acrescenta consultas ViaCEP/
+BrasilAPI controladas, desabilitadas por padrão. IBGE, revisão humana e dashboard
+completo permanecem planejados.
 
 ## Objetivo e situação da entrega
 
@@ -16,8 +17,12 @@ os limites operacionais configuráveis descritos abaixo.
 Na Etapa 1 estão disponíveis autenticação, upload privado, pré-validação estrutural,
 confirmação, persistência bruta no PostgreSQL e prévia. Na Etapa 2, o usuário inicia
 separadamente o tratamento local com pandas, recebe alertas e consulta alterações
-auditadas e indicadores por execução. Nenhuma API é consultada. Detalhes, formatos
+auditadas e indicadores por execução. Nesse perfil local nenhuma API é consultada. Detalhes, formatos
 de datas e referências locais estão no [registro da Etapa 2](implementacao-etapa-2.md).
+
+O perfil externo da [Etapa 3A](implementacao-etapa-3a.md) exige habilitação global
+e solicitação explícita no comando administrativo. Só envia o CEP validado e mantém
+o mesmo contrato de importação, os dados brutos e os resultados anteriores.
 
 Este contrato consolida a especificação aprovada na `main` e o comportamento
 existente em `dev-rodrigo`. Quando houver diferença, a implementação atual e o
@@ -258,8 +263,10 @@ Ver também [decisões técnicas](decisoes-tecnicas.md) e [regras das nove colun
   `DATA_FORMATO_EXPLICITO`. Cada auditoria registra a versão executada.
   Ver [homologação e limites da correção](correcao-datas-etapa-2.md).
 - CNPJ, CEP, telefone e `id_cliente` como texto, sem perda de zeros ou letras.
-- Planejado: enriquecimento de CEP/bairro com ViaCEP, BrasilAPI como alternativa e coerência
-  geográfica; conflitos não são sobrescritos silenciosamente. Integrações usam mocks nos testes.
+- Etapa 3A: enriquecimento de CEP/bairro com ViaCEP e BrasilAPI como alternativa,
+  sob opt-in e limites. Conflitos são preservados com sugestões para revisão;
+  preenchimento de bairro exige evidência específica e UF/cidade coerentes.
+  Testes usam mocks; homologação real permanece pendente. IBGE é futuro.
 
 A Etapa 2 aplica referências locais explícitas para UFs, grafias conhecidas de
 cidades e equivalências geográficas. O agrupamento não afirma equivalência
@@ -316,7 +323,7 @@ Revisão humana, fonte externa e dashboard analítico completo continuam pendent
 Os códigos da especificação aprovada foram preservados. A coluna de cobertura
 distingue a entrega atual dos cenários futuros, sem atribuir execução a testes planejados.
 
-| Código | Cenário e resultado aprovado | Cobertura nas Etapas 1 e 2 |
+| Código | Cenário e resultado aprovado | Cobertura atual |
 |---|---|---|
 | IMP-01 | CSV `;`, 11 cabeçalhos em qualquer ordem, leitura como texto | Implementada para nomes exatos |
 | IMP-02 | CSV `,` configurado explicitamente | Implementada |
@@ -332,7 +339,7 @@ distingue a entrega atual dos cenários futuros, sem atribuir execução a teste
 | IMP-12 | CNPJ alfanumérico com DV correto é validado matematicamente | Implementada na Etapa 2 com vetor oficial independente |
 | IMP-13 | Letra nos dois DVs gera estrutura inválida, sem parar lote | Implementada na Etapa 2 |
 | IMP-14 | Arquivo perigoso, corrompido ou acima do limite é recusado | Cobertura das verificações estruturais e limites atuais, sem execução de conteúdo |
-| IMP-15 | Falha ViaCEP/BrasilAPI mantém linha e identifica indisponibilidade | Planejada; sem integração externa nesta etapa |
+| IMP-15 | Falha ViaCEP/BrasilAPI mantém linha e identifica indisponibilidade | Implementada na Etapa 3A com mocks e limites; homologação real pendente |
 | IMP-16 | Reprocessamento mantém histórico sem inflar indicadores | Snapshots e indicadores por execução implementados; consolidação entre uploads planejada |
 | IMP-17 | Arquivo só com cabeçalho/sem linhas é informado como vazio | Implementada; sem criar registros fictícios |
 

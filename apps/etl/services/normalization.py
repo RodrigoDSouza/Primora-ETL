@@ -50,6 +50,7 @@ class Issue:
     code: str
     severity: str
     message: str
+    details: dict = field(default_factory=dict)
 
 
 @dataclass

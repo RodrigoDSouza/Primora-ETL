@@ -1,7 +1,7 @@
 # Primora ETL
 
 **Projeto integrador — Python, Django, pandas e qualidade de dados**  
-**Entrega:** 15/11/2026 · **Etapa atual:** tratamento local e auditoria de dados (Etapa 2)
+**Entrega:** 15/11/2026 · **Etapa atual:** consulta e enriquecimento controlado de CEP (Etapa 3A)
 
 Aplicação Django com página pública, autenticação nativa e importação privada de
 cadastros em **CSV, XLS, XLSX e JSON**. O usuário recebe a pré-validação das 11
@@ -11,8 +11,10 @@ Após importar, é possível tratar as 11 colunas com pandas, consultar alertas 
 campo, comparar bruto/tratado e inspecionar alterações com regra e versão.
 
 A validação de CNPJ é matemática, numérica e alfanumérica; não verifica existência
-nem situação cadastral. ViaCEP, BrasilAPI, IBGE, aprovação humana, dashboard completo
-e hospedagem permanecem para etapas futuras. O tratamento não faz consultas externas.
+nem situação cadastral. A Etapa 3A acrescenta ViaCEP e BrasilAPI CEP V2, desabilitados
+por padrão e habilitados explicitamente pelo comando administrativo. O tratamento
+local e as telas continuam funcionando sem internet. IBGE, aprovação humana,
+dashboard completo e hospedagem permanecem para etapas futuras.
 
 ## Início rápido — Como instalar e executar no Windows
 
@@ -233,6 +235,34 @@ Esse comando local usa o proprietário registrado da importação e imprime some
 identificador, status, versão e indicadores. As telas web exigem login do proprietário.
 Regras, política de auditoria e limitações estão no [registro da Etapa 2](docs/implementacao-etapa-2.md).
 
+### Consultar CEPs — Etapa 3A
+
+Aplique as migrations com `uv run python manage.py migrate`. Para habilitar
+consultas, configure `ETL_CEP_ENABLED=True` no `.env` privado e execute o comando
+com `--consultar-cep`. As duas opções são necessárias; habilitar a variável não
+ativa rede nas telas nem no comando local sem essa opção.
+
+```powershell
+uv run python manage.py tratar_importacao UUID_DO_ARQUIVO --consultar-cep
+# Nova consulta intencional, preservando o snapshot anterior:
+uv run python manage.py tratar_importacao UUID_DO_ARQUIVO --consultar-cep --reprocessar
+# Cotejo das duas fontes, sujeito aos mesmos limites:
+uv run python manage.py tratar_importacao UUID_DO_ARQUIVO --consultar-cep --verificar-fontes --reprocessar
+```
+
+Os padrões limitam cada execução a cinco CEPs distintos, dez requisições, timeout
+de três segundos, intervalo mínimo de um segundo e orçamento de trinta segundos
+para iniciar chamadas. Fallback também consome o limite. CEPs repetidos reutilizam
+a consulta da mesma execução; ausentes, inválidos e zerados não são enviados.
+
+ViaCEP é a fonte principal; BrasilAPI é alternativa diante de falha, não encontrado
+ou bairro incompleto/genérico. Bairro existente é preservado. O preenchimento
+exige ausência no bruto, CEP exato, cidade/UF coerentes e evidência específica.
+Conflitos geram sugestões e alertas rastreáveis. A integração foi exercitada com
+mocks; a homologação real e a validação em produção permanecem pendentes.
+Configuração, migration, limites e roteiro estão no
+[registro da Etapa 3A](docs/implementacao-etapa-3a.md).
+
 ## Testes e verificações
 
 Com PostgreSQL iniciado e `.env` configurado:
@@ -260,7 +290,8 @@ autorização, CSRF, escape HTML, erros, rollback e JSONB físico no PostgreSQL.
 Os testes da Etapa 2 verificam as normalizações, CNPJ oficial numérico/alfanumérico,
 persistência, auditoria, rollback, histórico e reprocessamento concorrente. Resultados
 executados constam nos registros da [Etapa 1](docs/implementacao-etapa-1.md)
-e [Etapa 2](docs/implementacao-etapa-2.md).
+e [Etapa 2](docs/implementacao-etapa-2.md). Os novos testes de CEP usam mocks de
+HTTP; cenários e evidências atuais estão na [Etapa 3A](docs/implementacao-etapa-3a.md).
 
 ## Organização e bibliotecas
 
@@ -270,6 +301,7 @@ apps/etl/                  Models, formulários e views de importação
 apps/etl/services/         Leitura, normalização local e persistência transacional
 apps/etl/management/       Comando administrativo de tratamento
 apps/etl/services/readers/ CSV, JSON e Excel limitados e pré-validados
+apps/etl/services/cep/     Clientes HTTP, contrato postal e orquestração limitada
 apps/dashboard/            App reservada para as próximas etapas
 config/                   Settings, URLs, WSGI e ASGI
 templates/ e static/       HTML5, Bootstrap 5 e CSS local
@@ -284,6 +316,7 @@ docs/                     Contrato, registro da etapa e planejamento preservado
 | psycopg 3 | Conexão PostgreSQL e JSONB via `models.JSONField` |
 | openpyxl / xlrd | Leitura XLSX / XLS sem execução de fórmulas |
 | `csv` / `json` / `hashlib` | Estrutura CSV/JSON e SHA-256, biblioteca padrão |
+| `urllib.request` / `urllib.error` | Cliente HTTP postal em Python, sem dependência adicional |
 | defusedxml | Proteção do parser XML das planilhas |
 | python-dotenv | Configuração por `.env` sem versionar segredos |
 | phonenumbers | Validação local e formato E.164 sem inventar dígitos |
@@ -300,10 +333,13 @@ a **execução de tratamento** referencia essa origem e gera **ClienteTratado**,
 usuário responsável. O original usa `FileField` privado, os brutos usam JSONB e
 `data_cadastro` tratada usa `DATE`. A migration `0002_tratamento_auditoria`
 preserva todas as execuções existentes como importações.
+A migration `0003_consultas_cep` da Etapa 3A acrescenta evidências `ConsultaCEP` por execução,
+vínculo opcional ao cliente tratado e detalhes estruturados das validações;
+os snapshots antigos mantêm seus valores e versões.
 
 ## Documentação técnica e planejamento
 
-O contrato distingue o comportamento implementado nas Etapas 1 e 2 dos requisitos
+O contrato distingue o comportamento implementado nas Etapas 1, 2 e 3A dos requisitos
 aprovados ainda pendentes. Os registros das etapas reúnem as evidências das entregas;
 os demais documentos descrevem o sistema completo e suas próximas etapas.
 
@@ -311,10 +347,11 @@ os demais documentos descrevem o sistema completo e suas próximas etapas.
 |---|---|
 | [Registro da Etapa 1](docs/implementacao-etapa-1.md) | Arquivos entregues, modelos, decisões, testes executados e limitações |
 | [Registro da Etapa 2](docs/implementacao-etapa-2.md) | Regras locais, snapshots de tratamento, auditoria, testes e amostra de 47 registros |
+| [Registro da Etapa 3A](docs/implementacao-etapa-3a.md) | Clientes de CEP, limites, enriquecimento conservador, mocks e homologação pendente |
 | [Contrato de importação CSV, XLS, XLSX e JSON](docs/contrato-importacao-arquivos.md) | Pré-validação, formatos, segurança e diferenças entre implementação atual e regras aprovadas |
-| [Análise e validações](docs/analise-validacoes.md) | Planejamento completo; regras locais entregues na Etapa 2, APIs e revisão pendentes |
+| [Análise e validações](docs/analise-validacoes.md) | Planejamento completo; regras locais na Etapa 2, CEP na Etapa 3A e revisão pendente |
 | [ETL: demais nove colunas](docs/etl-transformacao-demais-colunas.md) | Especificação de regras, CNPJ alfanumérico e bases futuras |
-| [ETL: transformação de CEP e bairro](docs/etl-transformacao-cep-bairro.md) | Normalização local entregue; APIs e revisão humana planejadas |
+| [ETL: transformação de CEP e bairro](docs/etl-transformacao-cep-bairro.md) | Normalização e consulta postal controlada; revisão humana planejada |
 | [Arquitetura proposta](docs/arquitetura-proposta.md) | Componentes e camadas lógicas do sistema completo |
 | [Modelagem e fluxo ETL](docs/modelagem-dados-e-fluxo-etl.md) | Modelo conceitual completo; estruturas efetivamente entregues nos registros das etapas |
 | [Decisões técnicas](docs/decisoes-tecnicas.md) | ADRs e justificativas das tecnologias e regras aprovadas |
@@ -333,8 +370,8 @@ funcionalidades planejadas.
 
 - Correções determinísticas locais já têm auditoria por campo; conflitos e
   ambiguidades dependerão de aprovação/rejeição humana, ainda não implementada.
-- CEP usará ViaCEP como referência e BrasilAPI como alternativa; divergências de
-  bairro não serão sobrescritas silenciosamente. O agrupamento comercial preservará
+- CEP usa ViaCEP como referência e BrasilAPI como alternativa quando habilitado;
+  divergências de bairro são preservadas com alerta. O agrupamento comercial preserva
   o bairro detalhado, inclusive Norte/Sul/I/II.
 - O tratamento de CNPJ segue a ADR-011 para formatos numérico e alfanumérico;
   o cálculo matemático já está implementado, sem consulta de situação cadastral.
@@ -343,8 +380,9 @@ funcionalidades planejadas.
 - Landing/Bronze/Silver/Gold serão camadas lógicas, sem exigir um data warehouse
   ou data lake completo. Render/Supabase ficam para hospedagem posterior.
 - As telas de tratamento e auditoria já são autenticadas; exportação e revisão também exigirão login.
-  Consultas externas terão testes com mocks para execução local reproduzível.
+  Consultas externas têm testes com mocks para execução local reproduzível.
 
 A equipe deve revisar as regras e registrar suas mudanças em Pull Requests.
-Enriquecimento, revisão e dashboard completo exigem implementação e validação
-próprias; os documentos de planejamento não significam que já estejam disponíveis.
+O enriquecimento da Etapa 3A ainda exige homologação real. Revisão humana e
+dashboard completo exigem implementação e validação próprias; os documentos de
+planejamento não significam que já estejam disponíveis.

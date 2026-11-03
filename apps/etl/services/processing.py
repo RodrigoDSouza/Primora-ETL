@@ -2,6 +2,7 @@
 
 import json
 import logging
+from dataclasses import asdict, replace
 from datetime import date, datetime
 
 from django.core.exceptions import PermissionDenied
@@ -12,11 +13,15 @@ from apps.etl.models import (
     AlteracaoAuditada,
     ArquivoImportado,
     ClienteTratado,
+    ConsultaCEP,
     ExecucaoETL,
     ResultadoValidacao,
 )
 
 from . import normalization
+from .cep import CepLookup, CepPolicy
+from .cep_enrichment import RULE_VERSION as CEP_RULE_VERSION
+from .cep_enrichment import enrich_rows
 from .readers import REQUIRED_COLUMNS, ImportValidationError
 
 logger = logging.getLogger(__name__)
@@ -38,7 +43,8 @@ def _metrics(rows):
         ),
         "cnpj_ausentes": sum(row.values["status_cnpj"] == "ausente" for row in rows),
         "ceps_com_problemas": sum(
-            row.values["status_cep"] != "formato_valido_nao_consultado" for row in rows
+            row.values["status_cep"] not in {"formato_valido_nao_consultado", "confirmado_api"}
+            for row in rows
         ),
         "datas_inconsistentes": sum(
             any(
@@ -54,14 +60,20 @@ def _metrics(rows):
     }
 
 
-def _save_rows(execucao, raw_records, rows):
+def _save_rows(execucao, raw_records, rows, consultations=None):
+    consultations = consultations or {}
     for offset in range(0, len(raw_records), 500):
         pairs = list(
             zip(raw_records[offset : offset + 500], rows[offset : offset + 500], strict=True)
         )
         clients = ClienteTratado.objects.bulk_create(
             [
-                ClienteTratado(execucao=execucao, registro_bruto=raw, **row.values)
+                ClienteTratado(
+                    execucao=execucao,
+                    registro_bruto=raw,
+                    consulta_cep=consultations.get(row.values["cep"]),
+                    **row.values,
+                )
                 for raw, row in pairs
             ],
             batch_size=500,
@@ -90,6 +102,7 @@ def _save_rows(execucao, raw_records, rows):
                     resultado=issue.code,
                     severidade=issue.severity,
                     mensagem=issue.message,
+                    detalhes=issue.details,
                 )
                 for issue in row.issues
             )
@@ -97,8 +110,50 @@ def _save_rows(execucao, raw_records, rows):
         ResultadoValidacao.objects.bulk_create(issues, batch_size=500)
 
 
+def _save_consultations(execucao, lookup):
+    consultations = []
+    for cep, result in lookup.results.items():
+        if result.status in {"formato_invalido", "nao_consultado"}:
+            continue
+        consultations.append(
+            ConsultaCEP(
+                execucao=execucao,
+                cep=cep,
+                resultado=result.status,
+                consultado_em=(result.attempts[0].queried_at if result.attempts else None),
+                tentativas=[attempt.as_dict() for attempt in result.attempts],
+                endereco=asdict(result.address) if result.address else None,
+                versao_regra=CEP_RULE_VERSION,
+            )
+        )
+    return {item.cep: item for item in ConsultaCEP.objects.bulk_create(consultations)}
+
+
+def _cep_metrics(policy, lookup, rows=()):
+    results = lookup.results if lookup else {}
+    return {
+        "configuracao": asdict(policy),
+        "requisicoes": lookup.request_count if lookup else 0,
+        "ceps_distintos": len(results),
+        "consultas_com_tentativas": sum(bool(result.attempts) for result in results.values()),
+        "bairros_preenchidos": sum(
+            any(change.rule_code == "BAIRRO_PREENCHIDO_API" for change in row.changes)
+            for row in rows
+        ),
+    }
+
+
 @transaction.atomic
-def process_import(*, arquivo_id, user, reprocess=False, expected_execution_id=None):
+def process_import(
+    *,
+    arquivo_id,
+    user,
+    reprocess=False,
+    expected_execution_id=None,
+    consult_cep=False,
+    verify_sources=False,
+    cep_lookup_factory=None,
+):
     arquivo = ArquivoImportado.objects.select_for_update().get(pk=arquivo_id)
     if arquivo.usuario_id != user.pk:
         raise PermissionDenied
@@ -109,6 +164,22 @@ def process_import(*, arquivo_id, user, reprocess=False, expected_execution_id=N
     ).first()
     if source is None:
         raise ImportValidationError("Não há uma importação bruta concluída para tratar.")
+    if (verify_sources or cep_lookup_factory is not None) and not consult_cep:
+        raise ImportValidationError("A consulta de CEP precisa ser solicitada explicitamente.")
+    policy = None
+    rule_version = normalization.RULE_VERSION
+    if consult_cep:
+        try:
+            policy = replace(CepPolicy.from_settings(), verify_secondary=verify_sources)
+        except (ValueError, TypeError) as exc:
+            raise ImportValidationError(
+                "Configuração de consultas de CEP inválida; confira os limites documentados."
+            ) from exc
+        if not policy.enabled:
+            raise ImportValidationError(
+                "Configure ETL_CEP_ENABLED=True para autorizar consultas externas."
+            )
+        rule_version = CEP_RULE_VERSION + ("-2f" if verify_sources else "")
     latest = source.tratamentos.order_by("-iniciado_em", "-pk").first()
     if reprocess:
         if latest is None or expected_execution_id is None:
@@ -116,12 +187,16 @@ def process_import(*, arquivo_id, user, reprocess=False, expected_execution_id=N
         # Reenvio de um formulário antigo retorna a rodada que ele já criou.
         if str(latest.pk) != str(expected_execution_id):
             return latest
+    elif latest and latest.status in COMPLETE_STATUSES and latest.versao_regras == rule_version:
+        return latest
     elif (
         latest
         and latest.status in COMPLETE_STATUSES
-        and latest.versao_regras == normalization.RULE_VERSION
+        and (consult_cep or latest.versao_regras.startswith("3a."))
     ):
-        return latest
+        raise ImportValidationError(
+            "A mudança de perfil exige reprocessamento explícito; use --reprocessar."
+        )
     if latest and latest.status == ExecucaoETL.Status.EXECUTANDO:
         return latest
     execucao = ExecucaoETL.objects.create(
@@ -129,24 +204,40 @@ def process_import(*, arquivo_id, user, reprocess=False, expected_execution_id=N
         usuario=user,
         tipo=ExecucaoETL.Tipo.TRATAMENTO,
         execucao_origem=source,
-        versao_regras=normalization.RULE_VERSION,
+        versao_regras=rule_version,
         total_linhas=source.total_linhas,
     )
+    lookup = None
     try:
         with transaction.atomic():
             raw_records = list(source.registros.order_by("numero_linha"))
             if len(raw_records) != source.total_linhas or not raw_records:
                 raise ValueError("Contagem de registros brutos inconsistente.")
-            rows = normalization.normalize_records([raw.dados_originais for raw in raw_records])
+            originals = [raw.dados_originais for raw in raw_records]
+            rows = normalization.normalize_records(originals)
             if len(rows) != len(raw_records):
                 raise ValueError("O tratamento alterou a quantidade de registros.")
-            _save_rows(execucao, raw_records, rows)
+            consultations = None
+            if consult_cep:
+                lookup = (cep_lookup_factory or CepLookup)(policy)
+                if lookup.results or lookup.request_count:
+                    raise ValueError("O serviço de CEP deve ser novo por execução.")
+                enrich_rows(rows, originals, lookup)
+                consultations = _save_consultations(execucao, lookup)
+            if consultations is None:
+                _save_rows(execucao, raw_records, rows)
+            else:
+                _save_rows(execucao, raw_records, rows, consultations)
             metricas = _metrics(rows)
+            if lookup is not None:
+                metricas["cep"] = _cep_metrics(policy, lookup, rows)
     except Exception as exc:
         logger.error("Falha no tratamento %s (%s).", execucao.pk, type(exc).__name__)
         execucao.status = ExecucaoETL.Status.FALHOU
         execucao.erro_resumido = "Não foi possível concluir o tratamento. Nenhum resultado parcial desta execução foi salvo. Os dados brutos e os tratamentos anteriores foram preservados."
         execucao.metricas = {"recebidos": source.total_linhas, "tratados": 0}
+        if consult_cep:
+            execucao.metricas["cep"] = _cep_metrics(policy, lookup)
     else:
         execucao.metricas = metricas
         execucao.status = (

@@ -4,6 +4,7 @@ from .models import (
     AlteracaoAuditada,
     ArquivoImportado,
     ClienteTratado,
+    ConsultaCEP,
     ExecucaoETL,
     RegistroBruto,
     ResultadoValidacao,
@@ -77,3 +78,9 @@ class AlteracaoAuditadaAdmin(ReadOnlyImportAdmin):
 class ResultadoValidacaoAdmin(ReadOnlyImportAdmin):
     list_display = ("cliente", "execucao", "campo", "codigo_regra", "severidade")
     list_filter = ("campo", "severidade", "codigo_regra")
+
+
+@admin.register(ConsultaCEP)
+class ConsultaCEPAdmin(ReadOnlyImportAdmin):
+    list_display = ("cep", "execucao", "resultado", "consultado_em", "versao_regra")
+    list_filter = ("resultado", "versao_regra")

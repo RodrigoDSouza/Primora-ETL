@@ -130,6 +130,30 @@ class RegistroBruto(models.Model):
         return f"Linha {self.numero_linha} — {self.execucao_id}"
 
 
+class ConsultaCEP(models.Model):
+    """Evidência postal sanitizada, isolada por snapshot de tratamento."""
+
+    execucao = models.ForeignKey(
+        ExecucaoETL, on_delete=models.PROTECT, related_name="consultas_cep"
+    )
+    cep = models.CharField(max_length=8)
+    resultado = models.CharField(max_length=32)
+    consultado_em = models.DateTimeField(null=True, blank=True)
+    tentativas = models.JSONField(default=list)
+    endereco = models.JSONField(null=True, blank=True)
+    versao_regra = models.CharField(max_length=32)
+
+    class Meta:
+        ordering = ["cep"]
+        verbose_name = "consulta de CEP"
+        verbose_name_plural = "consultas de CEP"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["execucao", "cep"], name="consulta_cep_unica_por_execucao"
+            ),
+        ]
+
+
 class ClienteTratado(models.Model):
     class Qualidade(models.TextChoices):
         VALIDO = "valido", "Sem alertas locais"
@@ -147,12 +171,25 @@ class ClienteTratado(models.Model):
         FORMATO_INVALIDO = "formato_invalido", "Formato inválido"
         VALOR_ZERADO = "valor_zerado", "Zerado"
         AUSENTE = "ausente", "Ausente"
+        CONFIRMADO_API = "confirmado_api", "Confirmado pela API"
+        NAO_ENCONTRADO_API = "nao_encontrado_api", "Não encontrado pela API"
+        CONSULTA_INDISPONIVEL = "consulta_indisponivel", "Consulta indisponível"
+        CONFLITO_GEOGRAFICO = "conflito_geografico", "Conflito geográfico"
+        FONTES_DIVERGENTES = "fontes_divergentes", "Fontes divergentes"
+        LIMITE_CONSULTA = "limite_consulta", "Limite de consultas atingido"
 
     execucao = models.ForeignKey(
         ExecucaoETL, on_delete=models.PROTECT, related_name="clientes_tratados"
     )
     registro_bruto = models.ForeignKey(
         RegistroBruto, on_delete=models.PROTECT, related_name="clientes_tratados"
+    )
+    consulta_cep = models.ForeignKey(
+        ConsultaCEP,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="clientes_tratados",
     )
     id_cliente = models.TextField(null=True, blank=True)
     razao_social = models.TextField(null=True, blank=True)
@@ -227,6 +264,7 @@ class ResultadoValidacao(models.Model):
     resultado = models.CharField(max_length=64)
     severidade = models.CharField(max_length=8, choices=Severidade.choices)
     mensagem = models.TextField()
+    detalhes = models.JSONField(default=dict, blank=True)
 
     class Meta:
         ordering = ["cliente__registro_bruto__numero_linha", "campo", "id"]

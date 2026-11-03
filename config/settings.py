@@ -107,6 +107,15 @@ ETL_MAX_COLUMNS = positive_int("ETL_MAX_COLUMNS", 200)
 ETL_MAX_CELLS = positive_int("ETL_MAX_CELLS", 2000000)
 ETL_MAX_EXPANDED_BYTES = positive_int("ETL_MAX_EXPANDED_BYTES", 50 * 1024 * 1024)
 ETL_PREVIEW_LIMIT = 20
+# A habilitação global ainda exige opt-in por execução no comando administrativo.
+# CepPolicy valida também os tetos, inclusive valores sobrescritos em testes.
+ETL_CEP_ENABLED = os.environ.get("ETL_CEP_ENABLED", "False").lower() in {"true", "1", "yes"}
+ETL_CEP_TIMEOUT = float(os.environ.get("ETL_CEP_TIMEOUT", "3"))
+ETL_CEP_MAX_CEPS = positive_int("ETL_CEP_MAX_CEPS", 5)
+ETL_CEP_MAX_REQUESTS = positive_int("ETL_CEP_MAX_REQUESTS", 10)
+ETL_CEP_BUDGET_SECONDS = float(os.environ.get("ETL_CEP_BUDGET_SECONDS", "30"))
+ETL_CEP_INTERVAL_SECONDS = float(os.environ.get("ETL_CEP_INTERVAL_SECONDS", "1"))
+ETL_CEP_VERIFY_SECONDARY = False
 FILE_UPLOAD_MAX_MEMORY_SIZE = 1024 * 1024
 DATA_UPLOAD_MAX_MEMORY_SIZE = ETL_MAX_UPLOAD_BYTES + 1024 * 1024
 DATA_UPLOAD_MAX_NUMBER_FILES = 1

@@ -5,7 +5,7 @@
   <a class="text-link back-link" href="{% url 'etl:detail' arquivo.pk %}"><span aria-hidden="true">←</span> Importação e registros brutos</a>
   <div class="page-heading detail-heading">
     <div>
-      <span class="eyebrow">TRATAMENTO E QUALIDADE · ETAPA 2</span>
+      <span class="eyebrow">TRATAMENTO E QUALIDADE</span>
       <h1 class="filename-heading">{{ arquivo.nome_original }}</h1>
       <p>Compare os valores recebidos, as normalizações aplicadas e os alertas de cada campo.</p>
     </div>
@@ -13,7 +13,12 @@
   </div>
 
   <div class="notice notice-info processing-scope" role="note">
-    O tratamento usa regras locais. Não há consulta a ViaCEP, BrasilAPI ou IBGE.
+    {% if execucao.metricas.cep %}
+    Perfil com consulta postal habilitada a ViaCEP/BrasilAPI. Veja o resultado da execução, as evidências e sugestões por campo. Não houve consulta ao IBGE.
+    {% else %}
+    Esta execução usa regras locais, sem consultas externas.
+    {% endif %}
+    O botão de tratamento desta página executa as regras locais.
     CNPJ matematicamente válido não comprova existência ou situação cadastral da empresa.
   </div>
 
@@ -101,7 +106,14 @@
                       <td class="comparison-value comparison-treated">{{ field.treated|default_if_none:'∅' }}</td>
                       <td>
                         {% for issue in field.issues %}
-                          <div class="quality-issue quality-issue-{{ issue.severidade }}"><strong>{{ issue.get_severidade_display }}</strong><span>{{ issue.mensagem }}</span><code>{{ issue.codigo_regra }}</code></div>
+                          <div class="quality-issue quality-issue-{{ issue.severidade }}">
+                            <strong>{{ issue.get_severidade_display }}</strong><span>{{ issue.mensagem }}</span>
+                            {% if issue.detalhes.valor_proposto %}<span>Referência sugerida: {{ issue.detalhes.valor_proposto }}</span>{% endif %}
+                            {% for campo, proposta in issue.detalhes.propostas.items %}<span>{{ campo|capfirst }} sugerida: {{ proposta.valor_proposto }}</span>{% endfor %}
+                            {% if issue.detalhes.fontes %}<span>Fontes: {{ issue.detalhes.fontes|join:', ' }}</span>{% endif %}
+                            {% if issue.detalhes.horarios %}<span>Horário das consultas (ISO 8601): {{ issue.detalhes.horarios|join:', ' }}</span>{% endif %}
+                            <code>{{ issue.codigo_regra }}</code>
+                          </div>
                         {% empty %}<span class="quality-no-issue">Sem alerta local</span>{% endfor %}
                       </td>
                     </tr>

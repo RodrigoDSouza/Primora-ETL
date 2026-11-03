@@ -11,7 +11,7 @@ from apps.etl.services.readers import ImportValidationError
 
 
 class Command(BaseCommand):
-    help = "Trata uma importação local pelo UUID, usando seu usuário responsável, sem APIs."
+    help = "Trata uma importação pelo UUID; consultas de CEP exigem habilitação explícita."
 
     def add_arguments(self, parser):
         parser.add_argument("arquivo_id", type=UUID)
@@ -19,6 +19,16 @@ class Command(BaseCommand):
             "--reprocessar",
             action="store_true",
             help="Cria nova execução preservando os resultados anteriores.",
+        )
+        parser.add_argument(
+            "--consultar-cep",
+            action="store_true",
+            help="Consulta CEPs com limites, se ETL_CEP_ENABLED=True; envia somente o CEP.",
+        )
+        parser.add_argument(
+            "--verificar-fontes",
+            action="store_true",
+            help="Coteja ViaCEP e BrasilAPI dentro dos limites; exige --consultar-cep.",
         )
 
     def handle(self, *args, **options):
@@ -39,6 +49,8 @@ class Command(BaseCommand):
                 user=arquivo.usuario,
                 reprocess=options["reprocessar"],
                 expected_execution_id=latest.pk if latest else None,
+                consult_cep=options["consultar_cep"],
+                verify_sources=options["verificar_fontes"],
             )
         except ImportValidationError as exc:
             raise CommandError(str(exc)) from exc
