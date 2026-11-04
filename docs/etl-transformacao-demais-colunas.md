@@ -1,5 +1,7 @@
 # ETL — Validações das demais nove colunas
 
+> **Escopo temporal da revisão de 30/10/2026.** Menções a confronto com CEP ainda planejado antecedem a [Etapa 3A](implementacao-etapa-3a.md), que entregou comparação postal sob opt-in; IBGE e revisão humana continuam futuros. As regras abaixo são preservadas. A direção DRF/Angular planejada está na [Etapa 4A](etapa-4a/README.md) e na [ADR-017](decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017).
+
 **Primora ETL | Planejamento v1.0 | 29/10/2026**  
 **Revisão documental:** 30/10/2026. Normalizações locais e CNPJ estão implementados
 nas regras `2.0.1`; confronto com APIs e revisão humana permanecem planejados.

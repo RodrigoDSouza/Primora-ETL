@@ -1,10 +1,18 @@
 # Estudo das tecnologias e fundamentação
 
-**Consulta das fontes:** 04/11/2026. **Estado:** estudo para revisão.
+**Consulta das fontes:** 04/11/2026. **Estado:** fundamentação da direção adotada;
+detalhes de implementação para revisão, conforme a
+[ADR-017](../decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017).
 Os benefícios abaixo são capacidades documentadas ou avaliações de engenharia,
 não benchmarks do Primora. Versões de páginas atuais não autorizam atualizar o
 lock. Os links desta seção complementam, sem substituir, a
 [bibliografia histórica](../referencias-bibliograficas.md).
+
+Este estudo é a base da [arquitetura-alvo principal](arquitetura-alvo.md).
+As [comparações complementares](../arquitetura/estudo-tecnologias.md) ampliam
+alternativas específicas; o [índice complementar de referências](../arquitetura/referencias.md)
+remete aos registros bibliográficos, sem substituir este catálogo ou reescrever
+fontes e resultados das etapas anteriores.
 
 ## 1. Arquitetura Django e estratégia de utilização
 
@@ -50,7 +58,7 @@ universal ou desempenho medido. Fontes de capacidades: [Django](#dj-01),
 | Manutenção | Uma interface conhecida | Duas interfaces temporárias e contratos entre camadas | Evitar mudanças paralelas de regra nas duas telas |
 | Tempo até a apresentação | Menor mudança a partir do estado atual | Exige implementação e integração novas | Entregar uma fatia Angular completa antes de ampliar telas |
 
-**Conclusão proposta:** avançar para Angular conforme o alvo solicitado, por
+**Direção consolidada na ADR-017:** avançar para Angular conforme o alvo solicitado, por
 fluxos, após o contrato REST. Templates continuam como compatibilidade e
 contingência até a paridade comprovada. Não se considera uma conversão automática
 de HTML em Angular nem se justifica a mudança com uma economia de tempo ainda

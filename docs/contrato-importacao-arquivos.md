@@ -1,5 +1,7 @@
 # Contrato de importação de arquivos — Primora ETL
 
+> **Consolidação documental — 04/11/2026, sem mudança contratual.** As pendências de enriquecimento/auditoria no corpo v1.4 devem ser lidas por etapa: o CEP controlado já está descrito na [Etapa 3A](implementacao-etapa-3a.md), e a [auditoria detalhada](auditoria-detalhada.md) registra a evolução posterior. IBGE, revisão humana e dashboard completo seguem planejados. A transição DRF/Angular da [Etapa 4A](etapa-4a/README.md) e da [ADR-017](decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017) preserva este contrato; não comprova uma API REST implementada.
+
 **Versão:** 1.4 | **Data:** 03/11/2026
 
 **Estado:** importação bruta (Etapa 1), tratamento local, validação matemática e

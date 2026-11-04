@@ -1,5 +1,7 @@
 # Registro de implementação — Etapa 2
 
+> **Registro histórico — entrega de 29/10/2026.** As limitações de consultas externas abaixo pertencem ao perfil local desta etapa; o perfil opt-in posterior está na [Etapa 3A](implementacao-etapa-3a.md). Resultados e regras históricos permanecem preservados. A arquitetura DRF/Angular da [Etapa 4A](etapa-4a/README.md) e da [ADR-017](decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017) é uma evolução planejada.
+
 **Data:** 29/10/2026 · **Branch:** `dev-rodrigo` · **Regras da entrega inicial:** `2.0.0`
 
 Na homologação, as regras `2.0.1` acrescentaram mês textual inicial em inglês e

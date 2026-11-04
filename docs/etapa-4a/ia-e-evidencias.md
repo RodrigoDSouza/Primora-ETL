@@ -7,16 +7,22 @@ de proposta e define como registrar assistência futura. Ele não implementa IA 
 ETL, não certifica a qualidade de respostas de modelos e não representa aprovação
 acadêmica, homologação ou deploy.
 
+**Escopo do inventário:** os agentes e as verificações abaixo pertencem à
+preparação inicial da Etapa 4A. Não representam automaticamente todas as sessões
+posteriores; o [registro complementar](../arquitetura/estrategia-ia.md) distingue
+contribuições de outras revisões. A direção DRF + Angular definida pelo usuário
+está na [ADR-017](../decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017)
+e não altera a ausência de IA implementada no produto.
+
 ## Atendimento às quatro exigências do professor
 
-| Exigência recebida | Tratamento nesta etapa | Evidência ou limite |
-|---|---|---|
-| Estudar arquitetura Django e bibliotecas, benefícios e estratégias, com fontes oficiais, livros e artigos | O diagnóstico e a arquitetura proposta fundamentam a evolução; este documento acrescenta fontes primárias sobre assistência de IA e avaliação | Referências precisam sustentar a decisão associada; documentação de ferramenta não prova que ela foi executada |
-| Documentar a estratégia de IA, agentes efetivamente utilizados e plataformas | Inventário da sessão e processo proposto abaixo | Uso observado de Codex e de subtarefas internas; nenhum módulo ou API de IA integrado ao Primora |
-| Atingir metas de desenvolvimento, testes e deploy | O plano estabelece entregas verificáveis e critérios de aceite, com evidências distintas para cada estágio | Planejamento, coleta de testes e resultado histórico não equivalem a funcionalidade nova ou deploy realizado |
-| Justificar mudanças considerando custos e tempo | Reutilização do ETL e da auditoria; reorganização e novas integrações somente após revisão | Redução de retrabalho é uma justificativa qualitativa; economia financeira, produtividade e horas poupadas não foram medidas |
+O mapeamento completo dos quatro requisitos está na
+[matriz canônica de rastreabilidade](README.md#matriz-de-rastreabilidade-dos-requisitos-do-professor).
+Este documento fornece a evidência de R2 e os limites de afirmação usados nos
+demais requisitos: assistência de desenvolvimento não demonstra IA no produto,
+deploy realizado, economia financeira ou ganho de produtividade medidos.
 
-## Uso efetivamente observado nesta sessão
+## Uso efetivamente observado na preparação inicial
 
 O trabalho ocorre com o assistente **Codex, da OpenAI**, em um workspace local do
 projeto, com ferramentas de leitura e comandos Python/PowerShell, consulta web e
@@ -143,11 +149,11 @@ compreender, explicar e demonstrar o trabalho apresentado.
 | Afirmação | Evidência disponível | O que ela permite concluir |
 |---|---|---|
 | Existe ETL modularizado em serviços, com auditoria detalhada | Fontes em `apps/etl/`, migrations e testes; diagnóstico estático do repositório | Há implementação local para reaproveitar; inspeção não comprova dados ou estado de implantação |
-| Há alterações locais anteriores ao planejamento | Estado do Git registrado no diagnóstico | A análise inclui trabalho não consolidado em um commit; não comprova publicação remota |
+| Havia alterações locais anteriores ao planejamento inicial | Estado do Git registrado na fotografia inicial do diagnóstico | Aquela análise incluiu trabalho ainda não consolidado em um commit; não descreve o Git de revisões posteriores nem comprova publicação remota |
 | Django check passou nesta Etapa 4A | Saída `System check identified no issues (0 silenced)` observada pela coordenação | As verificações do framework não detectaram problemas nesse comando; não equivale a testar todos os fluxos |
 | A coleta encontrou 591 testes nesta Etapa 4A | `pytest --collect-only`: 591 casos em 1,18 segundo, observado pela coordenação | Os casos são descobertos; **não** foram executados por esse comando |
 | Uma suíte anterior passou com 591 casos | [Registro da auditoria detalhada](../auditoria-detalhada.md#arquivos-e-verificações), de 04/11/2026: 591 testes em 81,69 segundos, PostgreSQL 16.15 temporário | Resultado histórico da entrega de auditoria, preservado como tal; não é nova execução completa desta etapa nem homologação PostgreSQL 17 |
-| Existe plano para API/Angular, testes e deploy | Documentos desta Etapa 4A | Há proposta para revisão; não comprova implementação, instalação ou disponibilização |
+| Existe plano para API/Angular, testes e deploy | Documentos desta Etapa 4A e ADR-017 central | Direção tecnológica definida pelo usuário; contratos e execução pendentes; não comprova implementação, instalação ou disponibilização |
 
 O acompanhamento futuro deve distinguir pelo menos: requisito planejado,
 implementação inspecionável, teste executado, homologação e deploy verificado.

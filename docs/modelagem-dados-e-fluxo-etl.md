@@ -1,5 +1,7 @@
 # Modelo de dados e fluxo ETL — Primora ETL
 
+> **Modelo conceitual histórico — 29/10/2026.** O estado “nenhuma tabela/model foi implementado”, as seis entidades e cardinalidades abaixo pertencem à proposta original; não representam o esquema atual. O prazo de 15/11 é o marco registrado naquela proposta, distinto da apresentação em 01/12/2026. Consulte o [diagnóstico atual](etapa-4a/diagnostico.md), a [Etapa 4A](etapa-4a/README.md) e a [ADR-017](decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017) para a evolução DRF/Angular planejada.
+
 **Versão:** 1.0 — 29/10/2026  
 **Situação:** proposta técnica para revisão pela dupla; nenhuma tabela/model foi implementado.  
 **Prazo de entrega:** 15/11/2026.

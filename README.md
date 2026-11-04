@@ -1,7 +1,9 @@
 # Primora ETL
 
 **Projeto integrador — Python, Django, pandas e qualidade de dados**  
-**Entrega:** 15/11/2026 · **Etapa atual:** auditoria de operações e seus solicitantes (Etapa 3D)
+**Apresentação no IFB:** 01/12/2026 · **Etapa atual:** consolidação arquitetural (Etapa 4A)
+
+**Marco de entrega anteriormente registrado:** 15/11/2026 · **Implementação existente:** até a auditoria detalhada da Etapa 3D
 
 Aplicação Django com página pública, autenticação nativa e importação privada de
 cadastros em **CSV, XLS, XLSX e JSON**. O usuário recebe a pré-validação das 11
@@ -19,6 +21,15 @@ nem situação cadastral. A Etapa 3A acrescenta ViaCEP e BrasilAPI CEP V2, desab
 por padrão e habilitados explicitamente pelo comando administrativo. O tratamento
 local e as telas continuam funcionando sem internet. IBGE, aprovação humana,
 dashboard completo e hospedagem permanecem para etapas futuras.
+
+A direção adotada é evoluir para **monólito modular Django + Django REST
+Framework (DRF), API `/api/v1/` e Angular**, conforme a
+[ADR-017](docs/decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017).
+DRF e Angular ainda não estão implementados. O Django permanece na raiz e os
+templates atuais serão preservados durante a migração. O plano principal está em
+[Etapa 4A](docs/etapa-4a/README.md); este README continua descrevendo como executar
+o sistema existente. Autenticação Google, IA como funcionalidade e deploy também
+não têm implementação comprovada no repositório.
 
 ## Início rápido — Como instalar e executar no Windows
 
@@ -444,11 +455,15 @@ opcionais ao arquivo/execução, sem completar autoria histórica.
 ## Documentação técnica e planejamento
 
 O contrato distingue o comportamento implementado nas Etapas 1, 2, 3A e 3D dos requisitos
-aprovados ainda pendentes. Os registros das etapas reúnem as evidências das entregas;
-os demais documentos descrevem o sistema completo e suas próximas etapas.
+aprovados ainda pendentes. Os registros das etapas conservam as evidências e os
+resultados de suas datas. Para decisões de arquitetura, a Etapa 4A é a referência
+principal; os planos originais continuam disponíveis como histórico. Estudos em
+`docs/arquitetura/` complementam a Etapa 4A, sem substituir essa referência.
 
 | Documento | Conteúdo |
 |---|---|
+| [Etapa 4A: arquitetura e plano principal](docs/etapa-4a/README.md) | Diagnóstico, arquitetura DRF + Angular, migração, equipe e matriz dos quatro requisitos do professor |
+| [Estudos complementares da arquitetura](docs/arquitetura/arquitetura-alvo.md) | Diagnóstico posterior, comparações, autenticação, testes e alternativas de deploy |
 | [Registro da Etapa 1](docs/implementacao-etapa-1.md) | Arquivos entregues, modelos, decisões, testes executados e limitações |
 | [Registro da Etapa 2](docs/implementacao-etapa-2.md) | Regras locais, snapshots de tratamento, auditoria, testes e amostra de 47 registros |
 | [Registro da Etapa 3A](docs/implementacao-etapa-3a.md) | Clientes de CEP, limites, enriquecimento conservador, mocks e homologação pendente |
@@ -458,7 +473,7 @@ os demais documentos descrevem o sistema completo e suas próximas etapas.
 | [Análise e validações](docs/analise-validacoes.md) | Planejamento completo; regras locais na Etapa 2, CEP na Etapa 3A e revisão pendente |
 | [ETL: demais nove colunas](docs/etl-transformacao-demais-colunas.md) | Especificação de regras, CNPJ alfanumérico e bases futuras |
 | [ETL: transformação de CEP e bairro](docs/etl-transformacao-cep-bairro.md) | Normalização e consulta postal controlada; revisão humana planejada |
-| [Arquitetura proposta](docs/arquitetura-proposta.md) | Componentes e camadas lógicas do sistema completo |
+| [Arquitetura proposta original](docs/arquitetura-proposta.md) | Plano histórico de componentes e camadas lógicas; direção atual na Etapa 4A |
 | [Modelagem e fluxo ETL](docs/modelagem-dados-e-fluxo-etl.md) | Modelo conceitual completo; estruturas efetivamente entregues nos registros das etapas |
 | [Decisões técnicas](docs/decisoes-tecnicas.md) | ADRs e justificativas das tecnologias e regras aprovadas |
 | [Hierarquia de bairros no dashboard — ADR-010](docs/adr-010-hierarquia-bairros-dashboard.md) | Detalhe e agrupamento locais entregues; gráficos e revisão geográfica pendentes |
@@ -485,8 +500,10 @@ funcionalidades planejadas.
   o cálculo matemático já está implementado, sem consulta de situação cadastral.
 - Datas tratadas já são armazenadas em `DATE` e apresentadas em `DD/MM/AAAA`, com
   horários de auditoria em `America/Sao_Paulo`.
-- Landing/Bronze/Silver/Gold serão camadas lógicas, sem exigir um data warehouse
-  ou data lake completo. Render/Supabase ficam para hospedagem posterior.
+- Landing (originais), Bronze (brutos) e Silver (tratados) já têm correspondência
+  no código; Gold e analytics completos permanecem planejados. As camadas são
+  lógicas, sem exigir data warehouse ou data lake. Render/Supabase são candidatos
+  históricos de hospedagem; a escolha depende do plano de deploy e do orçamento.
 - As telas de tratamento e auditoria já são autenticadas; exportação e revisão também exigirão login.
   Consultas externas têm testes com mocks para execução local reproduzível.
 
@@ -494,3 +511,5 @@ A equipe deve revisar as regras e registrar suas mudanças em Pull Requests.
 O enriquecimento da Etapa 3A ainda exige homologação real. Revisão humana e
 dashboard completo exigem implementação e validação próprias; os documentos de
 planejamento não significam que já estejam disponíveis.
+O primeiro incremento recomendado é uma API de leitura autenticada, com escopo
+por proprietário e testes de contrato, antes de substituir qualquer tela.

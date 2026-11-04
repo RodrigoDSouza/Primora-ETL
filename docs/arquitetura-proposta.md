@@ -1,4 +1,7 @@
 # Arquitetura proposta — Primora ETL
+
+> **Planejamento inicial preservado.** Este desenho antecede as entregas e não descreve a arquitetura implementada: revisão, Gold, dashboard e Compose com aplicação são propostas; o Compose atual executa apenas PostgreSQL. A direção vigente é a adoção incremental de DRF e Angular, ainda planejada, na [Etapa 4A](etapa-4a/README.md) e na [ADR-017](decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017).
+
 **Status: planejamento, sem implementação.**
 
 ## Componentes

@@ -1,4 +1,6 @@
 # Plano inicial de testes — Primora ETL
+
+> **Plano inicial preservado.** “Não implementado” refere-se ao momento desta proposta; a [auditoria detalhada](auditoria-detalhada.md) registra a evolução da suíte existente. “API” nos cenários T06–T08 significa consulta postal externa. Os testes da futura API REST e do Angular seguem a [Etapa 4A](etapa-4a/README.md) e a [ADR-017](decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017); este plano não comprova sua implementação.
 Não implementado. Cenários planejados para desenvolvimento e demonstração.
 
 | ID | Área | Cenário | Resultado esperado |

@@ -1,5 +1,7 @@
 # Registro de implementação — Etapa 3A
 
+> **Registro histórico — entrega de 03/11/2026.** Resultados, homologações pendentes e situação das migrations abaixo referem-se àquela entrega, sem nova verificação operacional nesta revisão documental. A [Etapa 4A](etapa-4a/README.md) e a [ADR-017](decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017) planejam a transição para DRF/Angular, reutilizando esta integração e suas regras.
+
 **Data:** 03/11/2026 · **Escopo:** ViaCEP e BrasilAPI CEP V2.
 
 A Etapa 3A acrescenta consulta postal e enriquecimento conservador ao tratamento
