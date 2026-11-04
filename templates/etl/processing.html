@@ -12,6 +12,8 @@
     {% if execucao %}<span class="tag {% if execucao.status == 'falhou' %}tag-error{% elif execucao.status == 'concluido_com_alertas' %}tag-warning{% endif %}">{{ execucao.get_status_display }}</span>{% endif %}
   </div>
 
+  <p><a class="text-link" href="{% url 'etl:audit_history' %}?arquivo={{ arquivo.pk }}">Histórico de Auditoria deste arquivo <span aria-hidden="true">→</span></a>{% if execucao %} · <a class="text-link" href="{% url 'etl:audit_execution' execucao.pk %}">Auditoria da execução selecionada</a>{% endif %}</p>
+
   <div class="notice notice-info processing-scope" role="note">
     {% if execucao.metricas.cep %}
     Perfil com consulta postal habilitada a ViaCEP/BrasilAPI. Veja o resultado da execução, as evidências e sugestões por campo. Não houve consulta ao IBGE.

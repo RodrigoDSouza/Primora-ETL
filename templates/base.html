@@ -20,7 +20,8 @@
       <div class="nav-links">
         <a href="{% url 'core:home' %}"{% if request.resolver_match.url_name == 'home' %} aria-current="page"{% endif %}>Início</a>
         {% if user.is_authenticated %}
-          <a href="{% url 'etl:upload' %}"{% if request.resolver_match.app_name == 'etl' %} aria-current="page"{% endif %}>Importações</a>
+          <a href="{% url 'etl:upload' %}"{% if request.resolver_match.app_name == 'etl' and request.resolver_match.url_name != 'audit_history' and request.resolver_match.url_name != 'audit_execution' %} aria-current="page"{% endif %}>Importações</a>
+          <a href="{% url 'etl:audit_history' %}"{% if request.resolver_match.url_name == 'audit_history' or request.resolver_match.url_name == 'audit_execution' %} aria-current="page"{% endif %}>Auditoria</a>
           <span class="nav-user">{{ user.get_username }}</span>
           <form method="post" action="{% url 'core:logout' %}" class="inline-form">
             {% csrf_token %}
@@ -45,7 +46,7 @@
   <footer class="site-footer">
     <div class="site-container footer-inner">
       <span><strong>Primora ETL</strong> · Dados preservados desde a origem.</span>
-      <span>Projeto integrador · Etapa 3A</span>
+      <span>Projeto integrador · Auditoria e qualidade de dados</span>
     </div>
   </footer>
 </body>

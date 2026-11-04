@@ -1,0 +1,7 @@
+{% if page.has_other_pages %}
+<nav class="processing-pagination" aria-label="{{ label }}">
+  {% if links.previous %}<a class="button button-outline button-small" href="{{ links.previous }}"><span aria-hidden="true">←</span> Anterior</a>{% endif %}
+  <span>Página {{ page.number }} de {{ page.paginator.num_pages }}</span>
+  {% if links.next %}<a class="button button-outline button-small" href="{{ links.next }}">Próxima <span aria-hidden="true">→</span></a>{% endif %}
+</nav>
+{% endif %}

@@ -15,6 +15,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from .forms import ProcessForm, SheetSelectionForm, UploadForm
 from .models import ArquivoImportado, ExecucaoETL
+from .services.audit import AuditContext
 from .services.imports import confirm_import, prevalidate, preview_rows, receive_upload
 from .services.processing import COMPLETE_STATUSES, comparison_row, process_import
 from .services.readers import REQUIRED_COLUMNS, ImportValidationError
@@ -46,6 +47,7 @@ def upload(request):
                     uploaded_file=form.cleaned_data["arquivo"],
                     delimiter=form.cleaned_data["delimitador"],
                     sheet_name=form.cleaned_data["aba"] or None,
+                    audit_context=AuditContext.for_user(request.user),
                 )
             except ImportValidationError as exc:
                 form.add_error("arquivo", str(exc))
@@ -126,7 +128,11 @@ def detail(request, pk):
 def confirm(request, pk):
     arquivo = _owned_file(request, pk)
     try:
-        execucao = confirm_import(arquivo_id=arquivo.pk, user=request.user)
+        execucao = confirm_import(
+            arquivo_id=arquivo.pk,
+            user=request.user,
+            audit_context=AuditContext.for_user(request.user),
+        )
     except ImportValidationError as exc:
         messages.error(request, str(exc))
     except DatabaseError as exc:
@@ -177,6 +183,7 @@ def process(request, pk):
             user=request.user,
             reprocess=form.cleaned_data["reprocessar"],
             expected_execution_id=form.cleaned_data["execucao_anterior"],
+            audit_context=AuditContext.for_user(request.user),
         )
     except ImportValidationError as exc:
         messages.error(request, str(exc))

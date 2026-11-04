@@ -276,3 +276,111 @@ class ResultadoValidacao(models.Model):
                 name="validacao_unica_por_cliente_regra",
             ),
         ]
+
+
+class EventoAuditoria(models.Model):
+    """Contexto operacional; não substitui as evidências de alterações por campo."""
+
+    class Operacao(models.TextChoices):
+        ARQUIVO_RECEBIDO = "arquivo_recebido", "Arquivo recebido"
+        IMPORTACAO_CONFIRMADA = "importacao_confirmada", "Importação confirmada"
+        TRATAMENTO_INICIADO = "tratamento_iniciado", "Tratamento iniciado"
+        TRATAMENTO_CONCLUIDO = "tratamento_concluido", "Tratamento concluído"
+        REPROCESSAMENTO_SOLICITADO = "reprocessamento_solicitado", "Reprocessamento solicitado"
+        EXECUCAO_FALHOU = "execucao_falhou", "Execução falhou"
+        CONSULTA_CEP_SOLICITADA = "consulta_cep_solicitada", "Consulta de CEP solicitada"
+        ENRIQUECIMENTO_CEP_CONCLUIDO = (
+            "enriquecimento_cep_concluido",
+            "Enriquecimento de CEP concluído",
+        )
+        CORRECAO_APROVADA = "correcao_aprovada", "Correção aprovada"
+        CORRECAO_REJEITADA = "correcao_rejeitada", "Correção rejeitada"
+        ANALISE_IA_SOLICITADA = "analise_ia_solicitada", "Análise por IA solicitada"
+        SUGESTAO_IA_REGISTRADA = "sugestao_ia_registrada", "Sugestão de IA registrada"
+        REGISTRO_INSERIDO = "registro_inserido", "Registro inserido"
+        VALOR_ALTERADO = "valor_alterado", "Valor alterado"
+        EXCLUSAO_LOGICA = "exclusao_logica", "Exclusão lógica"
+
+    class Origem(models.TextChoices):
+        USUARIO = "usuario", "Usuário"
+        SISTEMA = "sistema", "Sistema"
+        IA = "ia", "IA"
+
+    class Resultado(models.TextChoices):
+        SOLICITADO = "solicitado", "Solicitado"
+        INICIADO = "iniciado", "Iniciado"
+        SUCESSO = "sucesso", "Sucesso"
+        COM_ALERTAS = "com_alertas", "Com alertas"
+        FALHA = "falha", "Falha"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    operacao = models.CharField(max_length=40, choices=Operacao.choices)
+    origem = models.CharField(max_length=8, choices=Origem.choices)
+    usuario_iniciador = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="eventos_auditoria_iniciados",
+    )
+    usuario_decisor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="eventos_auditoria_decididos",
+    )
+    arquivo = models.ForeignKey(
+        ArquivoImportado,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="eventos_auditoria",
+    )
+    execucao = models.ForeignKey(
+        ExecucaoETL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="eventos_auditoria",
+    )
+    evento_origem = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="eventos_derivados",
+    )
+    entidade = models.CharField(
+        max_length=24,
+        blank=True,
+        choices=[
+            ("arquivo_importado", "Arquivo importado"),
+            ("execucao_etl", "Execução ETL"),
+            ("cliente_tratado", "Cliente tratado"),
+        ],
+    )
+    registro_id = models.CharField(max_length=64, blank=True)
+    resultado = models.CharField(max_length=12, choices=Resultado.choices)
+    codigo_regra = models.CharField(max_length=64, blank=True)
+    versao_regra = models.CharField(max_length=32, blank=True)
+    metadados = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["-criado_em", "-id"]
+        verbose_name = "evento de auditoria"
+        verbose_name_plural = "eventos de auditoria"
+        default_permissions = ("view",)
+        permissions = [
+            ("view_all_audit", "Pode consultar auditoria de todos os proprietários"),
+        ]
+        indexes = [
+            models.Index(fields=["operacao", "-criado_em"], name="auditoria_operacao_data_idx"),
+            models.Index(
+                fields=["usuario_iniciador", "-criado_em"], name="auditoria_iniciador_data_idx"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.get_operacao_display()} — {self.pk}"

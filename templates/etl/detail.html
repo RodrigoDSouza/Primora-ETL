@@ -4,6 +4,7 @@
 <section class="site-container workspace-section">
   <a class="text-link back-link" href="{% url 'etl:upload' %}"><span aria-hidden="true">←</span> Importações</a>
   <div class="page-heading detail-heading"><div><span class="eyebrow">RESUMO DA IMPORTAÇÃO</span><h1 class="filename-heading">{{ arquivo.nome_original }}</h1><p>Enviado em {{ arquivo.enviado_em|date:'d/m/Y' }}, às {{ arquivo.enviado_em|date:'H:i' }} · horário de Brasília</p></div><span class="tag">{{ arquivo.get_status_validacao_display }}</span></div>
+  <p><a class="text-link" href="{% url 'etl:audit_history' %}?arquivo={{ arquivo.pk }}">Histórico de Auditoria deste arquivo <span aria-hidden="true">→</span></a></p>
   {% if arquivo.mensagem_validacao %}<div class="notice notice-info" role="status">{{ arquivo.mensagem_validacao }}</div>{% endif %}
   <div class="summary-grid">
     <div class="summary-card"><span>Registros identificados</span><strong>{{ arquivo.total_linhas|default_if_none:'—' }}</strong></div>

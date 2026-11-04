@@ -5,6 +5,7 @@ from .models import (
     ArquivoImportado,
     ClienteTratado,
     ConsultaCEP,
+    EventoAuditoria,
     ExecucaoETL,
     RegistroBruto,
     ResultadoValidacao,
@@ -105,3 +106,49 @@ class ResultadoValidacaoAdmin(ReadOnlyImportAdmin):
 class ConsultaCEPAdmin(ReadOnlyImportAdmin):
     list_display = ("cep", "execucao", "resultado", "consultado_em", "versao_regra")
     list_filter = ("resultado", "versao_regra")
+
+
+@admin.register(EventoAuditoria)
+class EventoAuditoriaAdmin(ReadOnlyImportAdmin):
+    actions = None
+    list_display = (
+        "criado_em",
+        "operacao",
+        "origem",
+        "usuario_iniciador",
+        "arquivo_identificador",
+        "execucao_identificador",
+        "resultado",
+    )
+    list_filter = ("operacao", "origem", "resultado")
+    list_select_related = ("usuario_iniciador", "usuario_decisor")
+    date_hierarchy = "criado_em"
+    fields = (
+        "id",
+        "criado_em",
+        "operacao",
+        "origem",
+        "usuario_iniciador",
+        "usuario_decisor",
+        "arquivo_identificador",
+        "execucao_identificador",
+        "evento_origem",
+        "entidade",
+        "registro_id",
+        "resultado",
+        "codigo_regra",
+        "versao_regra",
+        "metadados",
+    )
+    readonly_fields = fields
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.has_perm("etl.view_eventoauditoria")
+
+    @admin.display(description="Arquivo (ID)")
+    def arquivo_identificador(self, obj):
+        return obj.arquivo_id
+
+    @admin.display(description="Execução (ID)")
+    def execucao_identificador(self, obj):
+        return obj.execucao_id

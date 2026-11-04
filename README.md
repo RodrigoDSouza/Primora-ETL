@@ -1,7 +1,7 @@
 # Primora ETL
 
 **Projeto integrador — Python, Django, pandas e qualidade de dados**  
-**Entrega:** 15/11/2026 · **Etapa atual:** consulta e enriquecimento controlado de CEP (Etapa 3A)
+**Entrega:** 15/11/2026 · **Etapa atual:** auditoria de operações e seus solicitantes (Etapa 3D)
 
 Aplicação Django com página pública, autenticação nativa e importação privada de
 cadastros em **CSV, XLS, XLSX e JSON**. O usuário recebe a pré-validação das 11
@@ -9,6 +9,10 @@ colunas, confirma a importação e consulta uma prévia. O arquivo original, seu
 SHA-256 e os registros brutos são preservados no disco privado e no PostgreSQL.
 Após importar, é possível tratar as 11 colunas com pandas, consultar alertas por
 campo, comparar bruto/tratado e inspecionar alterações com regra e versão.
+A Etapa 3D registra eventos das operações, distinguindo o solicitante autenticado
+das transformações automáticas e permitindo consulta somente leitura no Admin.
+O **Histórico de Auditoria** também oferece consulta autenticada na aplicação,
+com filtros, resumo de execução e detalhes dos registros inseridos e normalizados.
 
 A validação de CNPJ é matemática, numérica e alfanumérica; não verifica existência
 nem situação cadastral. A Etapa 3A acrescenta ViaCEP e BrasilAPI CEP V2, desabilitados
@@ -231,9 +235,13 @@ uv run python manage.py tratar_importacao UUID_DO_ARQUIVO
 uv run python manage.py tratar_importacao UUID_DO_ARQUIVO --reprocessar
 ```
 
-Esse comando local usa o proprietário registrado da importação e imprime somente
-identificador, status, versão e indicadores. As telas web exigem login do proprietário.
-Regras, política de auditoria e limitações estão no [registro da Etapa 2](docs/implementacao-etapa-2.md).
+Esse comando local usa o proprietário registrado da importação para a autorização
+existente e imprime somente identificador, status, versão e indicadores. Como o
+terminal não autentica um operador Django, os novos eventos têm origem `sistema`
+e iniciador humano desconhecido. As telas web exigem login do proprietário e usam
+`request.user` como iniciador. Regras e snapshots estão no
+[registro da Etapa 2](docs/implementacao-etapa-2.md); os limites de identificação
+estão no [registro da Etapa 3D](docs/implementacao-etapa-3d.md).
 
 ### Apresentação de telefones
 
@@ -293,6 +301,57 @@ mocks; a homologação real e a validação em produção permanecem pendentes.
 Configuração, migration, limites e roteiro estão no
 [registro da Etapa 3A](docs/implementacao-etapa-3a.md).
 
+## Auditoria por usuário — Etapa 3D
+
+A migration `0004_evento_auditoria` cria `EventoAuditoria`, sem reescrever dados
+ou fabricar eventos de operações antigas. Aplique-a com
+`uv run python manage.py migrate` no ambiente de desenvolvimento/homologação.
+`ArquivoImportado.usuario` e `ExecucaoETL.usuario` mantêm seu comportamento;
+o evento registra separadamente `usuario_iniciador` e `usuario_decisor`.
+
+Recebimento, confirmação de importação, início e conclusão de tratamento,
+reprocessamento, falhas relevantes, solicitação de CEP e resultado agregado do
+enriquecimento são registrados nos serviços. Uma conclusão automática tem origem
+`sistema`, mesmo quando um usuário solicitou a rodada. Nesta etapa nenhum evento
+atribui a uma pessoa a decisão automática de normalizar ou enriquecer um campo.
+Reenvios idempotentes reutilizam a execução sem duplicar eventos. Leituras, cada
+campo e cada CEP não geram novos eventos operacionais; as evidências detalhadas
+continuam em `AlteracaoAuditada` e `ConsultaCEP`.
+
+No Admin, abra **Eventos de auditoria** com um superusuário ou um usuário ativo
+da equipe com a permissão `etl.view_eventoauditoria`. A consulta exibe data,
+operação, origem, iniciador, IDs do arquivo/execução e resultado, sem permitir
+criação, edição ou exclusão. O serviço restringe metadados a campos técnicos
+permitidos; nomes de arquivos, dados cadastrais, CEPs, credenciais e payloads
+integrais não compõem esses metadados.
+
+Na aplicação, entre e abra **Auditoria** no menu, em
+`/importacoes/auditoria/`. Cada proprietário consulta seus arquivos, eventos e
+execuções, incluindo históricos sem evento de autoria individual. A permissão
+explícita `etl.view_all_audit` permite consultar outros proprietários; ser membro
+da equipe ou possuir apenas `view_eventoauditoria` não amplia esse escopo.
+
+Os filtros incluem período, usuário solicitante/decisor, operação, arquivo,
+execução, identificador do cliente e resultado. Eventos e execuções usam páginas
+de 25 itens no servidor. Abra uma execução para consultar os registros inseridos
+e expandir suas normalizações, valores anteriores/posteriores, regras, validações
+e evidências de CEP. Essas informações vêm das tabelas existentes, sem copiar
+dados pessoais para o evento operacional. Sem autoria registrada, a interface
+informa que o solicitante individual é desconhecido.
+
+A migration aditiva `0005_detalhes_auditoria` acrescenta a referência opcional
+ao evento de origem e a permissão global. Não preenche vínculos históricos.
+O [contrato da auditoria detalhada](docs/auditoria-detalhada.md) descreve acesso,
+antes/depois, navegação e ações futuras; edição manual e exclusão lógica ainda
+não possuem fluxo implementado.
+
+Eventos de sucesso e resultados persistidos compartilham a transação. Falhas do
+lote desfazem seus resultados parciais e são registradas após o rollback do
+savepoint. Um rollback externo ao serviço, indisponibilidade do banco ou queda do
+processo ainda podem impedir a persistência. A aplicação não garante imutabilidade
+absoluta contra acesso direto ao banco. Política, testes e evolução para revisão
+humana/IA estão no [registro da Etapa 3D](docs/implementacao-etapa-3d.md).
+
 ## Testes e verificações
 
 Com PostgreSQL iniciado e `.env` configurado:
@@ -325,6 +384,12 @@ HTTP; cenários e evidências atuais estão na [Etapa 3A](docs/implementacao-eta
 Na melhoria de apresentação de telefones, a suíte completa passou com 520 testes,
 incluindo 31 novos casos; comandos e resultados estão no
 [registro da apresentação de telefones](docs/apresentacao-telefones.md#verificação-e-limites).
+Na Etapa 3D, a suíte completa passou com 549 testes no PostgreSQL temporário.
+Os testes da auditoria por usuário e da migration aditiva estão descritos no
+[registro da Etapa 3D](docs/implementacao-etapa-3d.md#testes-e-verificações).
+Na evolução com Histórico de Auditoria, a suíte completa passou com **591 testes**,
+incluindo 42 casos novos. Comandos, ambiente e limites constam na
+[validação da auditoria detalhada](docs/auditoria-detalhada.md#arquivos-e-verificações).
 
 ## Organização e bibliotecas
 
@@ -334,6 +399,7 @@ apps/etl/                  Models, formulários e views de importação
 apps/etl/presentation.py   Formatação de telefones para leitura, sem persistência
 apps/etl/templatetags/     Filtros de apresentação Django
 apps/etl/services/         Leitura, normalização local e persistência transacional
+apps/etl/services/audit.py Contexto e gravação central de eventos operacionais
 apps/etl/management/       Comando administrativo de tratamento
 apps/etl/services/readers/ CSV, JSON e Excel limitados e pré-validados
 apps/etl/services/cep/     Clientes HTTP, contrato postal e orquestração limitada
@@ -364,17 +430,20 @@ docs/                     Contrato, registro da etapa e planejamento preservado
 
 Relacionamentos: **ArquivoImportado → execução de importação → RegistroBruto**;
 a **execução de tratamento** referencia essa origem e gera **ClienteTratado**,
-**AlteracaoAuditada** e **ResultadoValidacao**. Arquivos e execuções registram o
-usuário responsável. O original usa `FileField` privado, os brutos usam JSONB e
+**AlteracaoAuditada** e **ResultadoValidacao**. Arquivos e execuções conservam o
+usuário de seu contexto; **EventoAuditoria** diferencia iniciador, decisão humana
+e execução automática nas operações novas. O original usa `FileField` privado, os brutos usam JSONB e
 `data_cadastro` tratada usa `DATE`. A migration `0002_tratamento_auditoria`
 preserva todas as execuções existentes como importações.
 A migration `0003_consultas_cep` da Etapa 3A acrescenta evidências `ConsultaCEP` por execução,
 vínculo opcional ao cliente tratado e detalhes estruturados das validações;
 os snapshots antigos mantêm seus valores e versões.
+A migration `0004_evento_auditoria` cria os eventos operacionais e seus vínculos
+opcionais ao arquivo/execução, sem completar autoria histórica.
 
 ## Documentação técnica e planejamento
 
-O contrato distingue o comportamento implementado nas Etapas 1, 2 e 3A dos requisitos
+O contrato distingue o comportamento implementado nas Etapas 1, 2, 3A e 3D dos requisitos
 aprovados ainda pendentes. Os registros das etapas reúnem as evidências das entregas;
 os demais documentos descrevem o sistema completo e suas próximas etapas.
 
@@ -383,6 +452,7 @@ os demais documentos descrevem o sistema completo e suas próximas etapas.
 | [Registro da Etapa 1](docs/implementacao-etapa-1.md) | Arquivos entregues, modelos, decisões, testes executados e limitações |
 | [Registro da Etapa 2](docs/implementacao-etapa-2.md) | Regras locais, snapshots de tratamento, auditoria, testes e amostra de 47 registros |
 | [Registro da Etapa 3A](docs/implementacao-etapa-3a.md) | Clientes de CEP, limites, enriquecimento conservador, mocks e homologação pendente |
+| [Registro da Etapa 3D](docs/implementacao-etapa-3d.md) | Eventos por solicitante/origem, Admin somente leitura, transações, privacidade e limites históricos |
 | [Apresentação de telefones](docs/apresentacao-telefones.md) | Bruto, E.164 persistido, filtro Django e apresentação nacional/internacional |
 | [Contrato de importação CSV, XLS, XLSX e JSON](docs/contrato-importacao-arquivos.md) | Pré-validação, formatos, segurança e diferenças entre implementação atual e regras aprovadas |
 | [Análise e validações](docs/analise-validacoes.md) | Planejamento completo; regras locais na Etapa 2, CEP na Etapa 3A e revisão pendente |
@@ -406,6 +476,8 @@ funcionalidades planejadas.
 
 - Correções determinísticas locais já têm auditoria por campo; conflitos e
   ambiguidades dependerão de aprovação/rejeição humana, ainda não implementada.
+- Eventos operacionais já distinguem iniciador e origem automática; os tipos para
+  aprovação/rejeição e análise/sugestão por IA estão reservados, sem esses fluxos.
 - CEP usa ViaCEP como referência e BrasilAPI como alternativa quando habilitado;
   divergências de bairro são preservadas com alerta. O agrupamento comercial preserva
   o bairro detalhado, inclusive Norte/Sul/I/II.

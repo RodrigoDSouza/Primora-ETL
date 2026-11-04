@@ -14,11 +14,13 @@ from apps.etl.models import (
     ArquivoImportado,
     ClienteTratado,
     ConsultaCEP,
+    EventoAuditoria,
     ExecucaoETL,
     ResultadoValidacao,
 )
 
 from . import normalization
+from .audit import operation_context, record_event
 from .cep import CepLookup, CepPolicy
 from .cep_enrichment import RULE_VERSION as CEP_RULE_VERSION
 from .cep_enrichment import enrich_rows
@@ -153,7 +155,9 @@ def process_import(
     consult_cep=False,
     verify_sources=False,
     cep_lookup_factory=None,
+    audit_context=None,
 ):
+    context = operation_context(user, audit_context)
     arquivo = ArquivoImportado.objects.select_for_update().get(pk=arquivo_id)
     if arquivo.usuario_id != user.pk:
         raise PermissionDenied
@@ -207,6 +211,47 @@ def process_import(
         versao_regras=rule_version,
         total_linhas=source.total_linhas,
     )
+    event_context = {
+        "context": context,
+        "arquivo": arquivo,
+        "execucao": execucao,
+        "versao_regra": rule_version,
+    }
+    source_event = source.eventos_auditoria.filter(
+        operacao=EventoAuditoria.Operacao.IMPORTACAO_CONFIRMADA,
+        resultado=EventoAuditoria.Resultado.SUCESSO,
+    ).first()
+    start_parent = source_event
+    if reprocess:
+        previous_terminal = latest.eventos_auditoria.filter(
+            operacao__in=(
+                EventoAuditoria.Operacao.TRATAMENTO_CONCLUIDO,
+                EventoAuditoria.Operacao.EXECUCAO_FALHOU,
+            )
+        ).first()
+        start_parent = record_event(
+            **event_context,
+            operacao=EventoAuditoria.Operacao.REPROCESSAMENTO_SOLICITADO,
+            resultado=EventoAuditoria.Resultado.SOLICITADO,
+            evento_origem=previous_terminal or source_event,
+            metadados={"execucao_anterior": str(latest.pk)},
+        )
+    start_event = record_event(
+        **event_context,
+        operacao=EventoAuditoria.Operacao.TRATAMENTO_INICIADO,
+        origem=EventoAuditoria.Origem.SISTEMA,
+        resultado=EventoAuditoria.Resultado.INICIADO,
+        evento_origem=start_parent,
+    )
+    cep_request_event = None
+    if consult_cep:
+        cep_request_event = record_event(
+            **event_context,
+            operacao=EventoAuditoria.Operacao.CONSULTA_CEP_SOLICITADA,
+            resultado=EventoAuditoria.Resultado.SOLICITADO,
+            evento_origem=start_event,
+            metadados={"consultar_cep": True, "verificar_fontes": verify_sources},
+        )
     lookup = None
     try:
         with transaction.atomic():
@@ -247,6 +292,53 @@ def process_import(
         )
     execucao.finalizado_em = timezone.now()
     execucao.save(update_fields=["status", "erro_resumido", "metricas", "finalizado_em"])
+    failed = execucao.status == ExecucaoETL.Status.FALHOU
+    result = (
+        EventoAuditoria.Resultado.FALHA
+        if failed
+        else (
+            EventoAuditoria.Resultado.COM_ALERTAS
+            if execucao.status == ExecucaoETL.Status.CONCLUIDO_COM_ALERTAS
+            else EventoAuditoria.Resultado.SUCESSO
+        )
+    )
+    if consult_cep:
+        cep_metrics = execucao.metricas["cep"]
+        record_event(
+            **event_context,
+            operacao=EventoAuditoria.Operacao.ENRIQUECIMENTO_CEP_CONCLUIDO,
+            origem=EventoAuditoria.Origem.SISTEMA,
+            resultado=result,
+            evento_origem=cep_request_event,
+            metadados={
+                key: cep_metrics[key]
+                for key in (
+                    "requisicoes",
+                    "ceps_distintos",
+                    "consultas_com_tentativas",
+                    "bairros_preenchidos",
+                )
+            },
+        )
+    record_event(
+        **event_context,
+        operacao=(
+            EventoAuditoria.Operacao.EXECUCAO_FALHOU
+            if failed
+            else EventoAuditoria.Operacao.TRATAMENTO_CONCLUIDO
+        ),
+        origem=EventoAuditoria.Origem.SISTEMA,
+        resultado=result,
+        evento_origem=start_event,
+        metadados=(
+            {"motivo": "falha_tratamento"}
+            if failed
+            else {
+                key: execucao.metricas[key]
+                for key in ("recebidos", "tratados", "registros_com_alertas", "campos_normalizados")
+            }
+        ),
+    )
     return execucao
 
 

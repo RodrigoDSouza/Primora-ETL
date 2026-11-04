@@ -104,4 +104,5 @@ def test_stage3_migration_preserves_stage2_snapshots():
         )
         assert not new.get_model("etl", "ConsultaCEP").objects.exists()
     finally:
-        MigrationExecutor(connection).migrate(current)
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())

@@ -11,8 +11,9 @@ from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.utils import timezone
 
-from apps.etl.models import ArquivoImportado, ExecucaoETL, RegistroBruto
+from apps.etl.models import ArquivoImportado, EventoAuditoria, ExecucaoETL, RegistroBruto
 
+from .audit import operation_context, record_event
 from .readers import ImportValidationError, SheetSelectionRequired, inspect_file
 
 logger = logging.getLogger(__name__)
@@ -31,7 +32,8 @@ def _digest(file_obj):
     return digest.hexdigest(), size
 
 
-def receive_upload(*, user, uploaded_file, delimiter=";", sheet_name=None):
+def receive_upload(*, user, uploaded_file, delimiter=";", sheet_name=None, audit_context=None):
+    context = operation_context(user, audit_context)
     digest, size = _digest(uploaded_file)
     # Nome original serve apenas para exibição e Content-Disposition, nunca como caminho.
     original_name = uploaded_file.name.replace("\\", "/").rsplit("/", 1)[-1]
@@ -51,7 +53,14 @@ def receive_upload(*, user, uploaded_file, delimiter=";", sheet_name=None):
     )
     try:
         arquivo.arquivo.save(original_name, uploaded_file, save=False)
-        arquivo.save()
+        with transaction.atomic():
+            arquivo.save()
+            record_event(
+                operacao=EventoAuditoria.Operacao.ARQUIVO_RECEBIDO,
+                context=context,
+                resultado=EventoAuditoria.Resultado.SUCESSO,
+                arquivo=arquivo,
+            )
     except Exception:
         # File storage não participa de transações do ORM: não deixar órfão se INSERT falhar.
         if arquivo.arquivo.name:
@@ -119,7 +128,8 @@ def prevalidate(*, arquivo_id, user, sheet_name=None):
 
 
 @transaction.atomic
-def confirm_import(*, arquivo_id, user):
+def confirm_import(*, arquivo_id, user, audit_context=None):
+    context = operation_context(user, audit_context)
     arquivo = _locked_file(arquivo_id, user)
     if arquivo.status_validacao == ArquivoImportado.Status.IMPORTADO:
         return arquivo.execucoes.get(
@@ -129,6 +139,10 @@ def confirm_import(*, arquivo_id, user):
         raise ImportValidationError(
             "Conclua a pré-validação do arquivo antes de confirmar a importação."
         )
+    received_event = arquivo.eventos_auditoria.filter(
+        operacao=EventoAuditoria.Operacao.ARQUIVO_RECEBIDO,
+        resultado=EventoAuditoria.Resultado.SUCESSO,
+    ).first()
     try:
         result = _read_original(arquivo, arquivo.aba_selecionada)
     except (ImportValidationError, OSError) as exc:
@@ -139,6 +153,14 @@ def confirm_import(*, arquivo_id, user):
             else "Não foi possível acessar o original. Envie o arquivo novamente."
         )
         arquivo.save(update_fields=["status_validacao", "mensagem_validacao"])
+        record_event(
+            operacao=EventoAuditoria.Operacao.IMPORTACAO_CONFIRMADA,
+            context=context,
+            resultado=EventoAuditoria.Resultado.FALHA,
+            arquivo=arquivo,
+            evento_origem=received_event,
+            metadados={"motivo": "original_indisponivel"},
+        )
         return None
     execucao = ExecucaoETL.objects.create(arquivo=arquivo, usuario=user)
     try:
@@ -163,6 +185,27 @@ def confirm_import(*, arquivo_id, user):
         arquivo.save(update_fields=["status_validacao", "mensagem_validacao"])
     execucao.finalizado_em = timezone.now()
     execucao.save(update_fields=["status", "total_linhas", "erro_resumido", "finalizado_em"])
+    if execucao.status == ExecucaoETL.Status.FALHOU:
+        record_event(
+            operacao=EventoAuditoria.Operacao.EXECUCAO_FALHOU,
+            context=context,
+            origem=EventoAuditoria.Origem.SISTEMA,
+            resultado=EventoAuditoria.Resultado.FALHA,
+            arquivo=arquivo,
+            execucao=execucao,
+            evento_origem=received_event,
+            metadados={"motivo": "falha_persistencia"},
+        )
+    else:
+        record_event(
+            operacao=EventoAuditoria.Operacao.IMPORTACAO_CONFIRMADA,
+            context=context,
+            resultado=EventoAuditoria.Resultado.SUCESSO,
+            arquivo=arquivo,
+            execucao=execucao,
+            evento_origem=received_event,
+            metadados={"total_linhas": execucao.total_linhas},
+        )
     return execucao
 
 

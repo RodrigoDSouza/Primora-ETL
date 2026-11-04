@@ -6,6 +6,7 @@ from uuid import UUID
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.etl.models import ArquivoImportado, ExecucaoETL
+from apps.etl.services.audit import AuditContext
 from apps.etl.services.processing import process_import
 from apps.etl.services.readers import ImportValidationError
 
@@ -51,6 +52,7 @@ class Command(BaseCommand):
                 expected_execution_id=latest.pk if latest else None,
                 consult_cep=options["consultar_cep"],
                 verify_sources=options["verificar_fontes"],
+                audit_context=AuditContext.system(),
             )
         except ImportValidationError as exc:
             raise CommandError(str(exc)) from exc

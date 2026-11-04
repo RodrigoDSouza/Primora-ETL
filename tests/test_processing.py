@@ -12,6 +12,7 @@ from django.db import DatabaseError, IntegrityError, close_old_connections, tran
 from apps.etl.models import (
     AlteracaoAuditada,
     ClienteTratado,
+    EventoAuditoria,
     ExecucaoETL,
     RegistroBruto,
     ResultadoValidacao,
@@ -377,3 +378,8 @@ def test_concurrent_duplicate_requests_create_only_one_snapshot(imported_factory
     assert ids[0] == ids[1]
     assert ExecucaoETL.objects.filter(tipo="tratamento").count() == (2 if reprocess else 1)
     assert ClienteTratado.objects.filter(execucao_id=ids[0]).count() == 1
+    events = EventoAuditoria.objects.filter(execucao_id=ids[0])
+    assert events.filter(operacao="tratamento_iniciado").count() == 1
+    assert events.filter(operacao="tratamento_concluido").count() == 1
+    assert events.filter(operacao="reprocessamento_solicitado").count() == int(reprocess)
+    assert events.count() == (3 if reprocess else 2)
