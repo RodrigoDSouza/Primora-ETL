@@ -23,7 +23,7 @@ de DRF e Angular e substitui parcialmente a ADR-013, preservada como histórico.
 | 014 | Integração postal opcional, limitada e auditável, sem alterar snapshots históricos | Implementada na Etapa 3A; mocks executados, homologação real pendente | [urllib](referencias-bibliograficas.md#py-11), GEO-01/GEO-02 e [registro da Etapa 3A](implementacao-etapa-3a.md); políticas de limites/enriquecimento internas |
 | 015 | Eventos centralizados com iniciador separado da origem automática, sem autoria histórica inferida | Implementada na Etapa 3D; revisão humana e IA futuras | [Django auth](referencias-bibliograficas.md#dj-01), [ORM](referencias-bibliograficas.md#dj-02), [transações](referencias-bibliograficas.md#dj-04), [Admin](referencias-bibliograficas.md#dj-08), [OWASP Logging](referencias-bibliograficas.md#sec-01) e [registro da Etapa 3D](implementacao-etapa-3d.md) |
 | 016 | Histórico Django por proprietário, evidências detalhadas por referência e causalidade opcional entre eventos | Implementada como evolução da Etapa 3D; edição/exclusão lógica futuras | [Contrato da auditoria detalhada](auditoria-detalhada.md), [paginação Django](referencias-bibliograficas.md#dj-09), [privilégios PostgreSQL](referencias-bibliograficas.md#db-04) e [OWASP Logging](referencias-bibliograficas.md#sec-01) |
-| 017 | Evoluir incrementalmente para monólito modular Django + DRF, REST versionado e Angular | Direção adotada por solicitação do usuário; implementação pendente; substitui parcialmente a ADR-013 | [Etapa 4A](etapa-4a/README.md), [estudo e fontes](etapa-4a/estudo-e-referencias.md) e registro abaixo |
+| 017 | Evoluir incrementalmente para monólito modular Django + DRF, REST versionado e Angular | Direção adotada; API inicial de leitura entregue na Etapa 4B; Angular e demais incrementos futuros; substitui parcialmente a ADR-013 | [Etapa 4A](etapa-4a/README.md), [API de leitura 4B](etapa-4b-api-rest.md), [estudo e fontes](etapa-4a/estudo-e-referencias.md) e registro abaixo |
 
 ## Diretriz tecnológica obrigatória — ADR-013
 
@@ -175,6 +175,12 @@ imutabilidade absoluta contra acesso privilegiado ao banco ou aos backups.
 **Data:** 04/11/2026. **Estado:** direção arquitetural adotada por solicitação
 explícita do usuário; implementação e contratos detalhados ainda pendentes.
 Não se registra aprovação do professor ou implantação inexistente.
+
+**Evolução posterior — 04/11/2026:** a [Etapa 4B](etapa-4b-api-rest.md)
+implementa DRF e cinco consultas HTTP de leitura sob `/api/v1/`, incluindo health,
+sem substituir Templates ou mover o Django. Angular e comandos REST continuam
+futuros. O texto abaixo conserva o contexto e as estimativas da decisão original;
+contratos efetivamente entregues e verificações estão no registro de 4B.
 
 ### Contexto e decisão
 

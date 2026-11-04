@@ -7,6 +7,12 @@ definida pelo usuário e registrada na
 Contratos detalhados e execução permanecem pendentes; a decisão não demonstra
 implementação nem aceite acadêmico. A documentação anterior foi preservada.
 
+**Evolução posterior — Etapa 4B:** a [API REST de leitura](../etapa-4b-api-rest.md)
+acrescenta DRF, health e consultas autenticadas de importações/execuções, mantendo
+o Django na raiz. Os diagnósticos, contagens e resultados de 4A abaixo permanecem
+fotografias históricas; Angular, comandos REST, CI e deploy continuam futuros.
+O registro de 4B distingue sua validação da suíte histórica da Etapa 3D.
+
 Este conjunto é a **referência principal da arquitetura-alvo**. O
 [diagnóstico inicial](diagnostico.md) conserva a fotografia da primeira análise;
 o [diagnóstico posterior](../arquitetura/diagnostico-atual.md) e os demais
@@ -47,7 +53,7 @@ distinguem material para avaliação, evidência implementada e trabalho futuro.
 |---|---|---|
 | R1 — Estudar arquitetura Django e bibliotecas, benefícios e estratégias, com fontes oficiais, livros e artigos | [Estudo e fontes](estudo-e-referencias.md), [arquitetura-alvo](arquitetura-alvo.md), [comparações complementares](../arquitetura/estudo-tecnologias.md), [bibliografia histórica](../referencias-bibliograficas.md) | Estudo documentado com fontes e limites de consulta; revisão e avaliação pelo professor pendentes |
 | R2 — Documentar a estratégia de IA, agentes efetivamente utilizados e plataformas | [IA e evidências iniciais](ia-e-evidencias.md), [registro complementar](../arquitetura/estrategia-ia.md) | Assistência Codex e subtarefas identificadas por sessão; sem custo/modelo inferidos e sem IA implementada no produto; validação humana pendente |
-| R3 — Atingir metas de desenvolvimento, testes e deploy | [Diagnóstico](diagnostico.md), [resultado histórico da auditoria](../auditoria-detalhada.md#arquivos-e-verificações), [gates de migração](migracao-e-equipe.md#2-ordem-das-próximas-etapas-e-critérios-de-passagem), [testes e deploy complementares](../arquitetura/estrategia-testes-deploy.md) | ETL existente e resultado histórico de 591 testes executados; coletas posteriores identificadas separadamente; DRF, Angular, CI, homologação e deploy ainda pendentes |
+| R3 — Atingir metas de desenvolvimento, testes e deploy | [Diagnóstico](diagnostico.md), [resultado histórico da auditoria](../auditoria-detalhada.md#arquivos-e-verificações), [API de leitura e validação 4B](../etapa-4b-api-rest.md#verificações-desta-entrega), [gates de migração](migracao-e-equipe.md#2-ordem-das-próximas-etapas-e-critérios-de-passagem), [testes e deploy complementares](../arquitetura/estrategia-testes-deploy.md) | ETL existente, resultado histórico de 591 testes e evolução REST de leitura na Etapa 4B, com resultados próprios; Angular, comandos REST, CI, homologação e deploy permanecem pendentes |
 | R4 — Justificar mudanças no desafio, principalmente por custos e tempo | [ADR-017](../decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017), [alternativas](adrs-propostas.md), [esforço e capacidade](migracao-e-equipe.md#7-estimativa-de-esforço-e-capacidade), [custos](migracao-e-equipe.md#8-custos-e-decisões-de-infraestrutura), [cronograma](migracao-e-equipe.md#9-calendário-proposto-até-a-apresentação) | Estimativas e premissas explícitas; cotação de infraestrutura, disponibilidade real da equipe e aceite do escopo ainda pendentes; economia e produtividade não medidas |
 
 Esta entrega prepara as metas futuras; não afirma que os quatro requisitos já

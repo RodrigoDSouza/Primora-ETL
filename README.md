@@ -1,9 +1,9 @@
 # Primora ETL
 
 **Projeto integrador — Python, Django, pandas e qualidade de dados**  
-**Apresentação no IFB:** 01/12/2026 · **Etapa atual:** consolidação arquitetural (Etapa 4A)
+**Apresentação no IFB:** 01/12/2026 · **Etapa atual:** API REST de leitura (Etapa 4B)
 
-**Marco de entrega anteriormente registrado:** 15/11/2026 · **Implementação existente:** até a auditoria detalhada da Etapa 3D
+**Marco de entrega anteriormente registrado:** 15/11/2026 · **Implementação existente:** ETL, auditoria detalhada e consultas REST
 
 Aplicação Django com página pública, autenticação nativa e importação privada de
 cadastros em **CSV, XLS, XLSX e JSON**. O usuário recebe a pré-validação das 11
@@ -25,11 +25,12 @@ dashboard completo e hospedagem permanecem para etapas futuras.
 A direção adotada é evoluir para **monólito modular Django + Django REST
 Framework (DRF), API `/api/v1/` e Angular**, conforme a
 [ADR-017](docs/decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017).
-DRF e Angular ainda não estão implementados. O Django permanece na raiz e os
-templates atuais serão preservados durante a migração. O plano principal está em
-[Etapa 4A](docs/etapa-4a/README.md); este README continua descrevendo como executar
-o sistema existente. Autenticação Google, IA como funcionalidade e deploy também
-não têm implementação comprovada no repositório.
+Na [Etapa 4B](docs/etapa-4b-api-rest.md), DRF acrescenta health público e consultas
+paginadas de importações e execuções em `/api/v1/`, com sessão Django e escopo
+por proprietário. A API é somente leitura. Angular continua futuro. O Django
+permanece na raiz, e os templates atuais continuam disponíveis. O plano principal
+está na [Etapa 4A](docs/etapa-4a/README.md); autenticação Google, IA como
+funcionalidade e deploy permanecem sem implementação comprovada no repositório.
 
 ## Início rápido — Como instalar e executar no Windows
 
@@ -207,6 +208,20 @@ Uploads usam nomes aleatórios em `data/private_uploads/` (ou `PRIVATE_UPLOAD_RO
 sem URL pública. Detalhe, confirmação, seleção de aba e download filtram o proprietário.
 Administradores autorizados inspecionam metadados, execuções, brutos, tratados e auditoria pelo Admin,
 sem editá-los ou excluí-los. As comparações usam escape HTML e o download é um anexo binário.
+
+## Consultas REST — Etapa 4B
+
+Com o Django iniciado, `GET /api/v1/health/` retorna `{"status":"ok"}` sem consultar
+o banco. Após o login nativo, a mesma sessão autoriza:
+
+- `GET /api/v1/importacoes/` e `GET /api/v1/importacoes/{uuid}/`.
+- `GET /api/v1/execucoes/` e `GET /api/v1/execucoes/{uuid}/`.
+
+As listas têm 25 itens fixos por página (`?page=2`). Sessão ausente resulta em
+403; UUID inválido, inexistente ou alheio resulta em 404. A permissão global de
+auditoria não amplia estas consultas. Caminhos privados, originais e cadastros
+completos não são serializados. Contratos JSON, autoria histórica, CSRF,
+exemplos e resultados de validação estão no [registro da API](docs/etapa-4b-api-rest.md).
 
 ## Tratamento e reprocessamento
 
@@ -415,6 +430,7 @@ apps/etl/management/       Comando administrativo de tratamento
 apps/etl/services/readers/ CSV, JSON e Excel limitados e pré-validados
 apps/etl/services/cep/     Clientes HTTP, contrato postal e orquestração limitada
 apps/dashboard/            App reservada para as próximas etapas
+apps/api/                  Adaptadores REST versionados de leitura, com sessão e propriedade
 config/                   Settings, URLs, WSGI e ASGI
 templates/ e static/       HTML5, Bootstrap 5 e CSS local
 tests/                    Testes sintéticos unitários e integrados
@@ -424,6 +440,7 @@ docs/                     Contrato, registro da etapa e planejamento preservado
 | Biblioteca/ferramenta | Uso nesta etapa |
 |---|---|
 | Django 5.2 LTS | MVT, ORM, migrations, autenticação, CSRF e Admin |
+| Django REST Framework | Serializers explícitos, consultas REST, sessão, permissões e paginação |
 | pandas | Representação tabular `dtype=object`, normalização local e duplicidades por execução |
 | psycopg 3 | Conexão PostgreSQL e JSONB via `models.JSONField` |
 | openpyxl / xlrd | Leitura XLSX / XLS sem execução de fórmulas |
@@ -463,6 +480,7 @@ principal; os planos originais continuam disponíveis como histórico. Estudos e
 | Documento | Conteúdo |
 |---|---|
 | [Etapa 4A: arquitetura e plano principal](docs/etapa-4a/README.md) | Diagnóstico, arquitetura DRF + Angular, migração, equipe e matriz dos quatro requisitos do professor |
+| [Etapa 4B: API REST de leitura](docs/etapa-4b-api-rest.md) | Endpoints, contratos JSON, sessão/CSRF, propriedade, identificação de pessoas, testes e limites |
 | [Estudos complementares da arquitetura](docs/arquitetura/arquitetura-alvo.md) | Diagnóstico posterior, comparações, autenticação, testes e alternativas de deploy |
 | [Registro da Etapa 1](docs/implementacao-etapa-1.md) | Arquivos entregues, modelos, decisões, testes executados e limitações |
 | [Registro da Etapa 2](docs/implementacao-etapa-2.md) | Regras locais, snapshots de tratamento, auditoria, testes e amostra de 47 registros |
@@ -511,5 +529,6 @@ A equipe deve revisar as regras e registrar suas mudanças em Pull Requests.
 O enriquecimento da Etapa 3A ainda exige homologação real. Revisão humana e
 dashboard completo exigem implementação e validação próprias; os documentos de
 planejamento não significam que já estejam disponíveis.
-O primeiro incremento recomendado é uma API de leitura autenticada, com escopo
-por proprietário e testes de contrato, antes de substituir qualquer tela.
+O primeiro incremento REST de leitura está registrado na Etapa 4B. Comandos de
+gravação REST e a primeira tela Angular exigem contratos e testes próprios,
+preservando os serviços e as telas atuais.

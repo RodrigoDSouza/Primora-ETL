@@ -32,6 +32,8 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "rest_framework",
+    "apps.api.apps.ApiConfig",
     "apps.core.apps.CoreConfig",
     "apps.etl.apps.EtlConfig",
     "apps.dashboard.apps.DashboardConfig",
@@ -62,6 +64,13 @@ TEMPLATES = [
 ]
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_PAGINATION_CLASS": "apps.api.pagination.ApiPagination",
+    "EXCEPTION_HANDLER": "apps.api.exceptions.api_exception_handler",
+}
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",

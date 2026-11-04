@@ -2,6 +2,13 @@
 
 **Revisão:** 04/11/2026. **Apresentação:** 01/12/2026.
 
+**Nota temporal — implementação posterior 4B:** este diagnóstico conserva a
+fotografia anterior à API. A [Etapa 4B](../etapa-4b-api-rest.md) acrescenta DRF e
+consultas de leitura em `apps/api/`, sem mover o Django, os modelos ou as
+migrations. As descrições de ausência de DRF/API e os resultados abaixo pertencem
+ao levantamento original; contratos e verificações posteriores estão no registro
+de 4B. Angular, filas, IA no produto e deploy continuam futuros.
+
 O projeto já é um monólito Django com serviços de ETL, persistência PostgreSQL,
 interface por Templates e auditoria detalhada. A evolução deve envolver esses
 serviços com contratos REST e substituir a interface por etapas. API REST,

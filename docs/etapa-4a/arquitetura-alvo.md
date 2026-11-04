@@ -8,6 +8,11 @@ continuam sujeitos à revisão. A decisão não implementa mudanças: diretório
 módulos e endpoints propostos não são recursos disponíveis hoje. Os
 [complementos de revisão](../arquitetura/arquitetura-alvo.md) remetem a este desenho.
 
+**Incremento posterior — Etapa 4B:** a [API de leitura implementada](../etapa-4b-api-rest.md)
+entrega health e consultas autenticadas de importações/execuções. O catálogo
+mais amplo abaixo permanece planejamento: `/importacoes/` é o recurso REST
+efetivamente escolhido para 4B, e Angular e comandos de escrita ainda são futuros.
+
 ## 1. Direção adotada e base reaproveitada
 
 Evoluir o backend para um monólito modular Python/Django 5.2, com uma API REST
