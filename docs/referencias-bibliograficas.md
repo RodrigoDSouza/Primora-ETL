@@ -14,6 +14,10 @@ demais datas ou versões registradas no inventário.
 e VAL-04; VAL-01 foi complementada após leitura do código, templates, testes e
 lock. Esta revisão altera somente documentação, sem reexecutar as suítes.
 
+**Auditoria por usuário:** 04 nov. 2026, Etapa 3D. DJ-01 a DJ-04 foram revisitadas;
+DJ-08 e SEC-01 acrescentam os controles do Admin e a orientação de logging.
+As demais datas e versões históricas são preservadas.
+
 ## Critérios de apresentação e escopo
 
 As referências abaixo usam apresentação próxima da ABNT NBR 6023:
@@ -129,28 +133,28 @@ prazo total rígido, inclusive DNS. Não foi acrescentada dependência ao lock.
 ### DJ-01
 
 DJANGO SOFTWARE FOUNDATION; COLABORADORES. **Using the Django authentication system**. Documentação 5.2; pacote resolvido: 5.2.18. [s. d.].
-Disponível em: [fonte oficial](https://docs.djangoproject.com/en/5.2/topics/auth/default/). Acesso em: 30 out. 2026.
+Disponível em: [fonte oficial](https://docs.djangoproject.com/en/5.2/topics/auth/default/). Acesso em: 04 nov. 2026.
 
-**Estado:** Utilizado. **Finalidade no Primora:** Login/logout nativos e usuário autenticado em `apps/core/urls.py` e nas views protegidas.
+**Estado:** Utilizado. **Finalidade no Primora:** Login/logout nativos, `request.user` nas views protegidas e permissões de consulta da auditoria. A CLI não identifica um operador autenticado.
 
 ### DJ-02
 
 DJANGO SOFTWARE FOUNDATION; COLABORADORES. **Making queries**. Documentação 5.2. [s. d.].
-Disponível em: [fonte oficial](https://docs.djangoproject.com/en/5.2/topics/db/queries/). Acesso em: 30 out. 2026.
+Disponível em: [fonte oficial](https://docs.djangoproject.com/en/5.2/topics/db/queries/). Acesso em: 04 nov. 2026.
 
 **Estado:** Utilizado. **Finalidade no Primora:** ORM, filtros de proprietário/execução e seleção de registros em `apps/etl/views.py` e serviços.
 
 ### DJ-03
 
 DJANGO SOFTWARE FOUNDATION; COLABORADORES. **Model field reference**. Documentação 5.2. [s. d.].
-Disponível em: [fonte oficial](https://docs.djangoproject.com/en/5.2/ref/models/fields/). Acesso em: 30 out. 2026.
+Disponível em: [fonte oficial](https://docs.djangoproject.com/en/5.2/ref/models/fields/). Acesso em: 04 nov. 2026.
 
 **Estado:** Utilizado. **Finalidade no Primora:** `JSONField`, `DateField`, `FileField` e relações de `apps/etl/models.py`; JSONField usa JSONB no PostgreSQL.
 
 ### DJ-04
 
 DJANGO SOFTWARE FOUNDATION; COLABORADORES. **Database transactions**. Documentação 5.2. [s. d.].
-Disponível em: [fonte oficial](https://docs.djangoproject.com/en/5.2/topics/db/transactions/). Acesso em: 30 out. 2026.
+Disponível em: [fonte oficial](https://docs.djangoproject.com/en/5.2/topics/db/transactions/). Acesso em: 04 nov. 2026.
 
 **Estado:** Utilizado. **Finalidade no Primora:** Transações `atomic`, savepoints e rollback em `services/imports.py` e `processing.py`; política de snapshots é interna.
 
@@ -174,6 +178,29 @@ DJANGO SOFTWARE FOUNDATION; COLABORADORES. **Time zones**. Documentação 5.2. [
 Disponível em: [fonte oficial](https://docs.djangoproject.com/en/5.2/topics/i18n/timezones/). Acesso em: 30 out. 2026.
 
 **Estado:** Utilizado. **Finalidade no Primora:** `USE_TZ=True`, `TIME_ZONE=America/Sao_Paulo`, instantes conscientes de fuso e apresentação local em settings, serviços e templates.
+
+### DJ-08
+
+DJANGO SOFTWARE FOUNDATION; COLABORADORES. **The Django admin site**. Documentação 5.2. [s. d.].
+Disponível em: [fonte oficial](https://docs.djangoproject.com/en/5.2/ref/contrib/admin/). Acesso em: 04 nov. 2026.
+
+**Estado:** Utilizado na Etapa 3D. **Finalidade no Primora:** `ModelAdmin`, permissões de visualização e bloqueio das operações de escrita na consulta dos eventos. A política somente leitura é configurada pelo projeto.
+
+### DJ-09
+
+DJANGO SOFTWARE FOUNDATION; COLABORADORES. **Pagination**. Documentação 5.2. [s. d.].
+Disponível em: [fonte oficial](https://docs.djangoproject.com/en/5.2/topics/pagination/). Acesso em: 04 nov. 2026.
+
+**Estado:** Utilizado no Histórico de Auditoria. **Finalidade no Primora:** `Paginator` aplicado aos QuerySets de eventos, execuções e registros, com 25 itens por página. O escopo por proprietário e os filtros são políticas do projeto.
+
+## Auditoria e logging
+
+### SEC-01
+
+OWASP FOUNDATION; COLABORADORES. **Logging Cheat Sheet**. OWASP Cheat Sheet Series. [s. d.].
+Disponível em: [fonte oficial](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html). Acesso em: 04 nov. 2026.
+
+**Estado:** Orientação aplicada na Etapa 3D. **Finalidade no Primora:** Seleção de eventos relevantes, identificação de contexto, minimização de dados e proteção de acesso à trilha. Campos permitidos, tipos de evento e limites transacionais são decisões internas; esta referência não certifica imutabilidade ou conformidade integral da aplicação.
 
 ## pandas e tratamento de dados
 
@@ -220,6 +247,13 @@ VARRAZZO, Daniele; THE PSYCOPG TEAM. **Psycopg 3 — PostgreSQL database adapter
 Disponível em: [fonte oficial](https://www.psycopg.org/psycopg3/docs/). Acesso em: 30 out. 2026.
 
 **Estado:** Utilizado. **Finalidade no Primora:** Driver PostgreSQL do backend Django, com extra binário; não confundir a edição dinâmica consultada com a versão do lock.
+
+### DB-04
+
+THE POSTGRESQL GLOBAL DEVELOPMENT GROUP. **PostgreSQL 17 Documentation: Privileges**. Documentação PostgreSQL 17. [s. d.].
+Disponível em: [fonte oficial](https://www.postgresql.org/docs/17/ddl-priv.html). Acesso em: 04 nov. 2026.
+
+**Estado:** Referência para os limites da auditoria. **Finalidade no Primora:** distinguir permissões da aplicação dos privilégios de banco e dos poderes do proprietário/superusuário. A entrega não configura novas roles nem instala proteção absoluta contra alterações por administradores do banco.
 
 ## Docker e Docker Compose
 
@@ -613,6 +647,7 @@ Disponível em: [fonte oficial](https://docs.databricks.com/aws/en/lakehouse/med
 | CEP | GEO-01/GEO-02 descrevem o contrato postal; PY-06 sustenta a regex e PY-11 o transporte | Normalização local não prova existência; clientes da Etapa 3A têm mocks e habilitação explícita, com homologação real pendente |
 | Bairro e vendedor | Mecanismos Unicode em PY-07; nenhuma fonte externa aprova o agrupamento comercial | ADR-010, dicionário local, preservação Norte/Sul/I/II e aliases pessoais são decisões internas; não atribuídas ao IBGE |
 | Integridade e privacidade | PY-04, PY-10, DJ-05 e DJ-06 | Nomes aleatórios, proprietário, armazenamento privado e limites definidos pelo projeto |
+| Auditoria por usuário | DJ-01 a DJ-04, DJ-08 e SEC-01: autenticação, persistência, transações e orientação de logging | `EventoAuditoria`, distinção iniciador/decisor/origem, metadados permitidos, ausência de backfill e Admin somente leitura são políticas internas da ADR-015 |
 | Reprocessamento | DJ-02 e DJ-04 fornecem ORM e transações | Snapshots, versão de regras, formulário idempotente e indicadores por execução são política interna testada |
 | Leitura tabular | PY-02, PY-03, PD-01, IO-01 a IO-03 | Onze cabeçalhos, separadores aceitos, uma aba por importação, rejeições e limites são contrato interno |
 | Resultados dos testes | TEST-01 a TEST-04 descrevem as ferramentas | Números 97, 267 e 303 são registros históricos de execuções, não resultados dedutíveis das fontes |
@@ -710,4 +745,19 @@ Nos cinco arquivos revisados, foram conferidos 149 links internos, incluindo
 âncoras, sem falhas. O catálogo contém 64 identificadores bibliográficos únicos.
 `git diff --check` passou; arquivos fora da documentação foram comparados por
 SHA-256 antes e depois desta tarefa para conferir a ausência de alterações.
+
+### Atualização da Etapa 3D — 04/11/2026
+
+As referências oficiais de autenticação, ORM, campos e transações do Django 5.2
+foram revisitadas; os controles do Admin e a OWASP Logging Cheat Sheet foram
+acrescentados. A implementação usa eventos operacionais e evidências detalhadas
+distintas, conserva a origem automática das transformações e registra apenas o
+iniciador conhecido. Minimizam-se metadados e restringe-se a consulta administrativa.
+
+A [ADR-015](decisoes-tecnicas.md#auditoria-de-operações-e-solicitantes--adr-015)
+e o [registro da Etapa 3D](implementacao-etapa-3d.md) especificam as decisões do
+projeto e os limites de rollback, disponibilidade e autoria histórica. A leitura
+das fontes não comprova execução dos testes; os resultados desta entrega são
+registrados separadamente no documento de implementação. Não houve atualização
+de dependências por esta revisão.
 

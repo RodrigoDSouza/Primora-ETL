@@ -2,6 +2,7 @@
 Decisões registradas em 29/10/2026; revisão documental e de fontes em 30/10/2026.
 Atualização da Etapa 3A em 03/11/2026; as regras locais `2.0.1` são preservadas.
 Referências de telefonia complementadas em 03/11/2026, sem mudança funcional.
+Auditoria de operações e seus solicitantes acrescentada na Etapa 3D em 04/11/2026.
 
 | ADR | Decisão e finalidade | Estado | Fundamentação |
 |---|---|---|---|
@@ -18,6 +19,8 @@ Referências de telefonia complementadas em 03/11/2026, sem mudança funcional.
 | 012 | Onze cabeçalhos em qualquer ordem, vazios permitidos, extras no bruto, JSON array e uma aba Excel selecionada | Importação implementada; diferenças do contrato alvo documentadas | [Contrato interno](contrato-importacao-arquivos.md); bibliotecas de leitura sustentam o mecanismo, não impõem esse esquema |
 | 013 | Python 3.12 e Django 5.2 LTS no backend; lógica e clientes HTTP em Python; interface com Django Templates, HTML, CSS e Bootstrap | Diretriz obrigatória vigente; CEP implementado em Python na Etapa 3A | Diretriz do usuário registrada em 30/10/2026; condições detalhadas abaixo |
 | 014 | Integração postal opcional, limitada e auditável, sem alterar snapshots históricos | Implementada na Etapa 3A; mocks executados, homologação real pendente | [urllib](referencias-bibliograficas.md#py-11), GEO-01/GEO-02 e [registro da Etapa 3A](implementacao-etapa-3a.md); políticas de limites/enriquecimento internas |
+| 015 | Eventos centralizados com iniciador separado da origem automática, sem autoria histórica inferida | Implementada na Etapa 3D; revisão humana e IA futuras | [Django auth](referencias-bibliograficas.md#dj-01), [ORM](referencias-bibliograficas.md#dj-02), [transações](referencias-bibliograficas.md#dj-04), [Admin](referencias-bibliograficas.md#dj-08), [OWASP Logging](referencias-bibliograficas.md#sec-01) e [registro da Etapa 3D](implementacao-etapa-3d.md) |
+| 016 | Histórico Django por proprietário, evidências detalhadas por referência e causalidade opcional entre eventos | Implementada como evolução da Etapa 3D; edição/exclusão lógica futuras | [Contrato da auditoria detalhada](auditoria-detalhada.md), [paginação Django](referencias-bibliograficas.md#dj-09), [privilégios PostgreSQL](referencias-bibliograficas.md#db-04) e [OWASP Logging](referencias-bibliograficas.md#sec-01) |
 
 ## Diretriz tecnológica obrigatória — ADR-013
 
@@ -75,6 +78,87 @@ Esses critérios conservadores são política interna, sem certificação pelo p
 
 Os testes usam mocks; a homologação real dos endpoints permanece pendente.
 Sem IBGE, interface completa de aprovação/rejeição, dashboard Gold ou nova stack.
+
+## Auditoria de operações e solicitantes — ADR-015
+
+Registrada em 04/11/2026. `EventoAuditoria` acrescenta uma trilha operacional
+centralizada em `services/audit.py`, mantendo a semântica de `AlteracaoAuditada`
+para valores efetivamente alterados e de `ConsultaCEP` para evidências postais.
+Os eventos vinculam arquivo/execução, identificador técnico da entidade, resultado,
+origem, iniciador e eventual decisor humano. Horários usam o timezone do Django.
+
+`ArquivoImportado.usuario` e `ExecucaoETL.usuario` são preservados. Nas telas,
+o iniciador vem de `request.user`, após autenticação e autorização por proprietário;
+campos de formulário não escolhem a identidade do autor. O comando de terminal
+mantém o uso do proprietário para autorizar o serviço legado, mas registra os
+eventos com origem `sistema` e iniciador nulo: não há autenticação do operador
+na CLI. Transformações e conclusões têm origem `sistema`, ainda que o iniciador
+autenticado seja conhecido. `usuario_decisor` permanece nulo nessas operações.
+
+Recebimento, confirmação, início/conclusão, reprocessamento, falha e solicitação/
+resultado agregado de CEP têm pontos explícitos de gravação. Os emissores respeitam
+os retornos idempotentes e não geram eventos por leitura, campo ou CEP individual.
+A migration `0004_evento_auditoria` apenas cria a nova estrutura: não reprocessa,
+não altera registros históricos e não gera eventos retroativos a partir do dono.
+
+Os eventos de sucesso são escritos na mesma transação dos efeitos confirmados.
+O lote usa savepoint; a falha é registrada fora dele, depois de seu rollback,
+e persiste quando a transação externa do serviço confirma. Não se usa um callback
+`on_commit` para separar o sucesso do seu evento. Rollback de um chamador externo,
+queda do processo e indisponibilidade do banco são limites explícitos desta
+estratégia síncrona; uma trilha externa durável exigiria trabalho adicional.
+
+Metadados aceitam somente campos técnicos permitidos, com tipos controlados,
+como contagens, indicadores booleanos e UUID do tratamento anterior. Não incluem
+dados cadastrais, CEP, nome/caminho de arquivo, mensagem arbitrária de exceção,
+credenciais ou payload integral. A inspeção administrativa exige a permissão
+`etl.view_eventoauditoria`; adição, edição, exclusão e ações em lote não estão
+disponíveis. Essas barreiras da aplicação e os vínculos `PROTECT` não substituem
+controle de acesso do banco, backups e uma política operacional de retenção,
+nem garantem imutabilidade contra administradores do banco.
+
+Os tipos de aprovação/rejeição de correção, solicitação de análise por IA e
+sugestão de IA ficam reservados no modelo. Revisão humana ainda precisará de
+autorização e transição de estado próprias; IA ainda precisará de módulo e
+governança próprios. Esta etapa não produz decisões humanas ou sugestões de IA.
+
+## Histórico e evidências individuais — ADR-016
+
+Registrada em 04/11/2026 como evolução da ADR-015. O Histórico de Auditoria é
+somente leitura na aplicação Django, sem exigir acesso ao Admin. A autorização
+padrão usa o proprietário do arquivo; a permissão explícita `etl.view_all_audit`
+amplia somente a consulta da auditoria. Ela não libera tratamento, download ou
+edição dos arquivos de terceiros. Staff e a permissão de visualização do modelo
+não concedem automaticamente essa consulta global.
+
+Os eventos operacionais continuam agregados. O detalhe da execução consulta
+`RegistroBruto`, `ClienteTratado`, `AlteracaoAuditada`, `ResultadoValidacao` e
+`ConsultaCEP` como evidências reais. Cada inserção é demonstrada pelo registro
+persistido e seus valores; cada normalização tem antes/depois em
+`AlteracaoAuditada`. Não se criam eventos ou cópias de dados pessoais por campo
+apenas para alimentar a interface. A execução relaciona o resumo aos detalhes.
+
+A migration `0005_detalhes_auditoria` acrescenta `evento_origem`, uma relação
+opcional protegida que liga novos eventos às operações que os antecederam, além
+da permissão global e dos tipos reservados para inserção manual, alteração manual
+e exclusão lógica. Não há atualização de dados antigos. A origem dos novos
+eventos é validada contra o arquivo da operação; históricos sem autoria ou
+causalidade registrada continuam com essas lacunas explícitas.
+
+Filtros e opções partem do mesmo escopo autorizado. A paginação é feita em
+QuerySets no servidor, antes de carregar o detalhamento da página. Templates
+usam escape HTML; o detalhe expõe campos cadastrais conhecidos, sem publicar
+caminho privado, payload integral de API ou colunas extras arbitrárias do bruto.
+O proprietário e o auditor global autorizado podem ver os valores necessários
+à comparação; estes não são incluídos nos metadados operacionais.
+
+Não existe exclusão lógica nesta entrega. Seu contrato futuro exige identificar
+o dado tratado que deixa de estar ativo, o solicitante/decisor autenticado e o
+motivo, preservando bruto e snapshots anteriores. Não será inferida exclusão pela
+mera conversão de um valor inválido em nulo durante a normalização. Aprovação,
+rejeição e IA também continuam sem produtores ou interface. A transação e os
+limites de persistência da ADR-015 permanecem válidos; a interface não oferece
+imutabilidade absoluta contra acesso privilegiado ao banco ou aos backups.
 
 ## Escolhas de bibliotecas e evidências
 
