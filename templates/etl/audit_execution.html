@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% block title %}Auditoria da execução · Primora ETL{% endblock %}
+{% block content %}
+<section class="site-container workspace-section audit-workspace">
+  <a class="text-link back-link" href="{% url 'etl:audit_history' %}?arquivo={{ execucao.arquivo_id }}"><span aria-hidden="true">←</span> Histórico de Auditoria do arquivo</a>
+  <div class="page-heading detail-heading"><div><span class="eyebrow">AUDITORIA DA EXECUÇÃO</span><h1 class="filename-heading">{{ execucao.arquivo.nome_original }}</h1><p>{{ execucao.get_tipo_display }} · {{ execucao.pk }}</p></div><span class="tag {% if execucao.status == 'falhou' %}tag-error{% elif execucao.status == 'concluido_com_alertas' %}tag-warning{% endif %}">{{ execucao.get_status_display }}</span></div>
+  <div class="summary-grid audit-summary-grid">
+    <div class="summary-card"><span>Executor das transformações</span><strong class="audit-summary-text">Sistema ETL</strong></div>
+    <div class="summary-card"><span>Solicitante autenticado</span><strong class="audit-summary-text">{% if requester %}{{ requester.get_username }}{% else %}Não identificado{% endif %}</strong></div>
+    <div class="summary-card"><span>Registros nesta consulta</span><strong>{{ page_obj.paginator.count }}</strong></div>
+    <div class="summary-card"><span>Campos normalizados</span><strong>{% if is_treatment and execucao.status != 'falhou' %}{% if metricas.campos_normalizados != None %}{{ metricas.campos_normalizados }}{% else %}Não registrado{% endif %}{% else %}—{% endif %}</strong></div>
+  </div>
+  <div class="execution-summary processing-execution"><span>Horário da execução: {{ execucao.iniciado_em|date:'d/m/Y H:i:s' }}{% if execucao.finalizado_em %} · Finalização: {{ execucao.finalizado_em|date:'d/m/Y H:i:s' }}{% endif %} · horário de Brasília</span><span>Arquivo: {{ execucao.arquivo_id }}</span>{% if execucao.versao_regras %}<span>Regras {{ execucao.versao_regras }}</span>{% endif %}{% if source_execution %}<a href="{% url 'etl:audit_execution' source_execution.pk %}">Importação bruta de origem</a>{% endif %}{% if origin_event %}<span>Evento de origem: {{ origin_event.get_operacao_display }} · {{ origin_event.pk }}</span>{% if origin_event.execucao_id %}<a href="{% url 'etl:audit_execution' origin_event.execucao_id %}">Consultar execução do evento de origem</a>{% endif %}{% endif %}</div>
+  {% if not has_events %}<div class="notice notice-info" role="note">Execução histórica sem eventos operacionais. O autor individual não foi registrado; o proprietário do arquivo não será apresentado como autor. Os valores e as alterações existentes continuam consultáveis.</div>{% endif %}
+  {% if execucao.status == 'falhou' %}<div class="notice notice-error" role="alert">A execução falhou. Resultados parciais deste lote foram descartados; os dados brutos e os snapshots anteriores foram preservados.</div>{% endif %}
+  <section class="audit-section" aria-labelledby="execution-events-title">
+    <div class="processing-section-heading"><div><h2 id="execution-events-title">Eventos desta execução</h2><p class="muted">Solicitações e resultados reais, com a referência à operação de origem quando registrada.</p></div></div>
+    {% include 'etl/includes/audit_events.html' with event_rows=event_rows only %}
+    {% include 'etl/includes/audit_pagination.html' with page=events_page links=event_links label='Páginas dos eventos da execução' only %}
+  </section>
+  <section class="audit-section" aria-labelledby="execution-records-title">
+    <div class="processing-section-heading"><div><h2 id="execution-records-title">Registros e alterações</h2><p class="muted">Abra um registro para consultar sua inserção, valores antes/depois, regras e validações. ∅ indica nulo; “Texto vazio” identifica uma string vazia.</p></div><span class="tag">{{ page_obj.paginator.count }} registro{{ page_obj.paginator.count|pluralize:'s' }}</span></div>
+    {% if client_filter %}<div class="notice notice-info">Cliente filtrado: {{ client_filter }}. <a href="{% url 'etl:audit_execution' execucao.pk %}">Consultar todos os registros da execução</a></div>{% endif %}
+    {% for row in record_rows %}
+    <details class="panel audit-record" id="registro-{{ row.raw.pk }}">
+      <summary><span><span class="eyebrow">REGISTRO {{ row.number }}</span><strong>{% if row.client_id %}Cliente {{ row.client_id }}{% else %}Identificação ausente{% endif %}</strong><small>Bruto {{ row.raw.pk }}{% if is_treatment %} · Tratado {{ row.record.pk }}{% endif %}</small></span><span class="tag">{{ row.changes|length }} alteraç{{ row.changes|length|pluralize:'ão,ões' }}</span></summary>
+      <div class="audit-record-body">
+        <h3>Inserção de registro no {% if is_treatment %}snapshot tratado{% else %}lote bruto{% endif %}</h3>
+        <p class="muted">Inserção realizada pelo Sistema ETL na execução {{ execucao.pk }}. Solicitante: {% if requester %}{{ requester.get_username }}{% else %}não identificado{% endif %}.{% if row.inserted_at %} Horário do registro tratado: {{ row.inserted_at|date:'d/m/Y H:i:s' }}.{% else %} Horário individual de inserção não registrado; consulte o horário da execução.{% endif %} Os valores são consultados no registro persistido.</p>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Valores inseridos no registro {{ row.number }}"><table class="data-table"><thead><tr><th scope="col">Campo</th><th scope="col">Valor anterior</th><th scope="col">Valor inserido</th></tr></thead><tbody>{% for value in row.inserted_values %}<tr><th scope="row">{{ value.label }}</th><td>Não se aplica à inserção</td><td class="comparison-value">{{ value.value }}</td></tr>{% endfor %}</tbody></table></div>
+        {% if is_treatment %}
+        <h3 class="audit-subheading">Normalizações automáticas registradas</h3>
+        <p class="muted">As alterações abaixo foram realizadas pelo Sistema ETL{% if requester %}, na execução solicitada por {{ requester.get_username }}{% endif %}. Cada linha corresponde a uma alteração efetivamente persistida.</p>
+        {% if row.changes %}
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Antes e depois do registro {{ row.number }}"><table class="data-table audit-table"><thead><tr><th scope="col">Campo</th><th scope="col">Valor anterior</th><th scope="col">Valor posterior</th><th scope="col">Executor / origem</th><th scope="col">Regra e versão</th><th scope="col">Data e hora</th></tr></thead><tbody>{% for detail in row.changes %}<tr><th scope="row">{{ detail.label }}</th><td class="comparison-value">{{ detail.before }}</td><td class="comparison-value">{{ detail.after }}</td><td>Sistema ETL<small class="audit-rule-version">Automática · aplicada</small></td><td><code>{{ detail.change.codigo_regra }}</code><small class="audit-rule-version">{{ detail.change.versao_regra }}</small></td><td>{{ detail.change.criado_em|date:'d/m/Y H:i:s' }}</td></tr>{% endfor %}</tbody></table></div>
+        {% else %}<p class="muted">Nenhuma alteração de valor foi registrada para este cliente nesta execução.</p>{% endif %}
+        <h3 class="audit-subheading">Validações e justificativas registradas</h3>
+        {% for validation in row.validations %}<div class="quality-issue quality-issue-{{ validation.severidade }}"><strong>{{ validation.get_severidade_display }} · {{ validation.campo }}</strong><span>{{ validation.mensagem }}</span><code>{{ validation.codigo_regra }} · {{ validation.resultado }}</code></div>{% empty %}<p class="muted">Nenhuma validação adicional registrada.</p>{% endfor %}
+        {% if row.consultation %}
+        <h3 class="audit-subheading">Evidência da consulta externa</h3>
+        <p class="muted">CEP {{ row.consultation.cep }} · Resultado: {{ row.consultation.resultado }} · Regras {{ row.consultation.versao_regra }}{% if row.consultation.consultado_em %} · Consulta: {{ row.consultation.consultado_em|date:'d/m/Y H:i:s' }}{% else %} · Sem horário de consulta efetiva{% endif %}.</p>
+        {% for attempt in row.consultation.tentativas %}<p class="audit-attempt">{{ attempt.source }} · {{ attempt.status }} · Horário registrado com fuso: {{ attempt.queried_at }}{% if attempt.error %} · Código: {{ attempt.error }}{% endif %}</p>{% endfor %}
+        {% endif %}
+        {% endif %}
+      </div>
+    </details>
+    {% empty %}<div class="panel processing-empty"><p>Nenhum registro persistido corresponde a esta consulta.</p></div>{% endfor %}
+    {% include 'etl/includes/audit_pagination.html' with page=page_obj links=record_links label='Páginas dos registros auditados' only %}
+  </section>
+</section>
+{% endblock %}

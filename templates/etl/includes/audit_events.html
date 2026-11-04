@@ -1,0 +1,25 @@
+{% if event_rows %}
+<div class="table-scroll" tabindex="0" role="region" aria-label="Eventos de auditoria">
+  <table class="data-table audit-event-table">
+    <thead><tr><th scope="col">Data e hora</th><th scope="col">Usuário / executor</th><th scope="col">Operação</th><th scope="col">Registro afetado</th><th scope="col">Campo</th><th scope="col">Valor anterior</th><th scope="col">Valor posterior</th><th scope="col">Origem</th><th scope="col">Status</th><th scope="col">Justificativa</th></tr></thead>
+    <tbody>
+      {% for row in event_rows %}
+      <tr id="evento-{{ row.event.pk }}">
+        <td>{{ row.event.criado_em|date:'d/m/Y H:i:s' }}<small class="audit-rule-version">{{ row.event.pk }}</small></td>
+        <td><strong>{{ row.executor }}</strong><small class="audit-rule-version">Solicitante: {{ row.requester }}</small>{% if row.event.usuario_decisor_id %}<small class="audit-rule-version">Decisor: {{ row.responsible }}</small>{% endif %}</td>
+        <td><strong>{{ row.event.get_operacao_display }}</strong><p class="audit-event-message">{{ row.message }}</p>{% if row.event.codigo_regra %}<code>{{ row.event.codigo_regra }}</code>{% endif %}{% if row.event.versao_regra %}<small class="audit-rule-version">Regras {{ row.event.versao_regra }}</small>{% endif %}</td>
+        <td>{% if row.event.arquivo_id %}<span>{{ row.event.arquivo.nome_original }}</span>{% endif %}<small class="audit-rule-version">{{ row.event.entidade|default:'Contexto operacional' }} · {{ row.event.registro_id|default:'Não registrado' }}</small>{% if row.event.execucao_id %}<a href="{% url 'etl:audit_execution' row.event.execucao_id %}">Resumo e registros da execução</a>{% endif %}{% if row.origin_event %}<small class="audit-rule-version">Evento de origem: {{ row.origin_event.get_operacao_display }} · {{ row.origin_event.pk }}</small>{% if row.origin_event.execucao_id %}<a href="{% url 'etl:audit_execution' row.origin_event.execucao_id %}">Consultar execução de origem</a>{% endif %}{% endif %}</td>
+        <td>{% if row.event.execucao_id %}Detalhado por registro{% else %}Não se aplica{% endif %}</td>
+        <td>{% if row.event.execucao_id %}<a href="{% url 'etl:audit_execution' row.event.execucao_id %}">Ver registros</a>{% else %}Não se aplica{% endif %}</td>
+        <td>{% if row.event.execucao_id %}<a href="{% url 'etl:audit_execution' row.event.execucao_id %}">Ver registros</a>{% else %}Não se aplica{% endif %}</td>
+        <td>{{ row.event.get_origem_display }}</td>
+        <td><span class="tag {% if row.event.resultado == 'falha' %}tag-error{% elif row.event.resultado == 'com_alertas' %}tag-warning{% endif %}">{{ row.event.get_resultado_display }}</span></td>
+        <td>{{ row.justification }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="panel processing-empty"><p>Nenhum evento encontrado para esta consulta.</p></div>
+{% endif %}

@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% block title %}Histórico de Auditoria · Primora ETL{% endblock %}
+{% block content %}
+<section class="site-container workspace-section audit-workspace">
+  <div class="page-heading">
+    <span class="eyebrow">RASTREABILIDADE DAS OPERAÇÕES</span>
+    <h1>Histórico de Auditoria</h1>
+    <p>Consulte o que foi realizado, quem solicitou e quais valores foram preservados ou normalizados.</p>
+  </div>
+  <div class="notice notice-info" role="note">{% if can_view_all %}Sua permissão permite consultar a auditoria de todos os proprietários.{% else %}Esta consulta mostra somente as operações dos seus arquivos.{% endif %} Transformações automáticas são executadas pelo Sistema ETL; o solicitante é identificado separadamente.</div>
+  <form method="get" action="{% url 'etl:audit_history' %}" class="panel primora-form audit-filter-panel">
+    <h2>Filtrar histórico</h2>
+    {{ form.non_field_errors }}
+    <div class="audit-filter-grid">
+      {% for field in form %}
+      <div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>
+      {% endfor %}
+    </div>
+    <p class="muted audit-filter-help">O período inclui as duas datas, no horário de Brasília. Cliente usa o ID informado exato. Usuário corresponde ao solicitante ou decisor registrado em um evento real.</p>
+    <div class="audit-actions"><button class="button button-primary" type="submit">Aplicar filtros</button><a class="button button-outline" href="{% url 'etl:audit_history' %}">Limpar filtros</a></div>
+  </form>
+  {% if not filters_valid %}<div class="notice notice-error" role="alert">Confira os filtros indicados. Nenhum resultado será exibido até corrigir a consulta.</div>{% endif %}
+  <section class="audit-section" aria-labelledby="audit-events-title">
+    <div class="processing-section-heading"><div><h2 id="audit-events-title">Eventos de operação</h2><p class="muted">Horários de Brasília. Valores por campo estão disponíveis nos registros da execução.</p></div><span class="tag">{{ events_page.paginator.count }} evento{{ events_page.paginator.count|pluralize:'s' }}</span></div>
+    {% include 'etl/includes/audit_events.html' with event_rows=event_rows only %}
+    {% include 'etl/includes/audit_pagination.html' with page=events_page links=event_links label='Páginas dos eventos' only %}
+  </section>
+  <section class="audit-section" aria-labelledby="audit-executions-title">
+    <div class="processing-section-heading"><div><h2 id="audit-executions-title">Execuções e registros</h2><p class="muted">Inclui execuções históricas anteriores aos eventos. A ausência de evento não identifica um autor individual.</p></div><span class="tag">{{ execution_page.paginator.count }} execuç{{ execution_page.paginator.count|pluralize:'ão,ões' }}</span></div>
+    {% if execution_page %}
+    <div class="table-scroll" tabindex="0" role="region" aria-label="Execuções auditáveis">
+      <table class="data-table audit-execution-table"><thead><tr><th scope="col">Horário da execução</th><th scope="col">Arquivo</th><th scope="col">Tipo</th><th scope="col">Resultado</th><th scope="col">Registros</th></tr></thead><tbody>
+      {% for execution in execution_page %}<tr><td>{{ execution.iniciado_em|date:'d/m/Y H:i:s' }}<small class="audit-rule-version">{{ execution.pk }}</small></td><td>{{ execution.arquivo.nome_original }}<small class="audit-rule-version">Arquivo {{ execution.arquivo_id }}</small></td><td>{{ execution.get_tipo_display }}</td><td>{{ execution.get_status_display }}</td><td><a href="{% url 'etl:audit_execution' execution.pk %}{% if form.cliente.value %}?cliente={{ form.cliente.value|urlencode }}{% endif %}">Consultar {{ execution.total_linhas }} registro{{ execution.total_linhas|pluralize:'s' }}</a></td></tr>{% endfor %}
+      </tbody></table>
+    </div>
+    {% else %}<div class="panel processing-empty"><p>Nenhuma execução encontrada para esta consulta.</p></div>{% endif %}
+    {% include 'etl/includes/audit_pagination.html' with page=execution_page links=execution_links label='Páginas das execuções' only %}
+  </section>
+</section>
+{% endblock %}

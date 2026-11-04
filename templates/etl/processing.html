@@ -1,0 +1,156 @@
+{% extends 'base.html' %}
+{% block title %}Tratamento · {{ arquivo.nome_original }} · Primora ETL{% endblock %}
+{% block content %}
+<section class="site-container workspace-section processing-workspace">
+  <a class="text-link back-link" href="{% url 'etl:detail' arquivo.pk %}"><span aria-hidden="true">←</span> Importação e registros brutos</a>
+  <div class="page-heading detail-heading">
+    <div>
+      <span class="eyebrow">TRATAMENTO E QUALIDADE</span>
+      <h1 class="filename-heading">{{ arquivo.nome_original }}</h1>
+      <p>Compare os valores recebidos, as normalizações aplicadas e os alertas de cada campo.</p>
+    </div>
+    {% if execucao %}<span class="tag {% if execucao.status == 'falhou' %}tag-error{% elif execucao.status == 'concluido_com_alertas' %}tag-warning{% endif %}">{{ execucao.get_status_display }}</span>{% endif %}
+  </div>
+
+  <p><a class="text-link" href="{% url 'etl:audit_history' %}?arquivo={{ arquivo.pk }}">Histórico de Auditoria deste arquivo <span aria-hidden="true">→</span></a>{% if execucao %} · <a class="text-link" href="{% url 'etl:audit_execution' execucao.pk %}">Auditoria da execução selecionada</a>{% endif %}</p>
+
+  <div class="notice notice-info processing-scope" role="note">
+    {% if execucao.metricas.cep %}
+    Perfil com consulta postal habilitada a ViaCEP/BrasilAPI. Veja o resultado da execução, as evidências e sugestões por campo. Não houve consulta ao IBGE.
+    {% else %}
+    Esta execução usa regras locais, sem consultas externas.
+    {% endif %}
+    O botão de tratamento desta página executa as regras locais.
+    CNPJ matematicamente válido não comprova existência ou situação cadastral da empresa.
+  </div>
+
+  {% if can_process %}
+    <div class="panel confirmation-panel processing-action">
+      <div>
+        <span class="eyebrow">ORIGINAL PRESERVADO</span>
+        {% if execucoes %}
+          <h2>Processar novamente esta importação</h2>
+          <p class="muted">Uma nova execução mantém o histórico anterior. Os registros brutos permanecem intactos; indicadores são calculados por execução.</p>
+        {% else %}
+          <h2>Iniciar o tratamento dos dados</h2>
+          <p class="muted">Os registros serão normalizados e validados sem excluir linhas inconsistentes. Cada alteração terá sua regra registrada.</p>
+        {% endif %}
+      </div>
+      <form method="post" action="{% url 'etl:process' arquivo.pk %}" class="processing-form">
+        {% csrf_token %}
+        {{ process_form }}
+        <button type="submit" class="button button-primary">{% if execucoes %}Reprocessar{% else %}Iniciar tratamento{% endif %} <span aria-hidden="true">→</span></button>
+      </form>
+    </div>
+  {% elif not source_execucao %}
+    <div class="notice notice-info" role="status">Confirme a importação dos registros brutos antes de iniciar o tratamento.</div>
+  {% else %}
+    <div class="notice notice-info" role="status">Há um tratamento em andamento. Atualize esta página para consultar o resultado.</div>
+  {% endif %}
+
+  {% if execucoes %}
+    <section class="panel processing-history" aria-labelledby="history-title">
+      <div class="processing-section-heading">
+        <div><h2 id="history-title">Histórico de tratamentos</h2><p class="muted">Selecione uma execução para consultar somente os resultados dela.</p></div>
+      </div>
+      <div class="execution-options">
+        {% for item in execucoes %}
+          <a class="execution-option{% if execucao.pk == item.pk %} execution-option-current{% endif %}" href="{% url 'etl:processing' arquivo.pk %}?execucao={{ item.pk }}"{% if execucao.pk == item.pk %} aria-current="page"{% endif %}>
+            <span class="execution-option-date">{{ item.iniciado_em|date:'d/m/Y H:i:s' }}</span>
+            <span>{{ item.get_status_display }}</span>
+            <small>Regras {{ item.versao_regras }} · {{ item.pk }}</small>
+          </a>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  {% if execucao %}
+    <div class="execution-summary processing-execution" aria-label="Execução selecionada">
+      <strong>Execução selecionada: {{ execucao.get_status_display }}</strong>
+      <span>Início: {{ execucao.iniciado_em|date:'d/m/Y H:i:s' }}{% if execucao.finalizado_em %} · Fim: {{ execucao.finalizado_em|date:'d/m/Y H:i:s' }}{% endif %}</span>
+      <span>Regras {{ execucao.versao_regras }} · horário de Brasília</span>
+      {% if execucao.erro_resumido %}<p class="field-error" role="alert">{{ execucao.erro_resumido }}</p>{% endif %}
+    </div>
+
+    <section class="processing-metrics" aria-labelledby="metrics-title">
+      <div class="processing-section-heading"><div><h2 id="metrics-title">Qualidade desta execução</h2><p class="muted">Um registro pode ter alertas em vários campos. As categorias abaixo podem se sobrepor.</p></div></div>
+      <div class="quality-metric-grid">
+        <div class="summary-card"><span>Registros recebidos</span><strong>{{ metricas.recebidos|default:'0' }}</strong></div>
+        <div class="summary-card"><span>Registros tratados</span><strong>{{ metricas.tratados|default:'0' }}</strong></div>
+        <div class="summary-card"><span>Registros com alertas</span><strong>{{ metricas.registros_com_alertas|default:'0' }}</strong></div>
+        <div class="summary-card"><span>Campos normalizados</span><strong>{{ metricas.campos_normalizados|default:'0' }}</strong></div>
+        <div class="summary-card"><span>CNPJs matematicamente válidos</span><strong>{{ metricas.cnpj_validos|default:'0' }}</strong></div>
+        <div class="summary-card"><span>CNPJs inválidos</span><strong>{{ metricas.cnpj_invalidos|default:'0' }}</strong></div>
+        <div class="summary-card"><span>CNPJs ausentes</span><strong>{{ metricas.cnpj_ausentes|default:'0' }}</strong></div>
+        <div class="summary-card"><span>CEPs com problemas</span><strong>{{ metricas.ceps_com_problemas|default:'0' }}</strong></div>
+        <div class="summary-card"><span>Datas inconsistentes</span><strong>{{ metricas.datas_inconsistentes|default:'0' }}</strong></div>
+      </div>
+    </section>
+
+    {% if page_obj %}
+      <section class="processing-records" aria-labelledby="records-title">
+        <div class="processing-section-heading"><div><h2 id="records-title">Bruto e tratado, lado a lado</h2><p class="muted">Registros na ordem de origem. O símbolo ∅ indica valor nulo; texto vazio permanece vazio.</p></div><span class="tag">{{ page_obj.paginator.count }} registro{{ page_obj.paginator.count|pluralize:'s' }}</span></div>
+        {% for row in page_obj %}
+          <article class="comparison-record panel" aria-labelledby="record-{{ row.cliente.pk }}">
+            <div class="comparison-record-heading">
+              <div><span class="eyebrow">REGISTRO {{ row.numero_linha }}</span><h3 id="record-{{ row.cliente.pk }}">{% if row.cliente.id_cliente %}Cliente {{ row.cliente.id_cliente }}{% else %}Identificação ausente{% endif %}</h3></div>
+              <span class="tag {% if row.cliente.status_qualidade == 'invalido' %}tag-error{% elif row.cliente.status_qualidade == 'com_alertas' %}tag-warning{% endif %}">{{ row.cliente.get_status_qualidade_display }}</span>
+            </div>
+            <div class="table-scroll" tabindex="0" role="region" aria-label="Comparação do registro {{ row.numero_linha }}">
+              <table class="data-table comparison-table">
+                <thead><tr><th scope="col">Campo</th><th scope="col">Bruto</th><th scope="col">Tratado</th><th scope="col">Alertas e validações</th></tr></thead>
+                <tbody>
+                  {% for field in row.fields %}
+                    <tr{% if field.changes %} class="comparison-changed"{% endif %}>
+                      <th scope="row"><span>{{ field.label }}</span>{% if field.changes %}<small class="normalization-mark">Normalizado</small>{% endif %}</th>
+                      <td class="comparison-value">{{ field.original|default_if_none:'∅' }}</td>
+                      <td class="comparison-value comparison-treated">{% if field.name == 'telefone' %}{% include 'etl/includes/phone_value.html' with value=field.treated only %}{% else %}{{ field.treated|default_if_none:'∅' }}{% endif %}</td>
+                      <td>
+                        {% for issue in field.issues %}
+                          <div class="quality-issue quality-issue-{{ issue.severidade }}">
+                            <strong>{{ issue.get_severidade_display }}</strong><span>{{ issue.mensagem }}</span>
+                            {% if issue.detalhes.valor_proposto %}<span>Referência sugerida: {{ issue.detalhes.valor_proposto }}</span>{% endif %}
+                            {% for campo, proposta in issue.detalhes.propostas.items %}<span>{{ campo|capfirst }} sugerida: {{ proposta.valor_proposto }}</span>{% endfor %}
+                            {% if issue.detalhes.fontes %}<span>Fontes: {{ issue.detalhes.fontes|join:', ' }}</span>{% endif %}
+                            {% if issue.detalhes.horarios %}<span>Horário das consultas (ISO 8601): {{ issue.detalhes.horarios|join:', ' }}</span>{% endif %}
+                            <code>{{ issue.codigo_regra }}</code>
+                          </div>
+                        {% empty %}<span class="quality-no-issue">Sem alerta local</span>{% endfor %}
+                      </td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+            <details class="audit-details">
+              <summary>Alterações automáticas auditadas <span>{{ row.changes|length }}</span></summary>
+              {% if row.changes %}
+                <div class="table-scroll audit-scroll" tabindex="0" role="region" aria-label="Auditoria do registro {{ row.numero_linha }}">
+                  <table class="data-table audit-table">
+                    <thead><tr><th scope="col">Campo</th><th scope="col">Original</th><th scope="col">Tratado</th><th scope="col">Regra / versão</th><th scope="col">Data e hora</th></tr></thead>
+                    <tbody>{% for change in row.changes %}<tr><th scope="row">{{ change.campo }}</th><td class="comparison-value">{{ change.valor_original|default_if_none:'∅' }}</td><td class="comparison-value">{% if change.campo == 'telefone' %}{% include 'etl/includes/phone_value.html' with value=change.valor_tratado only %}{% else %}{{ change.valor_tratado|default_if_none:'∅' }}{% endif %}</td><td><code>{{ change.codigo_regra }}</code><small class="audit-rule-version">{{ change.versao_regra }}</small></td><td>{{ change.criado_em|date:'d/m/Y H:i:s' }}</td></tr>{% endfor %}</tbody>
+                  </table>
+                </div>
+              {% else %}<p class="muted audit-empty">Nenhum valor deste registro foi alterado pelas regras locais.</p>{% endif %}
+            </details>
+          </article>
+        {% endfor %}
+        {% if page_obj.has_other_pages %}
+          <nav class="processing-pagination" aria-label="Páginas dos registros tratados">
+            {% if page_obj.has_previous %}<a class="button button-outline button-small" href="?execucao={{ execucao.pk }}&amp;page={{ page_obj.previous_page_number }}"><span aria-hidden="true">←</span> Anterior</a>{% endif %}
+            <span>Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
+            {% if page_obj.has_next %}<a class="button button-outline button-small" href="?execucao={{ execucao.pk }}&amp;page={{ page_obj.next_page_number }}">Próxima <span aria-hidden="true">→</span></a>{% endif %}
+          </nav>
+        {% endif %}
+      </section>
+    {% elif execucao.status == 'executando' %}
+      <div class="panel processing-empty"><h2>Tratamento em andamento</h2><p class="muted">Os resultados estarão disponíveis quando esta execução for concluída. Atualize a página para consultar o status.</p></div>
+    {% elif execucao.status != 'falhou' %}
+      <div class="panel processing-empty"><h2>Nenhum registro tratado nesta execução</h2><p class="muted">Consulte o resumo da execução e os registros brutos da importação.</p></div>
+    {% endif %}
+  {% else %}
+    <div class="panel processing-empty"><h2>O tratamento ainda não foi iniciado</h2><p class="muted">Após iniciar, esta página exibirá os valores tratados, alertas por campo e alterações auditadas. O arquivo original e os registros brutos serão preservados.</p></div>
+  {% endif %}
+</section>
+{% endblock %}

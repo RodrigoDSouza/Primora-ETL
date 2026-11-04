@@ -1,0 +1,33 @@
+[project]
+name = "primora-etl"
+version = "0.1.0"
+description = "Importação, tratamento local e auditoria de dados cadastrais com Django e PostgreSQL"
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "Django>=5.2,<5.3",
+    "pandas>=2.2,<3",
+    "psycopg[binary]>=3.2,<4",
+    "openpyxl>=3.1.5,<4",
+    "xlrd>=2.0.1,<3",
+    "python-dotenv>=1.0,<2",
+    "defusedxml>=0.7.1,<1",
+    "phonenumbers>=9,<10",
+    "email-validator>=2.2,<3",
+]
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "pytest-django>=4.9,<5", "xlwt>=1.3,<2", "ruff>=0.11,<1"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+ignore = ["E501"]

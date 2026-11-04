@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block title %}Importar arquivo · Primora ETL{% endblock %}
+{% block content %}
+<section class="site-container workspace-section">
+  <div class="page-heading"><span class="eyebrow">ENTRADA DE DADOS</span><h1>Nova importação</h1><p>Envie um arquivo para conferir a estrutura antes de importar os registros.</p></div>
+  <div class="upload-grid">
+    <div class="panel">
+      <div class="panel-heading"><span class="step-chip">01</span><div><h2>Selecione seu arquivo</h2><p class="muted">CSV, XLS, XLSX ou JSON{% if max_upload_mib %} · até {{ max_upload_mib }} MiB{% endif %}</p></div></div>
+      <form method="post" enctype="multipart/form-data" class="primora-form">
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="notice notice-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+        {% for field in form %}
+          <div class="form-field{% if field.name == 'arquivo' %} file-field{% endif %}">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<p class="field-help" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
+            {% for error in field.errors %}<p class="field-error" role="alert">{{ error }}</p>{% endfor %}
+          </div>
+        {% endfor %}
+        <button type="submit" class="button button-primary">Conferir arquivo <span aria-hidden="true">→</span></button>
+      </form>
+    </div>
+    <aside class="upload-aside" aria-label="Orientações de importação">
+      <div class="aside-card"><span class="mini-label">ANTES DE ENVIAR</span><h2>Uma estrutura em comum.</h2><p>O arquivo deve conter as 11 colunas obrigatórias, em qualquer ordem. Colunas adicionais serão preservadas.</p><p>Confira os identificadores, CNPJs e CEPs: use células de texto para manter zeros à esquerda.</p>{% if required_columns %}<details><summary>Ver colunas obrigatórias</summary><div class="column-tags">{% for column in required_columns %}<span>{{ column }}</span>{% endfor %}</div></details>{% endif %}</div>
+      <div class="aside-note"><strong>Você confirma a importação.</strong><p>Primeiro mostramos o resumo. Os registros brutos só serão importados após sua confirmação.</p></div>
+    </aside>
+  </div>
+  {% if arquivos %}
+    <section class="recent-imports"><h2>Suas importações recentes</h2><div class="table-scroll"><table class="data-table"><thead><tr><th scope="col">Arquivo</th><th scope="col">Enviado em</th><th scope="col">Situação</th></tr></thead><tbody>{% for item in arquivos %}<tr><td><a href="{% url 'etl:detail' item.pk %}">{{ item.nome_original }}</a></td><td>{{ item.enviado_em|date:'d/m/Y H:i' }}</td><td>{{ item.get_status_validacao_display }}</td></tr>{% endfor %}</tbody></table></div></section>
+  {% endif %}
+</section>
+{% endblock %}

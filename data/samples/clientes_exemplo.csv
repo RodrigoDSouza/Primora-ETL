@@ -1,0 +1,3 @@
+id_cliente;razao_social;cnpj;telefone;email;bairro_informado;cep;cidade;uf;data_cadastro;vendedor_responsavel
+00017;Empresa Sintética Alfa;00AB123400015Z;+55 (11) 90000-0000;alfa@example.invalid;Centro;00123000;São Paulo;SP;01/02/2026;Pessoa de Teste A
+00018;Empresa Sintética Beta;00CD567800019X;;;Bairro de Exemplo;00001000;Brasília;DF;02/02/2026;Pessoa de Teste B
