@@ -384,3 +384,111 @@ class EventoAuditoria(models.Model):
 
     def __str__(self):
         return f"{self.get_operacao_display()} — {self.pk}"
+
+
+class PendenciaRevisao(models.Model):
+    """Proposta vinculada à evidência de um snapshot; não altera o tratado."""
+
+    class Situacao(models.TextChoices):
+        ABERTA = "aberta", "Aberta"
+        APROVADA = "aprovada", "Aprovada"
+        REJEITADA = "rejeitada", "Rejeitada"
+
+    class Origem(models.TextChoices):
+        POSTAL = "postal", "Evidência postal"
+        USUARIO = "usuario", "Correção informada pelo proprietário"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    execucao = models.ForeignKey(
+        ExecucaoETL, on_delete=models.PROTECT, related_name="pendencias_revisao"
+    )
+    cliente = models.ForeignKey(
+        ClienteTratado, on_delete=models.PROTECT, related_name="pendencias_revisao"
+    )
+    registro_bruto = models.ForeignKey(
+        RegistroBruto, on_delete=models.PROTECT, related_name="pendencias_revisao"
+    )
+    validacao_origem = models.OneToOneField(
+        ResultadoValidacao, on_delete=models.PROTECT, related_name="pendencia_revisao"
+    )
+    consulta_cep = models.ForeignKey(
+        ConsultaCEP,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="pendencias_revisao",
+    )
+    origem = models.CharField(max_length=8, choices=Origem.choices)
+    campos = models.JSONField()
+    valores_anteriores = models.JSONField()
+    valores_propostos = models.JSONField()
+    proposta_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="propostas_revisao",
+    )
+    situacao = models.CharField(max_length=9, choices=Situacao.choices, default=Situacao.ABERTA)
+    versao_contrato = models.CharField(max_length=32)
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["criado_em", "pk"]
+        default_permissions = ("view",)
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(situacao__in=["aberta", "aprovada", "rejeitada"]),
+                name="revisao_situacao_valida",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(origem="postal", proposta_por__isnull=True, consulta_cep__isnull=False)
+                    | models.Q(origem="usuario", proposta_por__isnull=False)
+                ),
+                name="revisao_origem_coerente",
+            ),
+        ]
+
+
+class DecisaoRevisao(models.Model):
+    """Decisão terminal e evidência antes/depois; uma por pendência."""
+
+    class Resultado(models.TextChoices):
+        APROVADA = "aprovada", "Aprovada"
+        REJEITADA = "rejeitada", "Rejeitada"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    pendencia = models.OneToOneField(
+        PendenciaRevisao, on_delete=models.PROTECT, related_name="decisao"
+    )
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="decisoes_revisao"
+    )
+    resultado = models.CharField(max_length=9, choices=Resultado.choices)
+    justificativa = models.TextField()
+    decidido_em = models.DateTimeField(auto_now_add=True)
+    valores_anteriores = models.JSONField()
+    valores_aprovados = models.JSONField(default=dict)
+    validacao_aprovacao = models.JSONField(default=dict)
+    versao_regras = models.CharField(max_length=32)
+    evento = models.OneToOneField(
+        EventoAuditoria, on_delete=models.PROTECT, related_name="decisao_revisao"
+    )
+
+    class Meta:
+        ordering = ["decidido_em", "pk"]
+        default_permissions = ("view",)
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(resultado__in=["aprovada", "rejeitada"]),
+                name="decisao_resultado_valido",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(justificativa=""), name="decisao_justificativa_presente"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(resultado="aprovada") | models.Q(valores_aprovados={}),
+                name="rejeicao_sem_valores_aprovados",
+            ),
+        ]

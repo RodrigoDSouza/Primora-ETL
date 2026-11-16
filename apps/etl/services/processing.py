@@ -25,6 +25,7 @@ from .cep import CepLookup, CepPolicy
 from .cep_enrichment import RULE_VERSION as CEP_RULE_VERSION
 from .cep_enrichment import enrich_rows
 from .readers import REQUIRED_COLUMNS, ImportValidationError
+from .review import _create_postal_pending
 
 logger = logging.getLogger(__name__)
 COMPLETE_STATUSES = (ExecucaoETL.Status.CONCLUIDO, ExecucaoETL.Status.CONCLUIDO_COM_ALERTAS)
@@ -109,7 +110,8 @@ def _save_rows(execucao, raw_records, rows, consultations=None):
                 for issue in row.issues
             )
         AlteracaoAuditada.objects.bulk_create(changes, batch_size=500)
-        ResultadoValidacao.objects.bulk_create(issues, batch_size=500)
+        saved_issues = ResultadoValidacao.objects.bulk_create(issues, batch_size=500)
+        _create_postal_pending(saved_issues)
 
 
 def _save_consultations(execucao, lookup):

@@ -1,7 +1,7 @@
 # Primora ETL
 
 **Projeto integrador — Python, Django, pandas e qualidade de dados**  
-**Apresentação no IFB:** 01/12/2026 · **Etapa atual:** API REST de leitura (Etapa 4B)
+**Apresentação no IFB:** 01/12/2026 · **Etapa atual:** núcleo backend de revisão humana (Etapa 5A.1)
 
 **Marco de entrega anteriormente registrado:** 15/11/2026 · **Implementação existente:** ETL, auditoria detalhada e consultas REST
 
@@ -19,8 +19,11 @@ com filtros, resumo de execução e detalhes dos registros inseridos e normaliza
 A validação de CNPJ é matemática, numérica e alfanumérica; não verifica existência
 nem situação cadastral. A Etapa 3A acrescenta ViaCEP e BrasilAPI CEP V2, desabilitados
 por padrão e habilitados explicitamente pelo comando administrativo. O tratamento
-local e as telas continuam funcionando sem internet. IBGE, aprovação humana,
-dashboard completo e hospedagem permanecem para etapas futuras.
+local e as telas continuam funcionando sem internet. A
+[Etapa 5A.1](docs/etapa-5a1-revisao-humana.md) acrescenta pendências persistidas e
+decisões humanas auditadas por serviço Python, preservando os snapshots.
+Interface/endpoints de revisão, IBGE, Gold, exportação, dashboard completo e
+hospedagem permanecem para etapas futuras.
 
 A direção adotada é evoluir para **monólito modular Django + Django REST
 Framework (DRF), API `/api/v1/` e Angular**, conforme a
@@ -468,6 +471,8 @@ vínculo opcional ao cliente tratado e detalhes estruturados das validações;
 os snapshots antigos mantêm seus valores e versões.
 A migration `0004_evento_auditoria` cria os eventos operacionais e seus vínculos
 opcionais ao arquivo/execução, sem completar autoria histórica.
+A migration `0006_revisao_humana` acrescenta pendências e decisões auditadas,
+sem preencher retrospectivamente os snapshots existentes.
 
 ## Documentação técnica e planejamento
 
@@ -481,6 +486,7 @@ principal; os planos originais continuam disponíveis como histórico. Estudos e
 |---|---|
 | [Etapa 4A: arquitetura e plano principal](docs/etapa-4a/README.md) | Diagnóstico, arquitetura DRF + Angular, migração, equipe e matriz dos quatro requisitos do professor |
 | [Etapa 4B: API REST de leitura](docs/etapa-4b-api-rest.md) | Endpoints, contratos JSON, sessão/CSRF, propriedade, identificação de pessoas, testes e limites |
+| [Etapa 5A.1: revisão humana](docs/etapa-5a1-revisao-humana.md) | Modelos aditivos, geração conservadora, serviço de decisão, auditoria, concorrência e preservação de snapshots |
 | [Estudos complementares da arquitetura](docs/arquitetura/arquitetura-alvo.md) | Diagnóstico posterior, comparações, autenticação, testes e alternativas de deploy |
 | [Registro da Etapa 1](docs/implementacao-etapa-1.md) | Arquivos entregues, modelos, decisões, testes executados e limitações |
 | [Registro da Etapa 2](docs/implementacao-etapa-2.md) | Regras locais, snapshots de tratamento, auditoria, testes e amostra de 47 registros |
@@ -488,13 +494,13 @@ principal; os planos originais continuam disponíveis como histórico. Estudos e
 | [Registro da Etapa 3D](docs/implementacao-etapa-3d.md) | Eventos por solicitante/origem, Admin somente leitura, transações, privacidade e limites históricos |
 | [Apresentação de telefones](docs/apresentacao-telefones.md) | Bruto, E.164 persistido, filtro Django e apresentação nacional/internacional |
 | [Contrato de importação CSV, XLS, XLSX e JSON](docs/contrato-importacao-arquivos.md) | Pré-validação, formatos, segurança e diferenças entre implementação atual e regras aprovadas |
-| [Análise e validações](docs/analise-validacoes.md) | Planejamento completo; regras locais na Etapa 2, CEP na Etapa 3A e revisão pendente |
+| [Análise e validações](docs/analise-validacoes.md) | Planejamento histórico; evolução do núcleo de revisão na Etapa 5A.1 |
 | [ETL: demais nove colunas](docs/etl-transformacao-demais-colunas.md) | Especificação de regras, CNPJ alfanumérico e bases futuras |
-| [ETL: transformação de CEP e bairro](docs/etl-transformacao-cep-bairro.md) | Normalização e consulta postal controlada; revisão humana planejada |
+| [ETL: transformação de CEP e bairro](docs/etl-transformacao-cep-bairro.md) | Normalização e consulta postal; decisões persistidas acrescentadas na Etapa 5A.1 |
 | [Arquitetura proposta original](docs/arquitetura-proposta.md) | Plano histórico de componentes e camadas lógicas; direção atual na Etapa 4A |
 | [Modelagem e fluxo ETL](docs/modelagem-dados-e-fluxo-etl.md) | Modelo conceitual completo; estruturas efetivamente entregues nos registros das etapas |
 | [Decisões técnicas](docs/decisoes-tecnicas.md) | ADRs e justificativas das tecnologias e regras aprovadas |
-| [Hierarquia de bairros no dashboard — ADR-010](docs/adr-010-hierarquia-bairros-dashboard.md) | Detalhe e agrupamento locais entregues; gráficos e revisão geográfica pendentes |
+| [Hierarquia de bairros no dashboard — ADR-010](docs/adr-010-hierarquia-bairros-dashboard.md) | Detalhe e agrupamento locais; núcleo de revisão na Etapa 5A.1; gráficos pendentes |
 | [Plano de testes](docs/plano-de-testes.md) | Cenários funcionais, de dados, APIs e segurança do sistema completo |
 | [Orientações para dados](data/README.md) | Cuidados com amostras, uploads e versionamento |
 
@@ -507,10 +513,11 @@ funcionalidades planejadas.
 
 ## Diretrizes aprovadas e próximos passos
 
-- Correções determinísticas locais já têm auditoria por campo; conflitos e
-  ambiguidades dependerão de aprovação/rejeição humana, ainda não implementada.
-- Eventos operacionais já distinguem iniciador e origem automática; os tipos para
-  aprovação/rejeição e análise/sugestão por IA estão reservados, sem esses fluxos.
+- Correções determinísticas locais já têm auditoria por campo. Contratos postais
+  explícitos e correções informadas para campos ausentes têm revisão persistida
+  por serviço Python na Etapa 5A.1; interface e endpoints continuam pendentes.
+- Eventos operacionais distinguem iniciador/origem automática e registram
+  aprovação/rejeição humana. Análise/sugestão por IA continua apenas reservada.
 - CEP usa ViaCEP como referência e BrasilAPI como alternativa quando habilitado;
   divergências de bairro são preservadas com alerta. O agrupamento comercial preserva
   o bairro detalhado, inclusive Norte/Sul/I/II.
@@ -522,12 +529,13 @@ funcionalidades planejadas.
   no código; Gold e analytics completos permanecem planejados. As camadas são
   lógicas, sem exigir data warehouse ou data lake. Render/Supabase são candidatos
   históricos de hospedagem; a escolha depende do plano de deploy e do orçamento.
-- As telas de tratamento e auditoria já são autenticadas; exportação e revisão também exigirão login.
+- As telas de tratamento e auditoria são autenticadas; o serviço de revisão exige
+  proprietário autenticado e ativo. A futura exportação também exigirá autorização.
   Consultas externas têm testes com mocks para execução local reproduzível.
 
 A equipe deve revisar as regras e registrar suas mudanças em Pull Requests.
-O enriquecimento da Etapa 3A ainda exige homologação real. Revisão humana e
-dashboard completo exigem implementação e validação próprias; os documentos de
+O enriquecimento da Etapa 3A ainda exige homologação real. Interface/endpoints de revisão,
+Gold, exportação e dashboard completo permanecem pendentes; os documentos de
 planejamento não significam que já estejam disponíveis.
 O primeiro incremento REST de leitura está registrado na Etapa 4B. Comandos de
 gravação REST e a primeira tela Angular exigem contratos e testes próprios,
