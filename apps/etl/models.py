@@ -300,6 +300,7 @@ class EventoAuditoria(models.Model):
         REGISTRO_INSERIDO = "registro_inserido", "Registro inserido"
         VALOR_ALTERADO = "valor_alterado", "Valor alterado"
         EXCLUSAO_LOGICA = "exclusao_logica", "Exclusão lógica"
+        EXPORTACAO_GERADA = "exportacao_gerada", "Exportação Gold gerada"
 
     class Origem(models.TextChoices):
         USUARIO = "usuario", "Usuário"

@@ -115,6 +115,7 @@ ETL_MAX_ROWS = positive_int("ETL_MAX_ROWS", 50000)
 ETL_MAX_COLUMNS = positive_int("ETL_MAX_COLUMNS", 200)
 ETL_MAX_CELLS = positive_int("ETL_MAX_CELLS", 2000000)
 ETL_MAX_EXPANDED_BYTES = positive_int("ETL_MAX_EXPANDED_BYTES", 50 * 1024 * 1024)
+ETL_MAX_EXPORT_BYTES = positive_int("ETL_MAX_EXPORT_BYTES", 20 * 1024 * 1024)
 ETL_PREVIEW_LIMIT = 20
 # A habilitação global ainda exige opt-in por execução no comando administrativo.
 # CepPolicy valida também os tetos, inclusive valores sobrescritos em testes.
