@@ -1,7 +1,7 @@
 # Primora ETL
 
 **Projeto integrador — Python, Django, pandas e qualidade de dados**  
-**Apresentação no IFB:** 01/12/2026 · **Etapa atual:** núcleo backend de revisão humana (Etapa 5A.1)
+**Apresentação no IFB:** 01/12/2026 · **Etapa atual:** API REST de revisão humana (Etapa 5A.2)
 
 **Marco de entrega anteriormente registrado:** 15/11/2026 · **Implementação existente:** ETL, auditoria detalhada e consultas REST
 
@@ -22,15 +22,18 @@ por padrão e habilitados explicitamente pelo comando administrativo. O tratamen
 local e as telas continuam funcionando sem internet. A
 [Etapa 5A.1](docs/etapa-5a1-revisao-humana.md) acrescenta pendências persistidas e
 decisões humanas auditadas por serviço Python, preservando os snapshots.
-Interface/endpoints de revisão, IBGE, Gold, exportação, dashboard completo e
-hospedagem permanecem para etapas futuras.
+A [Etapa 5A.2](docs/etapa-5a2-api-revisao.md) expõe listagem/detalhe de pendências,
+propostas e decisões em REST, com sessão Django, propriedade e CSRF.
+Interface de revisão, IBGE, Gold, exportação, dashboard completo e hospedagem
+permanecem para etapas futuras.
 
 A direção adotada é evoluir para **monólito modular Django + Django REST
 Framework (DRF), API `/api/v1/` e Angular**, conforme a
 [ADR-017](docs/decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017).
 Na [Etapa 4B](docs/etapa-4b-api-rest.md), DRF acrescenta health público e consultas
 paginadas de importações e execuções em `/api/v1/`, com sessão Django e escopo
-por proprietário. A API é somente leitura. Angular continua futuro. O Django
+por proprietário. A Etapa 5A.2 acrescenta os comandos de revisão; a integração
+Angular é desenvolvida separadamente. O Django
 permanece na raiz, e os templates atuais continuam disponíveis. O plano principal
 está na [Etapa 4A](docs/etapa-4a/README.md); autenticação Google, IA como
 funcionalidade e deploy permanecem sem implementação comprovada no repositório.
@@ -487,6 +490,7 @@ principal; os planos originais continuam disponíveis como histórico. Estudos e
 | [Etapa 4A: arquitetura e plano principal](docs/etapa-4a/README.md) | Diagnóstico, arquitetura DRF + Angular, migração, equipe e matriz dos quatro requisitos do professor |
 | [Etapa 4B: API REST de leitura](docs/etapa-4b-api-rest.md) | Endpoints, contratos JSON, sessão/CSRF, propriedade, identificação de pessoas, testes e limites |
 | [Etapa 5A.1: revisão humana](docs/etapa-5a1-revisao-humana.md) | Modelos aditivos, geração conservadora, serviço de decisão, auditoria, concorrência e preservação de snapshots |
+| [Etapa 5A.2: API de revisão](docs/etapa-5a2-api-revisao.md) | Contrato para Angular: URLs, JSON, sessão/CSRF, filtros, idempotência, erros e testes |
 | [Estudos complementares da arquitetura](docs/arquitetura/arquitetura-alvo.md) | Diagnóstico posterior, comparações, autenticação, testes e alternativas de deploy |
 | [Registro da Etapa 1](docs/implementacao-etapa-1.md) | Arquivos entregues, modelos, decisões, testes executados e limitações |
 | [Registro da Etapa 2](docs/implementacao-etapa-2.md) | Regras locais, snapshots de tratamento, auditoria, testes e amostra de 47 registros |
@@ -515,7 +519,7 @@ funcionalidades planejadas.
 
 - Correções determinísticas locais já têm auditoria por campo. Contratos postais
   explícitos e correções informadas para campos ausentes têm revisão persistida
-  por serviço Python na Etapa 5A.1; interface e endpoints continuam pendentes.
+  por serviço Python na Etapa 5A.1 e API na Etapa 5A.2; interface continua pendente.
 - Eventos operacionais distinguem iniciador/origem automática e registram
   aprovação/rejeição humana. Análise/sugestão por IA continua apenas reservada.
 - CEP usa ViaCEP como referência e BrasilAPI como alternativa quando habilitado;
@@ -534,9 +538,9 @@ funcionalidades planejadas.
   Consultas externas têm testes com mocks para execução local reproduzível.
 
 A equipe deve revisar as regras e registrar suas mudanças em Pull Requests.
-O enriquecimento da Etapa 3A ainda exige homologação real. Interface/endpoints de revisão,
+O enriquecimento da Etapa 3A ainda exige homologação real. Interface de revisão,
 Gold, exportação e dashboard completo permanecem pendentes; os documentos de
 planejamento não significam que já estejam disponíveis.
-O primeiro incremento REST de leitura está registrado na Etapa 4B. Comandos de
-gravação REST e a primeira tela Angular exigem contratos e testes próprios,
-preservando os serviços e as telas atuais.
+O primeiro incremento REST de leitura está registrado na Etapa 4B. A Etapa 5A.2
+acrescenta comandos de revisão; comandos REST de importação/processamento e a
+integração Angular exigem seus próprios contratos e testes.

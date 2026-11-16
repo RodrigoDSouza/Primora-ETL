@@ -1,5 +1,9 @@
 # Etapa 4B — API REST de leitura
 
+> Registro histórico da Etapa 4B. A [Etapa 5A.2](etapa-5a2-api-revisao.md)
+> acrescenta posteriormente listagem/detalhe de pendências e comandos REST de
+> proposta/decisão; os endpoints de leitura abaixo mantêm seus contratos.
+
 **Data:** 04/11/2026 · **Apresentação:** 01/12/2026.
 **Referência inicial:** `93cba74`, branch existente `dev-rodrigo`.
 **Validação da entrega:** 662 testes aprovados em PostgreSQL 17.11 isolado,
