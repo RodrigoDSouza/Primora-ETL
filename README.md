@@ -1,7 +1,7 @@
 # Primora ETL
 
 **Projeto integrador — Python, Django, pandas e qualidade de dados**  
-**Apresentação no IFB:** 01/12/2026 · **Etapa atual:** API REST de revisão humana (Etapa 5A.2)
+**Apresentação no IFB:** 01/12/2026 · **Etapa atual:** projeção lógica Gold versionada (Etapa 5B)
 
 **Marco de entrega anteriormente registrado:** 15/11/2026 · **Implementação existente:** ETL, auditoria detalhada e consultas REST
 
@@ -24,7 +24,10 @@ local e as telas continuam funcionando sem internet. A
 decisões humanas auditadas por serviço Python, preservando os snapshots.
 A [Etapa 5A.2](docs/etapa-5a2-api-revisao.md) expõe listagem/detalhe de pendências,
 propostas e decisões em REST, com sessão Django, propriedade e CSRF.
-Interface de revisão, IBGE, Gold, exportação, dashboard completo e hospedagem
+A [Etapa 5B](docs/etapa-5b-gold.md) projeta os valores efetivos por execução,
+revalida a qualidade, identifica linhas elegíveis e preserva um recorte
+reproduzível de revisão.
+Interface de revisão, IBGE, API Gold, exportação, dashboard completo e hospedagem
 permanecem para etapas futuras.
 
 A direção adotada é evoluir para **monólito modular Django + Django REST
@@ -491,6 +494,7 @@ principal; os planos originais continuam disponíveis como histórico. Estudos e
 | [Etapa 4B: API REST de leitura](docs/etapa-4b-api-rest.md) | Endpoints, contratos JSON, sessão/CSRF, propriedade, identificação de pessoas, testes e limites |
 | [Etapa 5A.1: revisão humana](docs/etapa-5a1-revisao-humana.md) | Modelos aditivos, geração conservadora, serviço de decisão, auditoria, concorrência e preservação de snapshots |
 | [Etapa 5A.2: API de revisão](docs/etapa-5a2-api-revisao.md) | Contrato para Angular: URLs, JSON, sessão/CSRF, filtros, idempotência, erros e testes |
+| [Etapa 5B: projeção Gold](docs/etapa-5b-gold.md) | Valores efetivos, política de elegibilidade, referência reproduzível, indicadores e contrato Python |
 | [Estudos complementares da arquitetura](docs/arquitetura/arquitetura-alvo.md) | Diagnóstico posterior, comparações, autenticação, testes e alternativas de deploy |
 | [Registro da Etapa 1](docs/implementacao-etapa-1.md) | Arquivos entregues, modelos, decisões, testes executados e limitações |
 | [Registro da Etapa 2](docs/implementacao-etapa-2.md) | Regras locais, snapshots de tratamento, auditoria, testes e amostra de 47 registros |
@@ -529,8 +533,8 @@ funcionalidades planejadas.
   o cálculo matemático já está implementado, sem consulta de situação cadastral.
 - Datas tratadas já são armazenadas em `DATE` e apresentadas em `DD/MM/AAAA`, com
   horários de auditoria em `America/Sao_Paulo`.
-- Landing (originais), Bronze (brutos) e Silver (tratados) já têm correspondência
-  no código; Gold e analytics completos permanecem planejados. As camadas são
+- Landing (originais), Bronze (brutos), Silver (tratados) e a projeção Gold
+  versionada já têm correspondência no código; analytics completos permanecem planejados. As camadas são
   lógicas, sem exigir data warehouse ou data lake. Render/Supabase são candidatos
   históricos de hospedagem; a escolha depende do plano de deploy e do orçamento.
 - As telas de tratamento e auditoria são autenticadas; o serviço de revisão exige
@@ -539,7 +543,7 @@ funcionalidades planejadas.
 
 A equipe deve revisar as regras e registrar suas mudanças em Pull Requests.
 O enriquecimento da Etapa 3A ainda exige homologação real. Interface de revisão,
-Gold, exportação e dashboard completo permanecem pendentes; os documentos de
+API Gold, exportação e dashboard completo permanecem pendentes; os documentos de
 planejamento não significam que já estejam disponíveis.
 O primeiro incremento REST de leitura está registrado na Etapa 4B. A Etapa 5A.2
 acrescenta comandos de revisão; comandos REST de importação/processamento e a

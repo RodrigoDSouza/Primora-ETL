@@ -4,6 +4,8 @@
 > concorrência, rollback e preservação estão descritos na
 > [Etapa 5A.1](etapa-5a1-revisao-humana.md). A
 > [Etapa 5A.2](etapa-5a2-api-revisao.md) registra a API REST de revisão e seus testes.
+> A [Etapa 5B](etapa-5b-gold.md) acrescenta testes de elegibilidade, referência
+> reproduzível, indicadores e preservação da projeção Gold.
 > Interface de revisão, API Gold e exportação continuam pendentes. A matriz abaixo permanece histórica.
 
 > **Plano inicial preservado.** “Não implementado” refere-se ao momento desta proposta; a [auditoria detalhada](auditoria-detalhada.md) registra a evolução da suíte existente. “API” nos cenários T06–T08 significa consulta postal externa. Os testes da futura API REST e do Angular seguem a [Etapa 4A](etapa-4a/README.md) e a [ADR-017](decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017); este plano não comprova sua implementação.
