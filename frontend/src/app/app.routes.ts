@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { Home } from './features/home/home';
 import { Login } from './features/auth/login';
+import { Upload } from './features/imports/upload';
 
 export const routes: Routes = [
   {
@@ -10,6 +11,10 @@ export const routes: Routes = [
   {
     path: 'entrar',
     component: Login,
+  },
+  {
+    path: 'importacoes/nova',
+    component: Upload,
   },
   {
     path: '**',
