@@ -1,0 +1,131 @@
+<section class="site-container workspace-section">
+  <div class="page-heading">
+    <span class="eyebrow">ENTRADA DE DADOS</span>
+    <h1>Nova importação</h1>
+    <p>Envie um arquivo para conferir a estrutura antes de importar os registros.</p>
+  </div>
+
+  <div class="upload-grid">
+    <div class="panel">
+      <div class="panel-heading">
+        <span class="step-chip">01</span>
+        <div>
+          <h2>Selecione seu arquivo</h2>
+          <p class="muted">CSV, XLS, XLSX ou JSON · até 10 MiB</p>
+        </div>
+      </div>
+
+      <form #uploadForm="ngForm" (ngSubmit)="onSubmit(uploadForm)" class="primora-form">
+        <div class="form-field file-field">
+          <label for="arquivo">Arquivo de clientes</label>
+          <input
+            id="arquivo"
+            name="arquivo"
+            type="file"
+            class="form-control"
+            accept=".csv,.xls,.xlsx,.json"
+            required
+            (change)="onFileChange($event)"
+            aria-describedby="arquivo-ajuda"
+          />
+          <p class="field-help" id="arquivo-ajuda">
+            Selecione um arquivo de até 10 MiB. Formatos aceitos: CSV, XLS, XLSX e JSON.
+          </p>
+          @if (selectedFile) {
+            <p class="field-help">
+              Selecionado: <strong>{{ selectedFile.name }}</strong> · {{ selectedFileSize }}
+            </p>
+          }
+          @if (fileError) {
+            <p class="field-error" role="alert">{{ fileError }}</p>
+          }
+        </div>
+
+        <div class="form-field">
+          <label for="delimitador">Separador do CSV</label>
+          <select
+            id="delimitador"
+            name="delimitador"
+            class="form-select"
+            [(ngModel)]="delimiter"
+          >
+            <option value=";">Ponto e vírgula (;)</option>
+            <option value=",">Vírgula (,)</option>
+          </select>
+          <p class="field-help">
+            Esta opção será considerada quando o arquivo enviado for CSV.
+          </p>
+        </div>
+
+        <div class="form-field">
+          <label for="aba">Aba da planilha (opcional)</label>
+          <input
+            id="aba"
+            name="aba"
+            type="text"
+            class="form-control"
+            maxlength="255"
+            [(ngModel)]="sheetName"
+          />
+          <p class="field-help">
+            Se houver mais de uma aba, você poderá escolher após enviar.
+          </p>
+        </div>
+
+        <button
+          type="submit"
+          class="button button-primary"
+          [disabled]="!selectedFile || !!fileError || uploadForm.invalid"
+        >
+          Conferir arquivo <span aria-hidden="true">→</span>
+        </button>
+      </form>
+
+      @if (feedback) {
+        <div class="notice notice-info" role="status">{{ feedback }}</div>
+      }
+    </div>
+
+    <aside class="upload-aside" aria-label="Orientações de importação">
+      <div class="aside-card">
+        <span class="mini-label">ANTES DE ENVIAR</span>
+        <h2>Uma estrutura em comum.</h2>
+        <p>
+          O arquivo deve conter as 11 colunas obrigatórias, em qualquer ordem.
+          Colunas adicionais serão preservadas.
+        </p>
+        <p>
+          Confira os identificadores, CNPJs e CEPs: use células de texto para
+          manter zeros à esquerda.
+        </p>
+
+        <details>
+          <summary>Ver colunas obrigatórias</summary>
+          <div class="column-tags">
+            @for (column of requiredColumns; track column) {
+              <span>{{ column }}</span>
+            }
+          </div>
+        </details>
+      </div>
+
+      <div class="aside-note">
+        <strong>Você confirma a importação.</strong>
+        <p>
+          Primeiro mostramos o resumo. Os registros brutos só serão importados
+          após sua confirmação.
+        </p>
+      </div>
+    </aside>
+  </div>
+
+  <section class="recent-imports" aria-labelledby="recent-imports-title">
+    <h2 id="recent-imports-title">Suas importações recentes</h2>
+    <div class="panel">
+      <p class="muted">
+        As importações realizadas aparecerão aqui. A listagem será preenchida
+        quando conectarmos esta tela à API.
+      </p>
+    </div>
+  </section>
+</section>
