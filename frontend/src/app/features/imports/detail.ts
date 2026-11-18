@@ -95,8 +95,10 @@ export class ImportDetail {
   }
 
   confirmImport(): void {
-    this.feedback =
-      'Esta é uma demonstração da tela. A confirmação real e a gravação dos registros brutos serão conectadas ao Django na etapa de integração.';
+    this.router.navigate(
+      ['/importacoes', this.importId, 'tratamento'],
+      { state: { fileName: this.fileName } },
+    );
   }
 
   downloadOriginal(): void {
