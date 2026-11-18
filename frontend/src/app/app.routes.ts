@@ -4,6 +4,7 @@ import { Login } from './features/auth/login';
 import { ImportDetail } from './features/imports/detail';
 import { Upload } from './features/imports/upload';
 import { Processing } from './features/processing/processing';
+import { AuditHistory } from './features/audit/history';
 
 export const routes: Routes = [
   {
@@ -17,6 +18,10 @@ export const routes: Routes = [
   {
     path: 'importacoes/nova',
     component: Upload,
+  },
+  {
+    path: 'auditoria',
+    component: AuditHistory,
   },
   {
     path: 'importacoes/:id/tratamento',
