@@ -55,7 +55,7 @@ export class Processing {
     { label: 'Registros recebidos', value: '2' },
     { label: 'Registros tratados', value: '2' },
     { label: 'Registros com alertas', value: '2' },
-    { label: 'Campos normalizados', value: '4' },
+    { label: 'Campos normalizados', value: '5' },
     { label: 'CNPJs matematicamente válidos', value: '0' },
     { label: 'CNPJs inválidos', value: '2' },
     { label: 'CNPJs ausentes', value: '0' },
@@ -67,8 +67,8 @@ export class Processing {
     {
       line: 1,
       clientId: 'CLI-001',
-      status: 'Com alertas',
-      statusClass: 'tag-warning',
+      status: 'Com dados inválidos',
+      statusClass: 'tag-error',
       fields: [
         {
           name: 'razao_social',
@@ -104,7 +104,7 @@ export class Processing {
           label: 'Data de cadastro',
           original: '2025-01-15',
           treated: '15/01/2025',
-          changed: false,
+          changed: true,
           issues: [],
         },
       ],
@@ -112,6 +112,7 @@ export class Processing {
         { field: 'razao_social', original: '  Alfa Comercio de Exemplo Ltda  ', treated: 'Alfa Comercio de Exemplo Ltda', rule: 'RAZAO_ESPACOS', version: '2.0.1' },
         { field: 'cnpj', original: '12.345.678/0001-90', treated: '12345678000190', rule: 'CNPJ_NORMALIZAR', version: '2.0.1' },
         { field: 'cep', original: '70000-000', treated: '70000000', rule: 'CEP_NORMALIZAR', version: '2.0.1' },
+        { field: 'data_cadastro', original: '2025-01-15', treated: '15/01/2025', rule: 'DATA_FORMATO_EXPLICITO', version: '2.0.1' },
       ],
     },
     {
@@ -150,7 +151,7 @@ export class Processing {
           issues: [{
             severity: 'alerta',
             title: 'Alerta',
-            message: 'Número de demonstração não confirmado como telefone válido.',
+            message: 'DDI, DDD ou número inválido; o telefone foi preservado sem inventar dígitos.',
             code: 'TELEFONE_INVALIDO',
           }],
         },
