@@ -55,7 +55,7 @@ export class Processing {
     { label: 'Registros recebidos', value: '2' },
     { label: 'Registros tratados', value: '2' },
     { label: 'Registros com alertas', value: '2' },
-    { label: 'Campos normalizados', value: '6' },
+    { label: 'Campos normalizados', value: '9' },
     { label: 'CNPJs matematicamente válidos', value: '0' },
     { label: 'CNPJs inválidos', value: '2' },
     { label: 'CNPJs ausentes', value: '0' },
