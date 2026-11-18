@@ -1,0 +1,138 @@
+<section class="site-container workspace-section">
+  <a class="text-link back-link" routerLink="/importacoes/nova">
+    <span aria-hidden="true">←</span> Importações
+  </a>
+
+  <div class="page-heading detail-heading">
+    <div>
+      <span class="eyebrow">RESUMO DA IMPORTAÇÃO</span>
+      <h1 class="filename-heading">{{ fileName }}</h1>
+      <p>Arquivo selecionado no navegador · aguardando envio ao servidor</p>
+    </div>
+    <span class="tag">Prévia demonstrativa</span>
+  </div>
+
+  <div class="notice notice-info" role="status">
+    Esta tela usa dados fictícios para demonstrar a experiência. O arquivo ainda
+    não foi enviado nem validado pelo Django.
+  </div>
+
+  <div class="summary-grid">
+    <div class="summary-card">
+      <span>Registros na prévia</span>
+      <strong>2</strong>
+    </div>
+    <div class="summary-card">
+      <span>Colunas obrigatórias</span>
+      <strong>{{ columns.length }}</strong>
+    </div>
+    <div class="summary-card">
+      <span>Formato</span>
+      <strong class="format-value">{{ fileFormat }}</strong>
+    </div>
+    <div class="summary-card">
+      <span>Tamanho do arquivo</span>
+      <strong class="size-value">{{ fileSizeLabel }}</strong>
+    </div>
+  </div>
+
+  @if (sheetName) {
+    <div class="panel column-panel">
+      <h2>Aba informada</h2>
+      <p class="muted">{{ sheetName }}</p>
+      <p class="field-help">
+        A confirmação da aba será feita pelo servidor após a leitura da planilha.
+      </p>
+    </div>
+  }
+
+  <div class="panel column-panel">
+    <h2>Estrutura esperada</h2>
+    <p class="muted">
+      Estas são as 11 colunas obrigatórias do Primora. A validação real depende
+      da leitura do arquivo pelo servidor.
+    </p>
+    <div class="column-tags">
+      @for (column of columns; track column) {
+        <span>{{ column }}</span>
+      }
+    </div>
+  </div>
+
+  <div class="panel confirmation-panel">
+    <div>
+      <span class="eyebrow">PRÓXIMA ETAPA</span>
+      <h2>Pronto para importar os registros?</h2>
+      <p class="muted">
+        Na aplicação integrada, o Primora validará a estrutura e apresentará
+        o resultado antes de gravar os registros brutos. Nenhuma limpeza ou
+        enriquecimento será aplicado nesta etapa.
+      </p>
+    </div>
+    <button
+      type="button"
+      class="button button-primary"
+      (click)="confirmImport()"
+    >
+      Confirmar importação <span aria-hidden="true">→</span>
+    </button>
+  </div>
+
+  <section class="preview-section" aria-labelledby="preview-title">
+    <div class="preview-heading">
+      <div>
+        <h2 id="preview-title">Prévia ilustrativa dos registros</h2>
+        <p class="muted">
+          Dados fictícios para demonstrar como a tabela será apresentada.
+        </p>
+      </div>
+      <span class="tag">Exemplo</span>
+    </div>
+
+    <div
+      class="table-scroll"
+      tabindex="0"
+      role="region"
+      aria-label="Prévia ilustrativa dos registros"
+    >
+      <table class="data-table">
+        <thead>
+          <tr>
+            @for (column of columns; track column) {
+              <th scope="col">{{ column }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of previewRows; track $index) {
+            <tr>
+              @for (value of row; track $index) {
+                <td>{{ value }}</td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <div class="original-panel">
+    <div>
+      <h2>Arquivo original</h2>
+      <p class="muted">
+        O identificador SHA-256 será calculado e exibido após o envio ao servidor.
+      </p>
+    </div>
+    <button
+      type="button"
+      class="button button-outline"
+      (click)="downloadOriginal()"
+    >
+      Baixar original <span aria-hidden="true">↓</span>
+    </button>
+  </div>
+
+  @if (feedback) {
+    <div class="notice notice-info" role="status">{{ feedback }}</div>
+  }
+</section>
