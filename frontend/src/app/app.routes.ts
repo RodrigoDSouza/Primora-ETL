@@ -3,6 +3,7 @@ import { Home } from './features/home/home';
 import { Login } from './features/auth/login';
 import { ImportDetail } from './features/imports/detail';
 import { Upload } from './features/imports/upload';
+import { Processing } from './features/processing/processing';
 
 export const routes: Routes = [
   {
@@ -16,6 +17,10 @@ export const routes: Routes = [
   {
     path: 'importacoes/nova',
     component: Upload,
+  },
+  {
+    path: 'importacoes/:id/tratamento',
+    component: Processing,
   },
   {
     path: 'importacoes/:id',
