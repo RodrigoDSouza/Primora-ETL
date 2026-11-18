@@ -136,3 +136,33 @@
     padding: 20px;
   }
 }
+
+/* Histórico de auditoria — prévia Angular. */
+.audit-workspace { min-width: 0; }
+.audit-filter-panel { margin-block: 26px; }
+.audit-filter-panel h2 { font-size: 1.35rem; }
+.audit-filter-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.audit-filter-grid .form-field { margin-bottom: 0; min-width: 0; }
+.audit-filter-grid input, .audit-filter-grid select { min-width: 0; width: 100%; }
+.audit-filter-help { margin-block: 18px; font-size: .78rem; }
+.audit-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.audit-section { margin-top: 38px; }
+.audit-event-table { min-width: 1600px; }
+.audit-event-table th:nth-child(3) { min-width: 270px; }
+.audit-event-table th:nth-child(4) { min-width: 220px; }
+.audit-event-table td { white-space: normal; }
+.audit-event-message { margin: 7px 0 0; font-size: .76rem; }
+.audit-execution-table { min-width: 850px; }
+.audit-inline-link { display: inline; border: 0; padding: 0; margin-top: 5px; background: transparent; color: var(--teal-dark); font: inherit; font-size: .74rem; font-weight: 650; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.audit-inline-link:hover { color: var(--navy); }
+.audit-demo-footnote { margin-top: 20px; color: var(--muted); font-size: .72rem; }
+.audit-workspace .processing-pagination button:disabled { opacity: .45; cursor: not-allowed; }
+.nav-links > a.nav-active:not(.button) { color: var(--teal); }
+@media (max-width: 1000px) {
+  .audit-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .audit-filter-grid { grid-template-columns: 1fr; }
+  .audit-filter-panel { padding: 22px; }
+  .audit-actions .button { flex: 1 1 auto; }
+}
