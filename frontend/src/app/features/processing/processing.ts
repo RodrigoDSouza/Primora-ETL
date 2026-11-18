@@ -55,7 +55,7 @@ export class Processing {
     { label: 'Registros recebidos', value: '2' },
     { label: 'Registros tratados', value: '2' },
     { label: 'Registros com alertas', value: '2' },
-    { label: 'Campos normalizados', value: '5' },
+    { label: 'Campos normalizados', value: '6' },
     { label: 'CNPJs matematicamente válidos', value: '0' },
     { label: 'CNPJs inválidos', value: '2' },
     { label: 'CNPJs ausentes', value: '0' },
@@ -70,6 +70,14 @@ export class Processing {
       status: 'Com dados inválidos',
       statusClass: 'tag-error',
       fields: [
+        {
+          name: 'id_cliente',
+          label: 'ID do cliente',
+          original: 'CLI-001',
+          treated: 'CLI-001',
+          changed: false,
+          issues: [],
+        },
         {
           name: 'razao_social',
           label: 'Razão social',
@@ -92,11 +100,51 @@ export class Processing {
           }],
         },
         {
+          name: 'telefone',
+          label: 'Telefone',
+          original: '(61) 3000-0001',
+          treated: '(61) 3000-0001',
+          changed: false,
+          issues: [],
+        },
+        {
+          name: 'email',
+          label: 'E-mail',
+          original: 'contato.alfa@example.com',
+          treated: 'contato.alfa@example.com',
+          changed: false,
+          issues: [],
+        },
+        {
+          name: 'bairro_informado',
+          label: 'Bairro padronizado',
+          original: 'Centro',
+          treated: 'Centro',
+          changed: false,
+          issues: [],
+        },
+        {
           name: 'cep',
           label: 'CEP',
           original: '70000-000',
           treated: '70000000',
           changed: true,
+          issues: [],
+        },
+        {
+          name: 'cidade',
+          label: 'Cidade',
+          original: 'Brasilia',
+          treated: 'Brasília',
+          changed: true,
+          issues: [],
+        },
+        {
+          name: 'uf',
+          label: 'UF',
+          original: 'DF',
+          treated: 'DF',
+          changed: false,
           issues: [],
         },
         {
@@ -107,11 +155,28 @@ export class Processing {
           changed: true,
           issues: [],
         },
+        {
+          name: 'vendedor_responsavel',
+          label: 'Vendedor responsável',
+          original: 'Ana Exemplo',
+          treated: 'Ana Exemplo',
+          changed: false,
+          issues: [],
+        },
+        {
+          name: 'bairro_agrupamento',
+          label: 'Agrupamento comercial',
+          original: '∅',
+          treated: 'Centro',
+          changed: true,
+          issues: [],
+        },
       ],
       changes: [
         { field: 'razao_social', original: '  Alfa Comercio de Exemplo Ltda  ', treated: 'Alfa Comercio de Exemplo Ltda', rule: 'RAZAO_ESPACOS', version: '2.0.1' },
         { field: 'cnpj', original: '12.345.678/0001-90', treated: '12345678000190', rule: 'CNPJ_NORMALIZAR', version: '2.0.1' },
         { field: 'cep', original: '70000-000', treated: '70000000', rule: 'CEP_NORMALIZAR', version: '2.0.1' },
+        { field: 'cidade', original: 'Brasilia', treated: 'Brasília', rule: 'CIDADE_GRAFIA_LOCAL', version: '2.0.1' },
         { field: 'data_cadastro', original: '2025-01-15', treated: '15/01/2025', rule: 'DATA_FORMATO_EXPLICITO', version: '2.0.1' },
       ],
     },
@@ -121,6 +186,14 @@ export class Processing {
       status: 'Com dados inválidos',
       statusClass: 'tag-error',
       fields: [
+        {
+          name: 'id_cliente',
+          label: 'ID do cliente',
+          original: 'CLI-002',
+          treated: 'CLI-002',
+          changed: false,
+          issues: [],
+        },
         {
           name: 'razao_social',
           label: 'Razão social',
@@ -158,9 +231,68 @@ export class Processing {
           changed: false,
           issues: [],
         },
+        {
+          name: 'bairro_informado',
+          label: 'Bairro padronizado',
+          original: 'Asa Norte',
+          treated: 'Asa Norte',
+          changed: false,
+          issues: [],
+        },
+        {
+          name: 'cep',
+          label: 'CEP',
+          original: '70700-000',
+          treated: '70700000',
+          changed: true,
+          issues: [],
+        },
+        {
+          name: 'cidade',
+          label: 'Cidade',
+          original: 'Brasilia',
+          treated: 'Brasília',
+          changed: true,
+          issues: [],
+        },
+        {
+          name: 'uf',
+          label: 'UF',
+          original: 'DF',
+          treated: 'DF',
+          changed: false,
+          issues: [],
+        },
+        {
+          name: 'data_cadastro',
+          label: 'Data de cadastro',
+          original: '2025-02-03',
+          treated: '03/02/2025',
+          changed: true,
+          issues: [],
+        },
+        {
+          name: 'vendedor_responsavel',
+          label: 'Vendedor responsável',
+          original: 'Bruno Modelo',
+          treated: 'Bruno Modelo',
+          changed: false,
+          issues: [],
+        },
+        {
+          name: 'bairro_agrupamento',
+          label: 'Agrupamento comercial',
+          original: '∅',
+          treated: 'Asa Norte',
+          changed: true,
+          issues: [],
+        },
       ],
       changes: [
         { field: 'cnpj', original: '23.456.789/0001-01', treated: '23456789000101', rule: 'CNPJ_NORMALIZAR', version: '2.0.1' },
+        { field: 'cep', original: '70700-000', treated: '70700000', rule: 'CEP_NORMALIZAR', version: '2.0.1' },
+        { field: 'cidade', original: 'Brasilia', treated: 'Brasília', rule: 'CIDADE_GRAFIA_LOCAL', version: '2.0.1' },
+        { field: 'data_cadastro', original: '2025-02-03', treated: '03/02/2025', rule: 'DATA_FORMATO_EXPLICITO', version: '2.0.1' },
       ],
     },
   ];
@@ -186,7 +318,8 @@ export class Processing {
   }
 
   reprocess(): void {
-    const nextExecution = (this.executionHistory.at(-1) ?? 0) + 1;
+    const latestExecution = this.executionHistory[this.executionHistory.length - 1] ?? 0;
+    const nextExecution = latestExecution + 1;
     this.executionHistory = [...this.executionHistory, nextExecution];
     this.selectedExecution = nextExecution;
     this.feedback =
