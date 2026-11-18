@@ -1,0 +1,237 @@
+<section class="site-container workspace-section processing-workspace">
+  <a class="text-link back-link" [routerLink]="['/importacoes', importId]">
+    <span aria-hidden="true">←</span> Importação e registros brutos
+  </a>
+
+  <div class="page-heading detail-heading">
+    <div>
+      <span class="eyebrow">TRATAMENTO E QUALIDADE</span>
+      <h1 class="filename-heading">{{ fileName }}</h1>
+      <p>Compare os valores recebidos, as normalizações aplicadas e os alertas de cada campo.</p>
+    </div>
+    <span class="tag">Prévia demonstrativa</span>
+  </div>
+
+  <div class="notice notice-info" role="note">
+    Esta tela é uma demonstração visual. O arquivo ainda não foi enviado ao servidor
+    e os indicadores e registros abaixo são fictícios; o processamento real será
+    conectado ao Django na etapa de integração.
+  </div>
+
+  <div class="notice notice-info processing-scope" role="note">
+    A demonstração representa o tratamento com regras locais, sem consultas externas.
+    CNPJ matematicamente válido não comprova existência ou situação cadastral da empresa.
+  </div>
+
+  @if (!processingStarted) {
+    <div class="panel confirmation-panel processing-action">
+      <div>
+        <span class="eyebrow">ORIGINAL PRESERVADO</span>
+        <h2>Iniciar o tratamento dos dados</h2>
+        <p class="muted">
+          Na aplicação integrada, os registros serão normalizados e validados sem
+          excluir linhas inconsistentes. Cada alteração terá sua regra registrada.
+        </p>
+      </div>
+      <button type="button" class="button button-primary" (click)="startProcessing()">
+        Simular tratamento <span aria-hidden="true">→</span>
+      </button>
+    </div>
+  } @else {
+    <div class="panel confirmation-panel processing-action">
+      <div>
+        <span class="eyebrow">ORIGINAL PRESERVADO</span>
+        <h2>Processar novamente esta importação</h2>
+        <p class="muted">
+          Uma nova execução demonstrativa é adicionada ao histórico. Na aplicação real,
+          os registros brutos e os tratamentos anteriores serão preservados.
+        </p>
+      </div>
+      <button type="button" class="button button-primary" (click)="reprocess()">
+        Reprocessar <span aria-hidden="true">→</span>
+      </button>
+    </div>
+  }
+
+  @if (processingStarted) {
+    <section class="panel processing-history" aria-labelledby="history-title">
+      <div class="processing-section-heading">
+        <div>
+          <h2 id="history-title">Histórico de tratamentos</h2>
+          <p class="muted">Selecione uma execução para consultar os resultados demonstrativos dela.</p>
+        </div>
+      </div>
+      <div class="execution-options">
+        @for (execution of executionHistory; track execution) {
+          <button
+            type="button"
+            class="execution-option"
+            [class.execution-option-current]="selectedExecution === execution"
+            [attr.aria-current]="selectedExecution === execution ? 'page' : null"
+            (click)="selectExecution(execution)"
+          >
+            <span class="execution-option-date">Execução demonstrativa {{ execution }}</span>
+            <span>Concluída com alertas</span>
+            <small>Regras locais 2.0.1 · dados fictícios</small>
+          </button>
+        }
+      </div>
+    </section>
+
+    <div class="execution-summary processing-execution" aria-label="Execução selecionada">
+      <strong>Execução selecionada: Concluída com alertas</strong>
+      <span>Execução demonstrativa {{ selectedExecution }}</span>
+      <span>Regras locais 2.0.1 · horários serão informados pelo servidor</span>
+    </div>
+
+    <section class="processing-metrics" aria-labelledby="metrics-title">
+      <div class="processing-section-heading">
+        <div>
+          <h2 id="metrics-title">Qualidade desta execução</h2>
+          <p class="muted">
+            Indicadores ilustrativos. Um registro pode ter alertas em vários campos;
+            as categorias podem se sobrepor.
+          </p>
+        </div>
+      </div>
+      <div class="quality-metric-grid">
+        @for (metric of metrics; track metric.label) {
+          <div class="summary-card">
+            <span>{{ metric.label }}</span>
+            <strong>{{ metric.value }}</strong>
+          </div>
+        }
+      </div>
+    </section>
+
+    <section class="processing-records" aria-labelledby="records-title">
+      <div class="processing-section-heading">
+        <div>
+          <h2 id="records-title">Bruto e tratado, lado a lado</h2>
+          <p class="muted">
+            Amostra fictícia na ordem de origem. O símbolo ∅ representa valor nulo;
+            texto vazio permanece vazio.
+          </p>
+        </div>
+        <span class="tag">2 registros de exemplo</span>
+      </div>
+
+      @for (record of records; track record.line) {
+        <article class="comparison-record panel" [attr.aria-labelledby]="'record-' + record.line">
+          <div class="comparison-record-heading">
+            <div>
+              <span class="eyebrow">REGISTRO {{ record.line }}</span>
+              <h3 [id]="'record-' + record.line">Cliente {{ record.clientId }}</h3>
+            </div>
+            <span class="tag" [class.tag-error]="record.statusClass === 'tag-error'" [class.tag-warning]="record.statusClass === 'tag-warning'">
+              {{ record.status }}
+            </span>
+          </div>
+
+          <div
+            class="table-scroll"
+            tabindex="0"
+            role="region"
+            [attr.aria-label]="'Comparação do registro ' + record.line"
+          >
+            <table class="data-table comparison-table">
+              <thead>
+                <tr>
+                  <th scope="col">Campo</th>
+                  <th scope="col">Bruto</th>
+                  <th scope="col">Tratado</th>
+                  <th scope="col">Alertas e validações</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (field of record.fields; track field.name) {
+                  <tr [class.comparison-changed]="field.changed">
+                    <th scope="row">
+                      <span>{{ field.label }}</span>
+                      @if (field.changed) {
+                        <small class="normalization-mark">Normalizado</small>
+                      }
+                    </th>
+                    <td class="comparison-value">{{ field.original || '∅' }}</td>
+                    <td class="comparison-value comparison-treated">{{ field.treated || '∅' }}</td>
+                    <td>
+                      @if (field.issues.length) {
+                        @for (issue of field.issues; track issue.code) {
+                          <div
+                            class="quality-issue"
+                            [class.quality-issue-erro]="issue.severity === 'erro'"
+                            [class.quality-issue-alerta]="issue.severity === 'alerta'"
+                            [class.quality-issue-info]="issue.severity === 'info'"
+                          >
+                            <strong>{{ issue.title }}</strong>
+                            <span>{{ issue.message }}</span>
+                            <code>{{ issue.code }}</code>
+                          </div>
+                        }
+                      } @else {
+                        <span class="quality-no-issue">Sem alerta local</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <details class="audit-details">
+            <summary>
+              Alterações automáticas auditadas
+              <span>{{ record.changes.length }}</span>
+            </summary>
+            @if (record.changes.length) {
+              <div
+                class="table-scroll audit-scroll"
+                tabindex="0"
+                role="region"
+                [attr.aria-label]="'Auditoria do registro ' + record.line"
+              >
+                <table class="data-table audit-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Campo</th>
+                      <th scope="col">Original</th>
+                      <th scope="col">Tratado</th>
+                      <th scope="col">Regra / versão</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (change of record.changes; track change.field) {
+                      <tr>
+                        <th scope="row">{{ change.field }}</th>
+                        <td class="comparison-value">{{ change.original }}</td>
+                        <td class="comparison-value">{{ change.treated }}</td>
+                        <td>
+                          <code>{{ change.rule }}</code>
+                          <small class="audit-rule-version">{{ change.version }}</small>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <p class="muted audit-empty">Nenhum valor deste registro foi alterado pelas regras locais.</p>
+            }
+          </details>
+        </article>
+      }
+    </section>
+  } @else {
+    <div class="panel processing-empty">
+      <h2>O tratamento ainda não foi iniciado</h2>
+      <p class="muted">
+        Após iniciar, esta página demonstrará valores tratados, alertas por campo
+        e alterações auditadas. O arquivo original e os registros brutos serão preservados.
+      </p>
+    </div>
+  }
+
+  @if (feedback) {
+    <div class="notice notice-info" role="status">{{ feedback }}</div>
+  }
+</section>
