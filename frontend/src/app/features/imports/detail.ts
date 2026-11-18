@@ -83,6 +83,10 @@ export class ImportDetail {
     return this.fileName.split('.').pop()?.toUpperCase() ?? '—';
   }
 
+  get delimiterLabel(): string {
+    return this.delimiter === ';' ? 'Ponto e vírgula (;)' : 'Vírgula (,)';
+  }
+
   get fileSizeLabel(): string {
     const size = this.fileSizeBytes / (1024 * 1024);
     return size < 1
