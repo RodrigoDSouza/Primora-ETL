@@ -148,12 +148,7 @@ export class Processing {
           original: '(61) 3000-0002',
           treated: '(61) 3000-0002',
           changed: false,
-          issues: [{
-            severity: 'alerta',
-            title: 'Alerta',
-            message: 'DDI, DDD ou número inválido; o telefone foi preservado sem inventar dígitos.',
-            code: 'TELEFONE_INVALIDO',
-          }],
+          issues: [],
         },
         {
           name: 'email',
