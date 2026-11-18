@@ -1,6 +1,5 @@
 import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 
 interface AuditFilters {
   inicio: string;
@@ -52,7 +51,7 @@ interface AuditExecution {
 
 @Component({
   selector: 'app-audit-history',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule],
   templateUrl: './history.html',
 })
 export class AuditHistory {
