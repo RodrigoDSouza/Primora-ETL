@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { NgForm } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-upload',
@@ -29,6 +29,8 @@ export class Upload {
     'data_cadastro',
     'vendedor_responsavel',
   ];
+
+  constructor(private readonly router: Router) {}
 
   onFileChange(event: Event): void {
     const input = event.target as HTMLInputElement;
@@ -63,8 +65,14 @@ export class Upload {
       return;
     }
 
-    this.feedback =
-      'Arquivo selecionado e validado no navegador. O envio e a conferência pelo Django serão conectados na etapa de integração.';
+    void this.router.navigate(['/importacoes', 'demonstracao'], {
+      state: {
+        fileName: this.selectedFile.name,
+        fileSizeBytes: this.selectedFile.size,
+        delimiter: this.delimiter,
+        sheetName: this.sheetName,
+      },
+    });
   }
 
   get selectedFileSize(): string {
