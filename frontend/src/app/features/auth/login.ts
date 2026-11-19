@@ -1,6 +1,8 @@
-import { Component } from '@angular/core';
+
+import { Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-login',
@@ -8,12 +10,34 @@ import { RouterLink } from '@angular/router';
   templateUrl: './login.html',
 })
 export class Login {
+  private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
+
   username = '';
   password = '';
   feedback = '';
+  isSubmitting = false;
 
   onSubmit(): void {
-    this.feedback =
-      'A tela está pronta. A autenticação com o Django será conectada depois que concluirmos as telas.';
+    if (this.isSubmitting) {
+      return;
+    }
+
+    this.feedback = '';
+    this.isSubmitting = true;
+
+    this.authService.login(this.username.trim(), this.password).subscribe({
+      next: () => {
+        this.isSubmitting = false;
+        void this.router.navigateByUrl('/importacoes/nova');
+      },
+      error: (error: unknown) => {
+        this.isSubmitting = false;
+        this.feedback =
+          error instanceof Error
+            ? error.message
+            : 'Ocorreu um erro durante o login.';
+      },
+    });
   }
 }

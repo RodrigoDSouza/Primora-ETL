@@ -41,9 +41,14 @@
       <button
         type="submit"
         class="button button-primary button-full"
-        [disabled]="loginForm.invalid"
+        [disabled]="loginForm.invalid || isSubmitting"
       >
-        Entrar <span aria-hidden="true">→</span>
+        @if (isSubmitting) {
+          Entrando...
+        } @else {
+          Entrar
+        }
+        <span aria-hidden="true">→</span>
       </button>
     </form>
 
