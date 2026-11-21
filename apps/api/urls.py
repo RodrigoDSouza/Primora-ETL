@@ -1,9 +1,16 @@
+
 from django.urls import path
 
-from .views.execucoes import ExecucaoDetailView, ExecucaoListView
-from .views.health import HealthView
-from .views.importacoes import ImportacaoDetailView, ImportacaoListView
-from .views.revisao import (
+from apps.api.views.execucoes import ExecucaoDetailView, ExecucaoListView
+from apps.api.views.health import HealthView
+from apps.api.views.importacoes import ImportacaoDetailView, ImportacaoListView
+from apps.api.views.importacao_commands import (
+    ImportacaoConfirmarView,
+    ImportacaoPrevalidarView,
+    ImportacaoPreviewView,
+    ImportacaoUploadView,
+)
+from apps.api.views.revisao import (
     DecisaoCreateView,
     ExecucaoPendenciaListView,
     PendenciaDetailView,
@@ -14,10 +21,38 @@ app_name = "api"
 
 urlpatterns = [
     path("health/", HealthView.as_view(), name="health"),
+
+    path(
+        "importacoes/upload/",
+        ImportacaoUploadView.as_view(),
+        name="importacao-upload",
+    ),
+    path(
+        "importacoes/<str:pk>/prevalidar/",
+        ImportacaoPrevalidarView.as_view(),
+        name="importacao-prevalidar",
+    ),
+    path(
+        "importacoes/<str:pk>/confirmar/",
+        ImportacaoConfirmarView.as_view(),
+        name="importacao-confirmar",
+    ),
+    path(
+        "importacoes/<str:pk>/previa/",
+        ImportacaoPreviewView.as_view(),
+        name="importacao-previa",
+    ),
+
     path("importacoes/", ImportacaoListView.as_view(), name="importacao-list"),
-    path("importacoes/<str:pk>/", ImportacaoDetailView.as_view(), name="importacao-detail"),
+    path(
+        "importacoes/<str:pk>/",
+        ImportacaoDetailView.as_view(),
+        name="importacao-detail",
+    ),
+
     path("execucoes/", ExecucaoListView.as_view(), name="execucao-list"),
     path("execucoes/<str:pk>/", ExecucaoDetailView.as_view(), name="execucao-detail"),
+
     path(
         "execucoes/<str:pk>/pendencias/",
         ExecucaoPendenciaListView.as_view(),
@@ -25,7 +60,13 @@ urlpatterns = [
     ),
     path("pendencias/<str:pk>/", PendenciaDetailView.as_view(), name="pendencia-detail"),
     path(
-        "validacoes/<str:pk>/propostas/", PropostaCreateView.as_view(), name="validacao-propostas"
+        "validacoes/<str:pk>/propostas/",
+        PropostaCreateView.as_view(),
+        name="validacao-propostas",
     ),
-    path("pendencias/<str:pk>/decisoes/", DecisaoCreateView.as_view(), name="pendencia-decisoes"),
+    path(
+        "pendencias/<str:pk>/decisoes/",
+        DecisaoCreateView.as_view(),
+        name="pendencia-decisoes",
+    ),
 ]

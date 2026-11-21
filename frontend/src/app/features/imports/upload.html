@@ -75,11 +75,18 @@
         <button
           type="submit"
           class="button button-primary"
-          [disabled]="!selectedFile || !!fileError || uploadForm.invalid"
+          [disabled]="isUploading || !selectedFile || !!fileError || uploadForm.invalid"
         >
-          Conferir arquivo <span aria-hidden="true">→</span>
+          @if (isUploading) {
+            Enviando...
+          } @else {
+            Conferir arquivo <span aria-hidden="true">→</span>
+          }
         </button>
       </form>
+      @if (apiError) {
+        <p class="field-error" role="alert">{{ apiError }}</p>
+      }
 
       @if (feedback) {
         <div class="notice notice-info" role="status">{{ feedback }}</div>

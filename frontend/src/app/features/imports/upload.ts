@@ -1,14 +1,18 @@
 import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { NgForm } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router} from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ImportService } from '../../core/services/import.service';
 
 @Component({
   selector: 'app-upload',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule],
   templateUrl: './upload.html',
 })
 export class Upload {
+  isUploading = false;
+  apiError = '';
   delimiter = ';';
   sheetName = '';
   selectedFile: File | null = null;
@@ -30,13 +34,17 @@ export class Upload {
     'vendedor_responsavel',
   ];
 
-  constructor(private readonly router: Router) {}
+  constructor(
+    private readonly router: Router,
+    private readonly importService: ImportService
+    ) {}
 
   onFileChange(event: Event): void {
     const input = event.target as HTMLInputElement;
     this.selectedFile = input.files?.[0] ?? null;
     this.fileError = '';
     this.feedback = '';
+    this.apiError = '';
 
     if (!this.selectedFile) {
       return;
@@ -59,30 +67,86 @@ export class Upload {
   }
 
   onSubmit(form: NgForm): void {
-    this.feedback = '';
+  this.feedback = '';
+  this.apiError = '';
 
-    if (form.invalid || !this.selectedFile || this.fileError) {
-      return;
-    }
+  if (
+    form.invalid ||
+    !this.selectedFile ||
+    this.fileError ||
+    this.isUploading
+  ) {
+    return;
+  }
 
-    void this.router.navigate(['/importacoes', 'demonstracao'], {
-      state: {
-        fileName: this.selectedFile.name,
-        fileSizeBytes: this.selectedFile.size,
-        delimiter: this.delimiter,
-        sheetName: this.sheetName,
+  this.isUploading = true;
+
+  this.importService
+    .upload(this.selectedFile, this.delimiter, this.sheetName.trim())
+    .subscribe({
+      next: (response) => {
+        this.isUploading = false;
+
+        void this.router.navigate(['/importacoes', response.id], {
+          state: {
+            fileName: response.nome_original,
+            fileSizeBytes: response.tamanho_bytes,
+            status: response.status_validacao,
+            columns: response.colunas,
+            totalRows: response.total_linhas,
+            sheets: response.abas,
+            selectedSheet: response.aba_selecionada,
+          },
+        });
+      },
+      error: (error: unknown) => {
+        this.isUploading = false;
+        this.apiError = this.getUploadErrorMessage(error);
       },
     });
-  }
+}
 
-  get selectedFileSize(): string {
-    if (!this.selectedFile) {
-      return '';
+
+private getUploadErrorMessage(error: unknown): string {
+  if (error instanceof HttpErrorResponse) {
+    if (error.status === 0) {
+      return 'Não foi possível conectar ao servidor. Verifique se o Django está em execução.';
     }
 
-    const size = this.selectedFile.size / (1024 * 1024);
-    return size < 1
-      ? `${Math.max(1, Math.round(this.selectedFile.size / 1024))} KB`
-      : `${size.toFixed(2)} MiB`;
+    const body = error.error as Record<string, unknown> | null;
+
+    if (body && typeof body['detail'] === 'string') {
+      return body['detail'];
+    }
+
+    if (body && typeof body['mensagem'] === 'string') {
+      return body['mensagem'];
+    }
+
+    if (body) {
+      const messages = Object.values(body)
+        .flatMap((value) => (Array.isArray(value) ? value : [value]))
+        .filter((value): value is string => typeof value === 'string');
+
+      if (messages.length > 0) {
+        return messages.join(' ');
+      }
+    }
   }
+
+  return 'Ocorreu um erro ao enviar o arquivo. Tente novamente.';
+}
+
+get selectedFileSize(): string {
+  if (!this.selectedFile) {
+    return '';
+  }
+
+  const sizeInKb = this.selectedFile.size / 1024;
+
+  return sizeInKb >= 1024
+    ? `${(sizeInKb / 1024).toFixed(2)} MB`
+    : `${sizeInKb.toFixed(2)} KB`;
+}
+
 }

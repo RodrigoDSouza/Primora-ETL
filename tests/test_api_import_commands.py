@@ -1,0 +1,136 @@
+
+import io
+import json
+
+import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.urls import reverse
+from openpyxl import Workbook
+
+pytestmark = pytest.mark.django_db
+
+
+def test_api_upload_confirm_and_preview(
+    authenticated_client, upload_file, sample_row
+):
+    upload_response = authenticated_client.post(
+        reverse("api:importacao-upload"),
+        {
+            "arquivo": upload_file(),
+            "delimitador": ";",
+        },
+    )
+
+    assert upload_response.status_code == 201
+    uploaded = upload_response.json()
+    arquivo_id = uploaded["id"]
+
+    assert uploaded["status_validacao"] == "valido"
+    assert uploaded["total_linhas"] == 1
+
+    preview_url = reverse(
+        "api:importacao-previa", kwargs={"pk": arquivo_id}
+    )
+    before_confirmation = authenticated_client.get(preview_url)
+
+    assert before_confirmation.status_code == 200
+    assert before_confirmation.json()["registros"] == []
+
+    confirm_response = authenticated_client.post(
+        reverse("api:importacao-confirmar", kwargs={"pk": arquivo_id})
+    )
+
+    assert confirm_response.status_code == 200
+    execution = confirm_response.json()
+    assert execution["status"] == "concluido"
+    assert execution["total_linhas"] == 1
+
+    preview_response = authenticated_client.get(preview_url)
+
+    assert preview_response.status_code == 200
+    assert preview_response.json()["registros"] == [sample_row]
+
+
+def test_api_prevalidate_selects_spreadsheet_sheet(
+    authenticated_client, sample_row
+):
+    workbook = Workbook()
+
+    first_sheet = workbook.active
+    first_sheet.title = "Primeira"
+    first_sheet.append(list(sample_row))
+    first_sheet.append(list(sample_row.values()))
+
+    selected_sheet = workbook.create_sheet("Escolhida")
+    selected_sheet.append(list(sample_row))
+    selected_row = {**sample_row, "id_cliente": "00002"}
+    selected_sheet.append(list(selected_row.values()))
+
+    stream = io.BytesIO()
+    workbook.save(stream)
+    workbook.close()
+
+    document = SimpleUploadedFile(
+        "duas-abas.xlsx",
+        stream.getvalue(),
+        content_type="application/octet-stream",
+    )
+
+    upload_response = authenticated_client.post(
+        reverse("api:importacao-upload"),
+        {"arquivo": document, "delimitador": ";"},
+    )
+
+    assert upload_response.status_code == 201
+    uploaded = upload_response.json()
+    arquivo_id = uploaded["id"]
+
+    assert uploaded["status_validacao"] == "pendente"
+    assert set(uploaded["abas"]) == {"Primeira", "Escolhida"}
+
+    prevalidate_response = authenticated_client.post(
+        reverse("api:importacao-prevalidar", kwargs={"pk": arquivo_id}),
+        data=json.dumps({"aba": "Escolhida"}),
+        content_type="application/json",
+    )
+
+    assert prevalidate_response.status_code == 200
+    assert prevalidate_response.json()["status_validacao"] == "valido"
+    assert prevalidate_response.json()["aba_selecionada"] == "Escolhida"
+
+    confirm_response = authenticated_client.post(
+        reverse("api:importacao-confirmar", kwargs={"pk": arquivo_id})
+    )
+
+    assert confirm_response.status_code == 200
+
+    preview_response = authenticated_client.get(
+        reverse("api:importacao-previa", kwargs={"pk": arquivo_id})
+    )
+
+    assert preview_response.status_code == 200
+    assert preview_response.json()["registros"][0]["id_cliente"] == "00002"
+
+
+def test_api_commands_do_not_allow_access_to_another_users_file(
+    authenticated_client, other_user, upload_file
+):
+    upload_response = authenticated_client.post(
+        reverse("api:importacao-upload"),
+        {"arquivo": upload_file(), "delimitador": ";"},
+    )
+
+    assert upload_response.status_code == 201
+    arquivo_id = upload_response.json()["id"]
+
+    authenticated_client.force_login(other_user)
+
+    preview_response = authenticated_client.get(
+        reverse("api:importacao-previa", kwargs={"pk": arquivo_id})
+    )
+    confirm_response = authenticated_client.post(
+        reverse("api:importacao-confirmar", kwargs={"pk": arquivo_id})
+    )
+
+    assert preview_response.status_code == 404
+    assert confirm_response.status_code == 404

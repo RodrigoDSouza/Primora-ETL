@@ -134,3 +134,6 @@ FILE_UPLOAD_HANDLERS = [
     "django.core.files.uploadhandler.MemoryFileUploadHandler",
     "django.core.files.uploadhandler.TemporaryFileUploadHandler",
 ]
+CSRF_TRUSTED_ORIGINS = [
+    "http://127.0.0.1:4200",
+]
