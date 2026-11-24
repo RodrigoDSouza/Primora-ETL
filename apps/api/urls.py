@@ -7,6 +7,7 @@ from apps.api.views.auditoria import (
 )
 from apps.api.views.auth import CsrfView, LoginView, LogoutView, MeView
 from apps.api.views.execucoes import ExecucaoDetailView, ExecucaoListView
+from apps.api.views.gold import ExecucaoExportView, ExecucaoGoldView
 from apps.api.views.health import HealthView
 from apps.api.views.importacao_commands import (
     ImportacaoConfirmarView,
@@ -26,6 +27,10 @@ from apps.api.views.revisao import (
 app_name = "api"
 
 urlpatterns = [
+    path("execucoes/<str:pk>/gold/", ExecucaoGoldView.as_view(), name="execucao-gold"),
+    path(
+        "execucoes/<str:pk>/exportacoes/", ExecucaoExportView.as_view(), name="execucao-exportacoes"
+    ),
     path("auth/me/", MeView.as_view(), name="auth-me"),
     path("auth/csrf/", CsrfView.as_view(), name="auth-csrf"),
     path("auth/login/", LoginView.as_view(), name="auth-login"),

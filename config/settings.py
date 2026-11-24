@@ -154,3 +154,12 @@ CSRF_TRUSTED_ORIGINS = [
 CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOW_CREDENTIALS = True
 CORS_URLS_REGEX = r"^/api/v1/.*$"
+# Only public download metadata is readable by an explicitly allowed SPA origin.
+CORS_EXPOSE_HEADERS = [
+    "Content-Disposition",
+    "X-Exportacao-Id",
+    "X-Conteudo-SHA256",
+    "X-Gold-SHA256",
+    "X-Registros-Exportados",
+    "X-Registros-Excluidos",
+]

@@ -90,7 +90,8 @@ def _rows(projection, only_eligible):
         reasons = [
             {"campo": field, "codigo": code}
             for field, code in sorted(
-                {(item["campo"], item["codigo"]) for item in record["motivos_nao_elegibilidade"]}
+                {(item["campo"], item["codigo"]) for item in record["motivos_nao_elegibilidade"]},
+                key=lambda pair: (pair[0] or "", pair[1]),
             )
         ]
         row = {
@@ -260,11 +261,15 @@ def _audit_export(*, execution_id, user, context, metadata):
     )
 
 
-def export_gold(*, execucao_id, user, formato, referencia_gold, somente_elegiveis):
+def export_gold(
+    *, execucao_id, user, formato, referencia_gold, somente_elegiveis, projection_policy=None
+):
     """Gera bytes + recibo após commit da auditoria. Sem arquivo/URL persistente.
 
     `referencia_gold` e seleção são obrigatórios; não infere o recorte mais recente.
     Chamar fora de transação externa para não entregar bytes sem auditoria durável.
+    `projection_policy` é uma função opcional e confiável da fronteira de saída;
+    não vem de entrada HTTP. Sua ausência preserva a projeção interna original.
     """
     context = operation_context(user)
     if not user.is_active:
@@ -282,6 +287,10 @@ def export_gold(*, execucao_id, user, formato, referencia_gold, somente_elegivei
     if source.total_linhas > min(settings.ETL_MAX_ROWS, MAX_ROWS):
         raise ValidationError("A execução excede o limite de linhas de exportação.")
     projection = gold.project_gold(execucao_id=source.pk, user=user, referencia=referencia_gold)
+    # Optional boundary policy: existing Python consumers keep the original contract.
+    # Apply before generating bytes/audit so failures cannot leave a success receipt.
+    if projection_policy is not None:
+        projection = projection_policy(projection)
     rows = _rows(projection, somente_elegiveis)
     indicators = projection["indicadores"]
     counts = {
