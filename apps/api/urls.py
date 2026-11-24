@@ -1,15 +1,15 @@
-
 from django.urls import path
 
 from apps.api.views.execucoes import ExecucaoDetailView, ExecucaoListView
 from apps.api.views.health import HealthView
-from apps.api.views.importacoes import ImportacaoDetailView, ImportacaoListView
 from apps.api.views.importacao_commands import (
     ImportacaoConfirmarView,
     ImportacaoPrevalidarView,
     ImportacaoPreviewView,
     ImportacaoUploadView,
 )
+from apps.api.views.importacoes import ImportacaoDetailView, ImportacaoListView
+from apps.api.views.processamento import ExecucaoResultadosView, ImportacaoProcessarView
 from apps.api.views.revisao import (
     DecisaoCreateView,
     ExecucaoPendenciaListView,
@@ -20,8 +20,17 @@ from apps.api.views.revisao import (
 app_name = "api"
 
 urlpatterns = [
+    path(
+        "importacoes/<str:pk>/processar/",
+        ImportacaoProcessarView.as_view(),
+        name="importacao-processar",
+    ),
+    path(
+        "execucoes/<str:pk>/resultados/",
+        ExecucaoResultadosView.as_view(),
+        name="execucao-resultados",
+    ),
     path("health/", HealthView.as_view(), name="health"),
-
     path(
         "importacoes/upload/",
         ImportacaoUploadView.as_view(),
@@ -42,17 +51,14 @@ urlpatterns = [
         ImportacaoPreviewView.as_view(),
         name="importacao-previa",
     ),
-
     path("importacoes/", ImportacaoListView.as_view(), name="importacao-list"),
     path(
         "importacoes/<str:pk>/",
         ImportacaoDetailView.as_view(),
         name="importacao-detail",
     ),
-
     path("execucoes/", ExecucaoListView.as_view(), name="execucao-list"),
     path("execucoes/<str:pk>/", ExecucaoDetailView.as_view(), name="execucao-detail"),
-
     path(
         "execucoes/<str:pk>/pendencias/",
         ExecucaoPendenciaListView.as_view(),
