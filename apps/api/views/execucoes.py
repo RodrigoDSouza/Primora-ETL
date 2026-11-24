@@ -10,8 +10,11 @@ from .base import OwnedReadOnlyMixin, UUIDLookupMixin
 class ExecucaoQuerysetMixin:
     serializer_class = ExecucaoSerializer
 
-    def get_queryset(self):
-        identity_events = (
+    def get_base_queryset(self):
+        return ExecucaoETL.objects.filter(arquivo__usuario=self.request.user)
+
+    def get_identity_events(self):
+        return (
             EventoAuditoria.objects.filter(
                 arquivo_id=F("execucao__arquivo_id"),
                 operacao__in=[
@@ -23,12 +26,16 @@ class ExecucaoQuerysetMixin:
             .select_related("usuario_iniciador")
             .order_by("criado_em", "pk")
         )
+
+    def get_queryset(self):
         return (
-            ExecucaoETL.objects.filter(arquivo__usuario=self.request.user)
+            self.get_base_queryset()
             .select_related("arquivo")
             .prefetch_related(
                 Prefetch(
-                    "eventos_auditoria", queryset=identity_events, to_attr="api_identity_events"
+                    "eventos_auditoria",
+                    queryset=self.get_identity_events(),
+                    to_attr="api_identity_events",
                 )
             )
             .order_by("-iniciado_em", "-pk")

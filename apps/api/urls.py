@@ -1,5 +1,10 @@
 from django.urls import path
 
+from apps.api.views.auditoria import (
+    AuditEventDetailView,
+    AuditEventListView,
+    AuditExecutionListView,
+)
 from apps.api.views.execucoes import ExecucaoDetailView, ExecucaoListView
 from apps.api.views.health import HealthView
 from apps.api.views.importacao_commands import (
@@ -20,6 +25,13 @@ from apps.api.views.revisao import (
 app_name = "api"
 
 urlpatterns = [
+    path("auditoria/eventos/", AuditEventListView.as_view(), name="auditoria-eventos"),
+    path(
+        "auditoria/eventos/<str:pk>/",
+        AuditEventDetailView.as_view(),
+        name="auditoria-evento-detail",
+    ),
+    path("auditoria/execucoes/", AuditExecutionListView.as_view(), name="auditoria-execucoes"),
     path(
         "importacoes/<str:pk>/processar/",
         ImportacaoProcessarView.as_view(),
