@@ -5,6 +5,7 @@ from apps.api.views.auditoria import (
     AuditEventListView,
     AuditExecutionListView,
 )
+from apps.api.views.auth import CsrfView, LoginView, LogoutView, MeView
 from apps.api.views.execucoes import ExecucaoDetailView, ExecucaoListView
 from apps.api.views.health import HealthView
 from apps.api.views.importacao_commands import (
@@ -25,6 +26,10 @@ from apps.api.views.revisao import (
 app_name = "api"
 
 urlpatterns = [
+    path("auth/me/", MeView.as_view(), name="auth-me"),
+    path("auth/csrf/", CsrfView.as_view(), name="auth-csrf"),
+    path("auth/login/", LoginView.as_view(), name="auth-login"),
+    path("auth/logout/", LogoutView.as_view(), name="auth-logout"),
     path("auditoria/eventos/", AuditEventListView.as_view(), name="auditoria-eventos"),
     path(
         "auditoria/eventos/<str:pk>/",

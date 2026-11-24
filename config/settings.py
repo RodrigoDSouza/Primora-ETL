@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
+    "corsheaders",
     "apps.api.apps.ApiConfig",
     "apps.core.apps.CoreConfig",
     "apps.etl.apps.EtlConfig",
@@ -40,6 +41,7 @@ INSTALLED_APPS = [
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -134,6 +136,21 @@ FILE_UPLOAD_HANDLERS = [
     "django.core.files.uploadhandler.MemoryFileUploadHandler",
     "django.core.files.uploadhandler.TemporaryFileUploadHandler",
 ]
-CSRF_TRUSTED_ORIGINS = [
-    "http://127.0.0.1:4200",
+
+
+# Cross-origin SPA development uses the same hostname on both ports. Production
+# has no cross-origin grants unless an explicit environment allowlist is supplied.
+_LOCAL_SPA_ORIGINS = "http://localhost:4200,http://127.0.0.1:4200" if DEBUG else ""
+CORS_ALLOWED_ORIGINS = [
+    value.strip()
+    for value in os.environ.get("DJANGO_CORS_ALLOWED_ORIGINS", _LOCAL_SPA_ORIGINS).split(",")
+    if value.strip()
 ]
+CSRF_TRUSTED_ORIGINS = [
+    value.strip()
+    for value in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", _LOCAL_SPA_ORIGINS).split(",")
+    if value.strip()
+]
+CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOW_CREDENTIALS = True
+CORS_URLS_REGEX = r"^/api/v1/.*$"
