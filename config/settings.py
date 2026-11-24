@@ -19,6 +19,16 @@ SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
 if not SECRET_KEY:
     raise ImproperlyConfigured("Configure DJANGO_SECRET_KEY no ambiente ou no .env.")
 DEBUG = os.environ.get("DJANGO_DEBUG", "False").lower() in {"true", "1", "yes"}
+API_DOCS_ENABLED = os.environ.get("DJANGO_API_DOCS_ENABLED", str(DEBUG)).lower() in {
+    "true",
+    "1",
+    "yes",
+}
+API_DOCS_PUBLIC = os.environ.get("DJANGO_API_DOCS_PUBLIC", str(DEBUG)).lower() in {
+    "true",
+    "1",
+    "yes",
+}
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]").split(",")
@@ -33,6 +43,8 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
+    "drf_spectacular",
+    "drf_spectacular_sidecar",
     "corsheaders",
     "apps.api.apps.ApiConfig",
     "apps.core.apps.CoreConfig",
@@ -41,6 +53,7 @@ INSTALLED_APPS = [
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -67,11 +80,39 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 REST_FRAMEWORK = {
+    "DEFAULT_SCHEMA_CLASS": "apps.api.openapi.AutoSchema",
+    "SCHEMA_COERCE_PATH_PK": False,
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PAGINATION_CLASS": "apps.api.pagination.ApiPagination",
     "EXCEPTION_HANDLER": "apps.api.exceptions.api_exception_handler",
+}
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Primora ETL",
+    "DESCRIPTION": (
+        "API REST autenticada pela sessão Django. Antes de um POST, obtenha o token em "
+        "GET /api/v1/auth/csrf/ e envie X-CSRFToken junto aos cookies da mesma origem. "
+        "Login e logout rotacionam o token. As listagens têm 25 itens por página."
+    ),
+    "VERSION": "1.0.0",
+    "OAS_VERSION": "3.0.3",
+    "SERVE_URLCONF": "apps.api.schema_urls",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
+    "SCHEMA_COERCE_PATH_PK_SUFFIX": False,
+    "POSTPROCESSING_HOOKS": ["apps.api.openapi.fix_nullable_references"],
+    "TAGS": [
+        {"name": "Autenticação"},
+        {"name": "Importações"},
+        {"name": "Processamento ETL"},
+        {"name": "Execuções"},
+        {"name": "Revisão"},
+        {"name": "Camada Gold"},
+        {"name": "Exportações"},
+        {"name": "Auditoria"},
+        {"name": "Monitoramento"},
+    ],
 }
 DATABASES = {
     "default": {
