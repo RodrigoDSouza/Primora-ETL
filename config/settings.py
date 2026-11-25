@@ -1,4 +1,5 @@
 import os
+from ipaddress import ip_network
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -15,10 +16,38 @@ def positive_int(name, default):
     return value
 
 
+def network_list(name, default=""):
+    try:
+        networks = tuple(
+            ip_network(value.strip())
+            for value in os.environ.get(name, default).split(",")
+            if value.strip()
+        )
+        if any(network.prefixlen == 0 for network in networks):
+            raise ValueError
+        return networks
+    except ValueError:
+        raise ImproperlyConfigured(f"{name} exige redes CIDR específicas.") from None
+
+
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
 if not SECRET_KEY:
     raise ImproperlyConfigured("Configure DJANGO_SECRET_KEY no ambiente ou no .env.")
 DEBUG = os.environ.get("DJANGO_DEBUG", "False").lower() in {"true", "1", "yes"}
+LOGIN_RATE_LIMIT_LOCAL = DEBUG
+LOGIN_TRUSTED_PROXY_NETWORKS = network_list("DJANGO_LOGIN_TRUSTED_PROXY_NETWORKS")
+ADMIN_ENABLED = os.environ.get("DJANGO_ADMIN_ENABLED", str(DEBUG)).lower() in {"true", "1", "yes"}
+ADMIN_ALLOWED_NETWORKS = network_list(
+    "DJANGO_ADMIN_ALLOWED_NETWORKS", "127.0.0.1/32,::1/128" if DEBUG else ""
+)
+CACHES = {
+    "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
+    "login_attempts": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "primora-local-login-attempts",
+        "OPTIONS": {"MAX_ENTRIES": 10_000},
+    },
+}
 API_DOCS_ENABLED = os.environ.get("DJANGO_API_DOCS_ENABLED", str(DEBUG)).lower() in {
     "true",
     "1",
@@ -58,6 +87,7 @@ MIDDLEWARE = [
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
+    "apps.core.login_security.LoginProtectionMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",

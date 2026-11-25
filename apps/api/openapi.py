@@ -332,6 +332,15 @@ OPERATIONS = {
         ),
         request=LoginInputSerializer,
         errors=(400, 415, 429),
+        params=(
+            OpenApiParameter(
+                "Retry-After",
+                int,
+                OpenApiParameter.HEADER,
+                response=[429],
+                description="Segundos restantes na janela do limite.",
+            ),
+        ),
     ),
     "auth-logout": Operation(AUTH, "Encerrar sessão", status=204),
     "health": Operation(

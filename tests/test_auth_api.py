@@ -20,7 +20,7 @@ from django.test import Client
 from django.urls import Resolver404, resolve, reverse
 from django.utils import timezone
 
-from apps.api.views.auth import LoginThrottle
+from apps.core import login_security
 from apps.etl.models import ArquivoImportado, EventoAuditoria, ExecucaoETL
 
 from . import test_api as api_fixtures
@@ -39,7 +39,7 @@ def url(name):
 def private_login_cache():
     local = LocMemCache(f"backend03-auth-tests-{uuid4()}", {})
     try:
-        with patch.object(LoginThrottle, "cache", local):
+        with patch.object(login_security, "local_cache", return_value=local):
             yield local
     finally:
         local.clear()  # Only this test-owned namespace; never the default cache.
@@ -497,17 +497,17 @@ def test_login_database_failure_is_sanitized(browser, monkeypatch):
 
 
 def throttle_key():
-    return LoginThrottle.cache_format % {"scope": "auth_login", "ident": "127.0.0.1"}
+    return login_security.bucket_key("origin", "127.0.0.1")
 
 
 def exhaust_login_quota(browser, token, local):
-    remaining = 10 - len(local.get(throttle_key(), []))
+    remaining = 10 - local.get(throttle_key(), (0,))[0]
     for _ in range(remaining):
         response = browser.post(
             url("login"), {}, content_type="application/json", HTTP_X_CSRFTOKEN=token
         )
         assert response.status_code == 400
-    assert len(local.get(throttle_key())) == 10
+    assert local.get(throttle_key())[0] == 10
 
 
 @pytest.mark.parametrize(
@@ -634,7 +634,7 @@ def test_private_throttle_cache_preserves_other_namespaces_and_entries(
         assert inner.get("unrelated") == "inner-sentinel"
         assert default.get("unrelated") == "default-sentinel"
         assert isolated_throttle_cache.get("unrelated") == "outer-sentinel"
-    assert LoginThrottle.cache is isolated_throttle_cache
+    assert login_security.local_cache() is isolated_throttle_cache
     assert default.get("unrelated") == "default-sentinel"
     assert isolated_throttle_cache.get("unrelated") == "outer-sentinel"
     default.delete("unrelated")
@@ -772,7 +772,7 @@ def test_throttle_window_expires_at_sixty_seconds_without_sleep(
     browser, user, isolated_throttle_cache, monkeypatch
 ):
     clock = [1000.0]
-    monkeypatch.setattr(LoginThrottle, "timer", staticmethod(lambda: clock[0]))
+    monkeypatch.setattr(login_security, "clock", lambda: clock[0])
     token = csrf(browser)
     exhaust_login_quota(browser, token, isolated_throttle_cache)
     clock[0] = 1059.999
@@ -781,7 +781,7 @@ def test_throttle_window_expires_at_sixty_seconds_without_sleep(
     assert response.headers["Retry-After"] == "1"
     clock[0] = 1060.0
     assert signin(browser, user, token=token).status_code == 200
-    assert isolated_throttle_cache.get(throttle_key()) == [1060.0]
+    assert isolated_throttle_cache.get(throttle_key()) == (1, 1120.0)
 
 
 @pytest.mark.parametrize("name,method", [("login", "post"), ("logout", "post"), ("me", "get")])

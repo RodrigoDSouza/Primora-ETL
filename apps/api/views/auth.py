@@ -7,14 +7,20 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from rest_framework import serializers
 from rest_framework.authentication import SessionAuthentication
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, Throttled
 from rest_framework.permissions import SAFE_METHODS, AllowAny, IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.views import APIView
 
 from apps.api.parsers import StrictJSONParser
 from apps.api.serializers.common import UserSummarySerializer
+from apps.core.login_security import (
+    UNAVAILABLE,
+    LoginLimited,
+    LoginUnavailable,
+    admit_account,
+    admit_origin,
+)
 
 PUBLIC_PERMISSIONS = ("etl.view_all_audit",)
 
@@ -42,20 +48,6 @@ class CsrfRequiredSessionAuthentication(SessionAuthentication):
             super().enforce_csrf(request)
         except PermissionDenied:
             raise PermissionDenied("Verificacao CSRF recusada.") from None
-
-
-class LoginThrottle(SimpleRateThrottle):
-    scope = "auth_login"
-    rate = "10/min"
-
-    def get_cache_key(self, request, view):
-        if request.method != "POST":
-            return None
-        # Trust only the direct peer. Proxy headers require deployment-specific trust.
-        return self.cache_format % {
-            "scope": self.scope,
-            "ident": request.META.get("REMOTE_ADDR", ""),
-        }
 
 
 class LoginInputSerializer(serializers.Serializer):
@@ -92,11 +84,17 @@ class LoginView(SessionView):
     permission_classes = [AllowAny]
     http_method_names = ["post", "options"]
     parser_classes = [StrictJSONParser]
-    throttle_classes = [LoginThrottle]
 
     def post(self, request):
-        serializer = LoginInputSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
+        try:
+            origin = admit_origin(request)
+            serializer = LoginInputSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            admit_account(origin, serializer.validated_data["username"])
+        except LoginLimited as exc:
+            raise Throttled(wait=exc.wait) from None
+        except LoginUnavailable:
+            return Response({"detail": UNAVAILABLE}, status=503)
         form = AuthenticationForm(request=request._request, data=serializer.validated_data)
         if not form.is_valid():
             return Response({"detail": "Credenciais invalidas."}, status=400)

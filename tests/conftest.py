@@ -3,6 +3,8 @@
 import csv
 import io
 import json
+from ipaddress import ip_network
+from uuid import uuid4
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -26,6 +28,21 @@ COLUMNS = (
 def private_uploads(settings, tmp_path):
     settings.PRIVATE_UPLOAD_ROOT = tmp_path / "private"
     settings.MEDIA_ROOT = tmp_path / "public"
+
+
+@pytest.fixture(autouse=True)
+def local_authentication_policy(settings):
+    settings.LOGIN_RATE_LIMIT_LOCAL = True
+    settings.LOGIN_TRUSTED_PROXY_NETWORKS = ()
+    settings.ADMIN_ENABLED = True
+    settings.ADMIN_ALLOWED_NETWORKS = (ip_network("127.0.0.1/32"), ip_network("::1/128"))
+    settings.CACHES = {
+        **settings.CACHES,
+        "login_attempts": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": f"test-login-{uuid4()}",
+        },
+    }
 
 
 @pytest.fixture

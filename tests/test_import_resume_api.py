@@ -43,10 +43,11 @@ def post_json(browser, name, payload, pk=None):
 def rest_browser(user, settings):
     # Each test has its own throttle cache; never clear a shared cache.
     settings.CACHES = {
+        **settings.CACHES,
         "default": {
             "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
             "LOCATION": "b05-rest-" + uuid4().hex,
-        }
+        },
     }
     browser = Client(enforce_csrf_checks=True)
     csrf = browser.get(endpoint("auth-csrf"))
