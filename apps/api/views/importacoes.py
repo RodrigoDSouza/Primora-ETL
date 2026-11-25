@@ -1,6 +1,6 @@
 from rest_framework import generics
 
-from apps.api.serializers.importacoes import ImportacaoSerializer
+from apps.api.serializers.importacoes import ImportacaoDetailSerializer, ImportacaoSerializer
 from apps.etl.models import ArquivoImportado
 
 from .base import OwnedReadOnlyMixin, UUIDLookupMixin
@@ -24,4 +24,4 @@ class ImportacaoListView(OwnedReadOnlyMixin, ImportacaoQuerysetMixin, generics.L
 class ImportacaoDetailView(
     OwnedReadOnlyMixin, ImportacaoQuerysetMixin, UUIDLookupMixin, generics.RetrieveAPIView
 ):
-    pass
+    serializer_class = ImportacaoDetailSerializer

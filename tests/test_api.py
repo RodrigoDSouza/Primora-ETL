@@ -170,7 +170,7 @@ def test_importation_detail_and_list_expose_only_the_documented_fields(
 ):
     document, _ = api_record_factory()
     payload = json_response(authenticated_client.get(api_url("importacao", document)))
-    assert set(payload) == IMPORT_FIELDS
+    assert set(payload) == IMPORT_FIELDS | {"abas", "aba_selecionada", "mensagem_validacao"}
     assert payload == {
         "id": str(document.pk),
         "nome_original": document.nome_original,
@@ -179,11 +179,14 @@ def test_importation_detail_and_list_expose_only_the_documented_fields(
         "enviado_em": payload["enviado_em"],
         "responsavel": person(user),
         "total_linhas": 2,
+        "abas": [],
+        "aba_selecionada": "",
+        "mensagem_validacao": "Importação concluída. O original e os registros brutos foram preservados, sem limpeza ou enriquecimento.",
     }
     assert parse_datetime(payload["enviado_em"]) == document.enviado_em
     assert timezone.is_aware(parse_datetime(payload["enviado_em"]))
     listing = json_response(authenticated_client.get(api_url("importacao")))
-    assert listing["results"] == [payload]
+    assert listing["results"] == [{key: payload[key] for key in IMPORT_FIELDS}]
     encoded = json.dumps(payload)
     for private in (
         document.sha256,
