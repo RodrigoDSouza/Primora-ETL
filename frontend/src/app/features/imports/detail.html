@@ -3,139 +3,247 @@
     <span aria-hidden="true">←</span> Importações
   </a>
 
-  <div class="page-heading detail-heading">
-    <div>
-      <span class="eyebrow">RESUMO DA IMPORTAÇÃO</span>
-      <h1 class="filename-heading">{{ fileName }}</h1>
-      <p>Arquivo selecionado no navegador · referência: {{ importId }} · aguardando envio ao servidor</p>
-      @if (fileFormat === 'CSV') {
-        <p class="muted">Separador selecionado: {{ delimiterLabel }}</p>
-      }
-    </div>
-    <span class="tag">Prévia demonstrativa</span>
-  </div>
-
-  <div class="notice notice-info" role="status">
-    Esta tela usa dados fictícios para demonstrar a experiência. O arquivo ainda
-    não foi enviado nem validado pelo Django.
-  </div>
-
-  <div class="summary-grid">
-    <div class="summary-card">
-      <span>Registros na prévia</span>
-      <strong>2</strong>
-    </div>
-    <div class="summary-card">
-      <span>Colunas obrigatórias</span>
-      <strong>{{ columns.length }}</strong>
-    </div>
-    <div class="summary-card">
-      <span>Formato</span>
-      <strong class="format-value">{{ fileFormat }}</strong>
-    </div>
-    <div class="summary-card">
-      <span>Tamanho do arquivo</span>
-      <strong class="size-value">{{ fileSizeLabel }}</strong>
-    </div>
-  </div>
-
-  @if (sheetName) {
-    <div class="panel column-panel">
-      <h2>Aba informada</h2>
-      <p class="muted">{{ sheetName }}</p>
-      <p class="field-help">
-        A confirmação da aba será feita pelo servidor após a leitura da planilha.
-      </p>
+  @if (isLoading) {
+    <div class="notice notice-info" role="status">
+      Carregando os dados da importação...
     </div>
   }
 
-  <div class="panel column-panel">
-    <h2>Estrutura esperada</h2>
-    <p class="muted">
-      Estas são as 11 colunas obrigatórias do Primora. A validação real depende
-      da leitura do arquivo pelo servidor.
-    </p>
-    <div class="column-tags">
-      @for (column of columns; track column) {
-        <span>{{ column }}</span>
-      }
+  @if (apiError) {
+    <div class="notice notice-info" role="alert">
+      {{ apiError }}
     </div>
-  </div>
+  }
 
-  <div class="panel confirmation-panel">
-    <div>
-      <span class="eyebrow">PRÓXIMA ETAPA</span>
-      <h2>Pronto para importar os registros?</h2>
-      <p class="muted">
-        Nesta demonstração, você avançará para uma prévia do tratamento. Na aplicação
-        integrada, o servidor validará e gravará os registros brutos antes de qualquer
-        normalização ou enriquecimento.
-      </p>
-    </div>
-    <button
-      type="button"
-      class="button button-primary"
-      (click)="confirmImport()"
-    >
-      Simular confirmação e seguir <span aria-hidden="true">→</span>
-    </button>
-  </div>
-
-  <section class="preview-section" aria-labelledby="preview-title">
-    <div class="preview-heading">
+  @if (!isLoading && importacao) {
+    <div class="page-heading detail-heading">
       <div>
-        <h2 id="preview-title">Prévia ilustrativa dos registros</h2>
+        <span class="eyebrow">RESUMO DA IMPORTAÇÃO</span>
+
+        <h1 class="filename-heading">
+          {{ importacao.nome_original }}
+        </h1>
+
+        <p>
+          Identificador: {{ importId }}
+        </p>
+
         <p class="muted">
-          Dados fictícios para demonstrar como a tabela será apresentada.
+          Enviado em: {{ importacao.enviado_em | date:'dd/MM/yyyy HH:mm' }}
         </p>
       </div>
-      <span class="tag">Exemplo</span>
+
+      <span class="tag">
+        {{ statusLabel }}
+      </span>
     </div>
 
-    <div
-      class="table-scroll"
-      tabindex="0"
-      role="region"
-      aria-label="Prévia ilustrativa dos registros"
-    >
-      <table class="data-table">
-        <thead>
-          <tr>
-            @for (column of columns; track column) {
-              <th scope="col">{{ column }}</th>
+    @if (importacao.mensagem_validacao) {
+      <div class="notice notice-info" role="status">
+        {{ importacao.mensagem_validacao }}
+      </div>
+    }
+
+    <div class="summary-grid">
+      <div class="summary-card">
+        <span>Registros identificados</span>
+        <strong>{{ importacao.total_linhas }}</strong>
+      </div>
+
+      <div class="summary-card">
+        <span>Colunas identificadas</span>
+        <strong>{{ previa?.colunas?.length ?? 0 }}</strong>
+      </div>
+
+      <div class="summary-card">
+        <span>Formato</span>
+        <strong class="format-value">{{ fileFormat }}</strong>
+      </div>
+
+      <div class="summary-card">
+        <span>Registros na prévia</span>
+        <strong>{{ previa?.registros?.length ?? 0 }}</strong>
+      </div>
+    </div>
+
+    @if (canPrevalidate && importacao.abas.length > 0) {
+      <div class="panel column-panel">
+        <h2>Selecione a aba da planilha</h2>
+
+        <p class="muted">
+          Escolha a aba que contém os dados que deseja importar.
+        </p>
+
+        <div class="form-field">
+          <label for="aba">Aba disponível</label>
+
+          <select
+            id="aba"
+            name="aba"
+            class="form-select"
+            [(ngModel)]="selectedSheet"
+          >
+            <option value="">Selecione uma aba</option>
+
+            @for (aba of importacao.abas; track aba) {
+              <option [value]="aba">
+                {{ aba }}
+              </option>
             }
-          </tr>
-        </thead>
-        <tbody>
-          @for (row of previewRows; track $index) {
-            <tr>
-              @for (value of row; track $index) {
-                <td>{{ value }}</td>
-              }
-            </tr>
+          </select>
+        </div>
+
+        <button
+          type="button"
+          class="button button-primary"
+          (click)="prevalidar()"
+          [disabled]="isValidating || !selectedSheet"
+        >
+          @if (isValidating) {
+            Validando...
+          } @else {
+            Validar aba <span aria-hidden="true">→</span>
           }
-        </tbody>
-      </table>
-    </div>
-  </section>
+        </button>
+      </div>
+    }
 
-  <div class="original-panel">
-    <div>
-      <h2>Arquivo original</h2>
-      <p class="muted">
-        O identificador SHA-256 será calculado e exibido após o envio ao servidor.
-      </p>
-    </div>
-    <button
-      type="button"
-      class="button button-outline"
-      (click)="downloadOriginal()"
-    >
-      Baixar original <span aria-hidden="true">↓</span>
-    </button>
-  </div>
+    @if (canPrevalidate && importacao.abas.length === 0) {
+      <div class="panel">
+        <h2>Arquivo não validado</h2>
 
-  @if (feedback) {
-    <div class="notice notice-info" role="status">{{ feedback }}</div>
+        <p class="muted">
+          A estrutura do arquivo ainda não foi aprovada. Confira a mensagem
+          apresentada pelo servidor. Pode ser necessário corrigir e enviar
+          o arquivo novamente.
+        </p>
+      </div>
+    }
+
+    @if (canConfirm) {
+      <div class="panel column-panel">
+        <h2>Estrutura identificada</h2>
+
+        <p class="muted">
+          O servidor identificou as colunas obrigatórias. Confira o resumo
+          antes de confirmar a gravação dos registros brutos.
+        </p>
+
+        <div class="column-tags">
+          @for (column of previa?.colunas ?? []; track column) {
+            <span>{{ column }}</span>
+          }
+        </div>
+      </div>
+
+      <div class="panel confirmation-panel">
+        <div>
+          <span class="eyebrow">PRÓXIMA ETAPA</span>
+
+          <h2>Confirmar importação?</h2>
+
+          <p class="muted">
+            Ao confirmar, o Django registrará os dados brutos da importação.
+            O tratamento dos dados será uma etapa separada.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          class="button button-primary"
+          (click)="confirmImport()"
+          [disabled]="isConfirming"
+        >
+          @if (isConfirming) {
+            Confirmando...
+          } @else {
+            Confirmar importação <span aria-hidden="true">→</span>
+          }
+        </button>
+      </div>
+    }
+
+    @if (isImported) {
+      <div class="notice notice-info" role="status">
+        A importação foi concluída. Os registros brutos estão preservados
+        e podem seguir para a etapa de tratamento.
+      </div>
+
+      <div class="panel confirmation-panel">
+        <div>
+          <span class="eyebrow">PRÓXIMA ETAPA</span>
+
+          <h2>Importação concluída</h2>
+
+          <p class="muted">
+            Agora você pode iniciar o tratamento ETL dos registros importados.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          class="button button-primary"
+          (click)="goToProcessing()"
+        >
+          Ir para tratamento <span aria-hidden="true">→</span>
+        </button>
+      </div>
+
+      <section class="preview-section" aria-labelledby="preview-title">
+        <div class="preview-heading">
+          <div>
+            <h2 id="preview-title">Prévia dos registros importados</h2>
+
+            <p class="muted">
+              Registros brutos retornados pela API. A prévia é limitada
+              pelo servidor.
+            </p>
+          </div>
+
+          <span class="tag">
+            {{ previa?.registros?.length ?? 0 }} registros
+          </span>
+        </div>
+
+        @if (previa && previa.registros.length > 0) {
+          <div
+            class="table-scroll"
+            tabindex="0"
+            role="region"
+            aria-label="Prévia dos registros importados"
+          >
+            <table class="data-table">
+              <thead>
+                <tr>
+                  @for (column of previa.colunas; track column) {
+                    <th scope="col">{{ column }}</th>
+                  }
+                </tr>
+              </thead>
+
+              <tbody>
+                @for (record of previa.registros; track $index) {
+                  <tr>
+                    @for (column of previa.colunas; track column) {
+                      <td>{{ record[column] ?? '—' }}</td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="muted">
+            A API não retornou registros para a prévia.
+          </p>
+        }
+      </section>
+    }
+
+    @if (feedback) {
+      <div class="notice notice-info" role="status">
+        {{ feedback }}
+      </div>
+    }
   }
 </section>

@@ -1,129 +1,248 @@
 <section class="site-container workspace-section processing-workspace">
-  <a class="text-link back-link" [routerLink]="['/importacoes', importId]">
-    <span aria-hidden="true">←</span> Importação e registros brutos
+  <a
+    class="text-link back-link"
+    [routerLink]="['/importacoes', importId]"
+  >
+    <span aria-hidden="true">←</span>
+    Importação e registros brutos
   </a>
 
   <div class="page-heading detail-heading">
     <div>
       <span class="eyebrow">TRATAMENTO E QUALIDADE</span>
       <h1 class="filename-heading">{{ fileName }}</h1>
-      <p>Compare os valores recebidos, as normalizações aplicadas e os alertas de cada campo.</p>
+      <p>
+        Compare os valores recebidos, as normalizações aplicadas
+        e os alertas retornados pelo processamento.
+      </p>
     </div>
-    <span class="tag">Prévia demonstrativa</span>
-  </div>
 
-  <div class="notice notice-info" role="note">
-    Esta tela é uma demonstração visual. O arquivo ainda não foi enviado ao servidor
-    e os indicadores e registros abaixo são fictícios; o processamento real será
-    conectado ao Django na etapa de integração.
+    @if (execution) {
+      <span class="tag">{{ statusLabel }}</span>
+    }
   </div>
 
   <div class="notice notice-info processing-scope" role="note">
-    A demonstração representa o tratamento com regras locais, sem consultas externas.
-    CNPJ matematicamente válido não comprova existência ou situação cadastral da empresa.
+    O tratamento utiliza as regras locais do ETL. CNPJ matematicamente
+    válido não comprova existência ou situação cadastral da empresa.
   </div>
 
-  @if (!processingStarted) {
-    <div class="panel confirmation-panel processing-action">
-      <div>
-        <span class="eyebrow">PRESERVAÇÃO DO ORIGINAL</span>
-        <h2>Iniciar o tratamento dos dados</h2>
-        <p class="muted">
-          Na aplicação integrada, os registros serão normalizados e validados sem
-          excluir linhas inconsistentes. Cada alteração terá sua regra registrada.
-        </p>
-      </div>
-      <button type="button" class="button button-primary" (click)="startProcessing()">
-        Simular tratamento <span aria-hidden="true">→</span>
-      </button>
-    </div>
-  } @else {
-    <div class="panel confirmation-panel processing-action">
-      <div>
-        <span class="eyebrow">PRESERVAÇÃO DO ORIGINAL</span>
-        <h2>Processar novamente esta importação</h2>
-        <p class="muted">
-          Uma nova execução demonstrativa é adicionada ao histórico. Na aplicação real,
-          os registros brutos e os tratamentos anteriores serão preservados.
-        </p>
-      </div>
-      <button type="button" class="button button-primary" (click)="reprocess()">
-        Reprocessar <span aria-hidden="true">→</span>
-      </button>
+  @if (apiError) {
+    <div class="notice notice-info" role="alert">
+      {{ apiError }}
     </div>
   }
 
-  @if (processingStarted) {
-    <section class="panel processing-history" aria-labelledby="history-title">
-      <div class="processing-section-heading">
-        <div>
-          <h2 id="history-title">Histórico de tratamentos</h2>
-          <p class="muted">Selecione uma execução para consultar os resultados demonstrativos dela.</p>
-        </div>
-      </div>
-      <div class="execution-options">
-        @for (execution of executionHistory; track execution) {
-          <button
-            type="button"
-            class="execution-option"
-            [class.execution-option-current]="selectedExecution === execution"
-            [attr.aria-current]="selectedExecution === execution ? 'page' : null"
-            (click)="selectExecution(execution)"
-          >
-            <span class="execution-option-date">Execução demonstrativa {{ execution }}</span>
-            <span>Concluída com alertas</span>
-            <small>Regras locais 2.0.1 · dados fictícios</small>
-          </button>
-        }
-      </div>
-    </section>
-
-    <div class="execution-summary processing-execution" aria-label="Execução selecionada">
-      <strong>Execução selecionada: Concluída com alertas</strong>
-      <span>Execução demonstrativa {{ selectedExecution }}</span>
-      <span>Regras locais 2.0.1 · horários serão informados pelo servidor</span>
+  @if (feedback) {
+    <div class="notice notice-info" role="status">
+      {{ feedback }}
     </div>
+  }
+
+  @if (!execution) {
+    <div class="panel confirmation-panel processing-action">
+      <div>
+        <span class="eyebrow">PRESERVAÇÃO DO ORIGINAL</span>
+
+        <h2>Iniciar o tratamento dos dados</h2>
+
+        <p class="muted">
+          O Django executará o ETL sobre os registros brutos já importados.
+          As alterações e validações serão vinculadas a uma execução
+          identificada pelo servidor.
+        </p>
+      </div>
+
+      <button
+        type="button"
+        class="button button-primary"
+        (click)="startProcessing()"
+        [disabled]="isProcessing || !importId"
+      >
+        @if (isProcessing) {
+          Processando...
+        } @else {
+          Iniciar tratamento <span aria-hidden="true">→</span>
+        }
+      </button>
+    </div>
+  } @else {
+    <div class="execution-summary processing-execution">
+      <strong>Execução: {{ statusLabel }}</strong>
+
+      <span>ID: {{ execution.id }}</span>
+
+      <span>
+        Regras: {{ execution.versao_regras }}
+      </span>
+
+      <span>
+        Iniciada em:
+        {{ execution.iniciado_em | date:'dd/MM/yyyy HH:mm:ss' }}
+      </span>
+
+      @if (execution.finalizado_em) {
+        <span>
+          Finalizada em:
+          {{ execution.finalizado_em | date:'dd/MM/yyyy HH:mm:ss' }}
+        </span>
+      }
+    </div>
+
+    @if (execution.erro) {
+      <div class="notice notice-info" role="alert">
+        {{ execution.erro.mensagem }}
+      </div>
+    }
+
+    @if (execution.status === 'executando') {
+      <div class="panel">
+        <h2>Processamento em andamento</h2>
+
+        <p class="muted">
+          O servidor informou que esta execução ainda está em andamento.
+          Atualize os resultados para consultar o estado mais recente.
+        </p>
+
+        <button
+          type="button"
+          class="button button-outline"
+          (click)="refreshResults()"
+          [disabled]="isLoadingResults"
+        >
+          Atualizar resultados
+        </button>
+      </div>
+    }
+
+    @if (canReprocess) {
+      <div class="panel confirmation-panel processing-action">
+        <div>
+          <span class="eyebrow">NOVA EXECUÇÃO</span>
+
+          <h2>Reprocessar esta importação?</h2>
+
+          <p class="muted">
+            A tentativa anterior falhou. O reprocessamento criará uma
+            nova execução, mantendo o histórico anterior.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          class="button button-primary"
+          (click)="reprocess()"
+          [disabled]="isProcessing"
+        >
+          @if (isProcessing) {
+            Reprocessando...
+          } @else {
+            Reprocessar <span aria-hidden="true">→</span>
+          }
+        </button>
+      </div>
+    }
+
+    @if (canCheckRetry) {
+      <div class="panel">
+        <h2>Verificar possibilidade de reprocessamento</h2>
+
+        <p class="muted">
+          A execução falhou. Consulte novamente o servidor para verificar
+          se é necessário solicitar um reprocessamento explícito.
+        </p>
+
+        <button
+          type="button"
+          class="button button-outline"
+          (click)="checkRetryStatus()"
+          [disabled]="isProcessing"
+        >
+          Consultar estado
+        </button>
+      </div>
+    }
 
     <section class="processing-metrics" aria-labelledby="metrics-title">
       <div class="processing-section-heading">
         <div>
           <h2 id="metrics-title">Qualidade desta execução</h2>
+
           <p class="muted">
-            Indicadores ilustrativos. Um registro pode ter alertas em vários campos;
-            as categorias podem se sobrepor.
+            Indicadores publicados pelo Django para esta execução.
           </p>
         </div>
       </div>
-      <div class="quality-metric-grid">
-        @for (metric of metrics; track metric.label) {
-          <div class="summary-card">
-            <span>{{ metric.label }}</span>
-            <strong>{{ metric.value }}</strong>
-          </div>
-        }
-      </div>
+
+      @if (metrics.length > 0) {
+        <div class="quality-metric-grid">
+          @for (metric of metrics; track metric.label) {
+            <div class="summary-card">
+              <span>{{ metric.label }}</span>
+              <strong>{{ metric.value }}</strong>
+            </div>
+          }
+        </div>
+      } @else {
+        <div class="panel">
+          <p class="muted">
+            A API ainda não disponibilizou indicadores para esta execução.
+          </p>
+        </div>
+      }
     </section>
 
     <section class="processing-records" aria-labelledby="records-title">
       <div class="processing-section-heading">
         <div>
           <h2 id="records-title">Bruto e tratado, lado a lado</h2>
+
           <p class="muted">
-            Amostra fictícia na ordem de origem. O símbolo ∅ representa valor nulo;
-            texto vazio permanece vazio.
+            Valores originais e tratados, com alterações e validações
+            retornadas pela API.
           </p>
         </div>
-        <span class="tag">2 registros de exemplo</span>
+
+        <span class="tag">
+          {{ results.length }} nesta página · {{ resultCount }} no total
+        </span>
       </div>
 
+      @if (isLoadingResults) {
+        <div class="notice notice-info" role="status">
+          Carregando resultados...
+        </div>
+      }
+
+      @if (!isLoadingResults && records.length === 0) {
+        <div class="panel">
+          <p class="muted">
+            Nenhum registro foi retornado nesta página.
+          </p>
+        </div>
+      }
+
       @for (record of records; track record.line) {
-        <article class="comparison-record panel" [attr.aria-labelledby]="'record-' + record.line">
+        <article
+          class="comparison-record panel"
+          [attr.aria-labelledby]="'record-' + record.line"
+        >
           <div class="comparison-record-heading">
             <div>
-              <span class="eyebrow">REGISTRO {{ record.line }}</span>
-              <h3 [id]="'record-' + record.line">Cliente {{ record.clientId }}</h3>
+              <span class="eyebrow">
+                REGISTRO {{ record.line }}
+              </span>
+
+              <h3 [id]="'record-' + record.line">
+                Cliente {{ record.clientId }}
+              </h3>
             </div>
-            <span class="tag" [class.tag-error]="record.statusClass === 'tag-error'" [class.tag-warning]="record.statusClass === 'tag-warning'">
+
+            <span
+              class="tag"
+              [class.tag-error]="record.statusClass === 'tag-error'"
+              [class.tag-warning]="record.statusClass === 'tag-warning'"
+            >
               {{ record.status }}
             </span>
           </div>
@@ -143,19 +262,30 @@
                   <th scope="col">Alertas e validações</th>
                 </tr>
               </thead>
+
               <tbody>
                 @for (field of record.fields; track field.name) {
                   <tr [class.comparison-changed]="field.changed">
                     <th scope="row">
                       <span>{{ field.label }}</span>
+
                       @if (field.changed) {
-                        <small class="normalization-mark">Normalizado</small>
+                        <small class="normalization-mark">
+                          Normalizado
+                        </small>
                       }
                     </th>
-                    <td class="comparison-value">{{ field.original || '∅' }}</td>
-                    <td class="comparison-value comparison-treated">{{ field.treated || '∅' }}</td>
+
+                    <td class="comparison-value">
+                      {{ field.original }}
+                    </td>
+
+                    <td class="comparison-value comparison-treated">
+                      {{ field.treated }}
+                    </td>
+
                     <td>
-                      @if (field.issues.length) {
+                      @if (field.issues.length > 0) {
                         @for (issue of field.issues; track issue.code) {
                           <div
                             class="quality-issue"
@@ -169,7 +299,9 @@
                           </div>
                         }
                       } @else {
-                        <span class="quality-no-issue">Sem alerta local</span>
+                        <span class="quality-no-issue">
+                          Sem validação registrada para este campo
+                        </span>
                       }
                     </td>
                   </tr>
@@ -183,7 +315,8 @@
               Alterações automáticas auditadas
               <span>{{ record.changes.length }}</span>
             </summary>
-            @if (record.changes.length) {
+
+            @if (record.changes.length > 0) {
               <div
                 class="table-scroll audit-scroll"
                 tabindex="0"
@@ -199,15 +332,25 @@
                       <th scope="col">Regra / versão</th>
                     </tr>
                   </thead>
+
                   <tbody>
                     @for (change of record.changes; track change.field) {
                       <tr>
                         <th scope="row">{{ change.field }}</th>
-                        <td class="comparison-value">{{ change.original }}</td>
-                        <td class="comparison-value">{{ change.treated }}</td>
+
+                        <td class="comparison-value">
+                          {{ change.original }}
+                        </td>
+
+                        <td class="comparison-value">
+                          {{ change.treated }}
+                        </td>
+
                         <td>
                           <code>{{ change.rule }}</code>
-                          <small class="audit-rule-version">{{ change.version }}</small>
+                          <small class="audit-rule-version">
+                            {{ change.version }}
+                          </small>
                         </td>
                       </tr>
                     }
@@ -215,23 +358,50 @@
                 </table>
               </div>
             } @else {
-              <p class="muted audit-empty">Nenhum valor deste registro foi alterado pelas regras locais.</p>
+              <p class="muted audit-empty">
+                Nenhuma alteração auditada foi retornada para este registro.
+              </p>
             }
           </details>
         </article>
       }
-    </section>
-  } @else {
-    <div class="panel processing-empty">
-      <h2>O tratamento ainda não foi iniciado</h2>
-      <p class="muted">
-        Após iniciar, esta página demonstrará valores tratados, alertas por campo
-        e alterações auditadas. O arquivo original e os registros brutos serão preservados.
-      </p>
-    </div>
-  }
 
-  @if (feedback) {
-    <div class="notice notice-info" role="status">{{ feedback }}</div>
+      @if (resultCount > 0) {
+        <div class="panel confirmation-panel">
+          <button
+            type="button"
+            class="button button-outline"
+            (click)="previousPage()"
+            [disabled]="!canLoadPreviousPage"
+          >
+            Página anterior
+          </button>
+
+          <span class="muted">
+            Página {{ currentPage }}
+          </span>
+
+          <button
+            type="button"
+            class="button button-outline"
+            (click)="nextPage()"
+            [disabled]="!canLoadNextPage"
+          >
+            Próxima página
+          </button>
+        </div>
+      }
+    </section>
+
+    <div class="panel">
+      <button
+        type="button"
+        class="button button-outline"
+        (click)="refreshResults()"
+        [disabled]="isLoadingResults"
+      >
+        Atualizar resultados
+      </button>
+    </div>
   }
 </section>

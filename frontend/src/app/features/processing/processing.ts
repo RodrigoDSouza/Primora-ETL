@@ -1,23 +1,35 @@
+import { ChangeDetectorRef } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 
-interface DemoIssue {
-  severity: 'erro' | 'alerta' | 'info';
+import { ImportService } from '../../core/services/import.service';
+import {
+  ProcessingChange,
+  ProcessingExecution,
+  ProcessingResult,
+  ProcessingService,
+  ProcessingValidation,
+} from '../../core/services/processing.service';
+
+interface DisplayIssue {
+  severity: string;
   title: string;
   message: string;
   code: string;
 }
 
-interface DemoField {
+interface DisplayField {
   name: string;
   label: string;
   original: string;
   treated: string;
   changed: boolean;
-  issues: DemoIssue[];
+  issues: DisplayIssue[];
 }
 
-interface DemoChange {
+interface DisplayChange {
   field: string;
   original: string;
   treated: string;
@@ -25,309 +37,511 @@ interface DemoChange {
   version: string;
 }
 
-interface DemoRecord {
+interface DisplayRecord {
   line: number;
   clientId: string;
   status: string;
   statusClass: string;
-  fields: DemoField[];
-  changes: DemoChange[];
+  fields: DisplayField[];
+  changes: DisplayChange[];
 }
 
-interface ProcessingNavigationState {
-  fileName?: string;
+interface MetricItem {
+  label: string;
+  value: number;
 }
 
 @Component({
   selector: 'app-processing',
-  imports: [RouterLink],
+  imports: [RouterLink, DatePipe],
   templateUrl: './processing.html',
 })
 export class Processing {
   readonly importId: string;
-  readonly fileName: string;
-  processingStarted = false;
-  executionHistory: number[] = [];
-  selectedExecution = 0;
+
+  fileName = 'Importação';
+
+  execution: ProcessingExecution | null = null;
+  results: ProcessingResult[] = [];
+  records: DisplayRecord[] = [];
+
+  resultCount = 0;
+  currentPage = 1;
+  hasNextPage = false;
+  hasPreviousPage = false;
+
+  isProcessing = false;
+  isLoadingResults = false;
+
   feedback = '';
+  apiError = '';
 
-  readonly metrics = [
-    { label: 'Registros recebidos', value: '2' },
-    { label: 'Registros tratados', value: '2' },
-    { label: 'Registros com alertas', value: '2' },
-    { label: 'Campos normalizados', value: '9' },
-    { label: 'CNPJs matematicamente válidos', value: '0' },
-    { label: 'CNPJs inválidos', value: '2' },
-    { label: 'CNPJs ausentes', value: '0' },
-    { label: 'CEPs com problemas', value: '0' },
-    { label: 'Datas inconsistentes', value: '0' },
-  ];
+  private readonly fieldLabels: Record<string, string> = {
+    id_cliente: 'ID do cliente',
+    razao_social: 'Razão social',
+    cnpj: 'CNPJ',
+    telefone: 'Telefone',
+    email: 'E-mail',
+    bairro_informado: 'Bairro informado',
+    bairro_agrupamento: 'Bairro de agrupamento',
+    cep: 'CEP',
+    cidade: 'Cidade',
+    uf: 'UF',
+    data_cadastro: 'Data de cadastro',
+    vendedor_responsavel: 'Vendedor responsável',
+  };
 
-  readonly records: DemoRecord[] = [
-    {
-      line: 1,
-      clientId: 'CLI-001',
-      status: 'Com dados inválidos',
-      statusClass: 'tag-error',
-      fields: [
-        {
-          name: 'id_cliente',
-          label: 'ID do cliente',
-          original: 'CLI-001',
-          treated: 'CLI-001',
-          changed: false,
-          issues: [],
-        },
-        {
-          name: 'razao_social',
-          label: 'Razão social',
-          original: '  Alfa Comercio de Exemplo Ltda  ',
-          treated: 'Alfa Comercio de Exemplo Ltda',
-          changed: true,
-          issues: [],
-        },
-        {
-          name: 'cnpj',
-          label: 'CNPJ',
-          original: '12.345.678/0001-90',
-          treated: '12345678000190',
-          changed: true,
-          issues: [{
-            severity: 'erro',
-            title: 'Erro de qualidade',
-            message: 'Dígitos verificadores incompatíveis; o número não foi corrigido.',
-            code: 'CNPJ_VERIFICADOR_INVALIDO',
-          }],
-        },
-        {
-          name: 'telefone',
-          label: 'Telefone',
-          original: '(61) 3000-0001',
-          treated: '(61) 3000-0001',
-          changed: false,
-          issues: [],
-        },
-        {
-          name: 'email',
-          label: 'E-mail',
-          original: 'contato.alfa@example.com',
-          treated: 'contato.alfa@example.com',
-          changed: false,
-          issues: [],
-        },
-        {
-          name: 'bairro_informado',
-          label: 'Bairro padronizado',
-          original: 'Centro',
-          treated: 'Centro',
-          changed: false,
-          issues: [],
-        },
-        {
-          name: 'cep',
-          label: 'CEP',
-          original: '70000-000',
-          treated: '70000000',
-          changed: true,
-          issues: [],
-        },
-        {
-          name: 'cidade',
-          label: 'Cidade',
-          original: 'Brasilia',
-          treated: 'Brasília',
-          changed: true,
-          issues: [],
-        },
-        {
-          name: 'uf',
-          label: 'UF',
-          original: 'DF',
-          treated: 'DF',
-          changed: false,
-          issues: [],
-        },
-        {
-          name: 'data_cadastro',
-          label: 'Data de cadastro',
-          original: '2025-01-15',
-          treated: '15/01/2025',
-          changed: true,
-          issues: [],
-        },
-        {
-          name: 'vendedor_responsavel',
-          label: 'Vendedor responsável',
-          original: 'Ana Exemplo',
-          treated: 'Ana Exemplo',
-          changed: false,
-          issues: [],
-        },
-        {
-          name: 'bairro_agrupamento',
-          label: 'Agrupamento comercial',
-          original: '∅',
-          treated: 'Centro',
-          changed: true,
-          issues: [],
-        },
-      ],
-      changes: [
-        { field: 'razao_social', original: '  Alfa Comercio de Exemplo Ltda  ', treated: 'Alfa Comercio de Exemplo Ltda', rule: 'RAZAO_ESPACOS', version: '2.0.1' },
-        { field: 'cnpj', original: '12.345.678/0001-90', treated: '12345678000190', rule: 'CNPJ_NORMALIZAR', version: '2.0.1' },
-        { field: 'cep', original: '70000-000', treated: '70000000', rule: 'CEP_NORMALIZAR', version: '2.0.1' },
-        { field: 'cidade', original: 'Brasilia', treated: 'Brasília', rule: 'CIDADE_GRAFIA_LOCAL', version: '2.0.1' },
-        { field: 'data_cadastro', original: '2025-01-15', treated: '15/01/2025', rule: 'DATA_FORMATO_EXPLICITO', version: '2.0.1' },
-      ],
-    },
-    {
-      line: 2,
-      clientId: 'CLI-002',
-      status: 'Com dados inválidos',
-      statusClass: 'tag-error',
-      fields: [
-        {
-          name: 'id_cliente',
-          label: 'ID do cliente',
-          original: 'CLI-002',
-          treated: 'CLI-002',
-          changed: false,
-          issues: [],
-        },
-        {
-          name: 'razao_social',
-          label: 'Razão social',
-          original: 'Beta Servicos de Demonstracao Ltda',
-          treated: 'Beta Servicos de Demonstracao Ltda',
-          changed: false,
-          issues: [],
-        },
-        {
-          name: 'cnpj',
-          label: 'CNPJ',
-          original: '23.456.789/0001-01',
-          treated: '23456789000101',
-          changed: true,
-          issues: [{
-            severity: 'erro',
-            title: 'Erro de qualidade',
-            message: 'Dígitos verificadores incompatíveis; o número não foi corrigido.',
-            code: 'CNPJ_VERIFICADOR_INVALIDO',
-          }],
-        },
-        {
-          name: 'telefone',
-          label: 'Telefone',
-          original: '(61) 3000-0002',
-          treated: '(61) 3000-0002',
-          changed: false,
-          issues: [],
-        },
-        {
-          name: 'email',
-          label: 'E-mail',
-          original: 'financeiro.beta@example.com',
-          treated: 'financeiro.beta@example.com',
-          changed: false,
-          issues: [],
-        },
-        {
-          name: 'bairro_informado',
-          label: 'Bairro padronizado',
-          original: 'Asa Norte',
-          treated: 'Asa Norte',
-          changed: false,
-          issues: [],
-        },
-        {
-          name: 'cep',
-          label: 'CEP',
-          original: '70700-000',
-          treated: '70700000',
-          changed: true,
-          issues: [],
-        },
-        {
-          name: 'cidade',
-          label: 'Cidade',
-          original: 'Brasilia',
-          treated: 'Brasília',
-          changed: true,
-          issues: [],
-        },
-        {
-          name: 'uf',
-          label: 'UF',
-          original: 'DF',
-          treated: 'DF',
-          changed: false,
-          issues: [],
-        },
-        {
-          name: 'data_cadastro',
-          label: 'Data de cadastro',
-          original: '2025-02-03',
-          treated: '03/02/2025',
-          changed: true,
-          issues: [],
-        },
-        {
-          name: 'vendedor_responsavel',
-          label: 'Vendedor responsável',
-          original: 'Bruno Modelo',
-          treated: 'Bruno Modelo',
-          changed: false,
-          issues: [],
-        },
-        {
-          name: 'bairro_agrupamento',
-          label: 'Agrupamento comercial',
-          original: '∅',
-          treated: 'Asa Norte',
-          changed: true,
-          issues: [],
-        },
-      ],
-      changes: [
-        { field: 'cnpj', original: '23.456.789/0001-01', treated: '23456789000101', rule: 'CNPJ_NORMALIZAR', version: '2.0.1' },
-        { field: 'cep', original: '70700-000', treated: '70700000', rule: 'CEP_NORMALIZAR', version: '2.0.1' },
-        { field: 'cidade', original: 'Brasilia', treated: 'Brasília', rule: 'CIDADE_GRAFIA_LOCAL', version: '2.0.1' },
-        { field: 'data_cadastro', original: '2025-02-03', treated: '03/02/2025', rule: 'DATA_FORMATO_EXPLICITO', version: '2.0.1' },
-      ],
-    },
+  private readonly requiredFields = [
+    'id_cliente',
+    'razao_social',
+    'cnpj',
+    'telefone',
+    'email',
+    'bairro_informado',
+    'cep',
+    'cidade',
+    'uf',
+    'data_cadastro',
+    'vendedor_responsavel',
   ];
 
   constructor(
-    private readonly route: ActivatedRoute,
-    private readonly router: Router,
-  ) {
-    const state = this.router.getCurrentNavigation()?.extras.state as
-      | ProcessingNavigationState
-      | undefined;
+  private readonly route: ActivatedRoute,
+  private readonly importService: ImportService,
+  private readonly processingService: ProcessingService,
+  private readonly cdr: ChangeDetectorRef,
+) {
+  this.importId = this.route.snapshot.paramMap.get('id') ?? '';
 
-    this.importId = this.route.snapshot.paramMap.get('id') ?? 'demonstracao';
-    this.fileName = state?.fileName ?? 'clientes_teste_primora.csv';
+  if (!this.importId) {
+    this.apiError = 'Identificador da importação não informado.';
+    this.cdr.markForCheck();
+    return;
+  }
+
+  this.importService.getImportacao(this.importId).subscribe({
+    next: (importacao) => {
+      this.fileName = importacao.nome_original;
+      this.cdr.markForCheck();
+    },
+    error: (error: unknown) => {
+      this.apiError = this.getErrorMessage(
+        error,
+        'Não foi possível carregar os dados da importação.',
+      );
+      this.cdr.markForCheck();
+    },
+  });
+}
+
+  get statusLabel(): string {
+    const labels: Record<string, string> = {
+      executando: 'Em execução',
+      concluido: 'Concluído',
+      concluido_com_alertas: 'Concluído com alertas',
+      falhou: 'Falhou',
+    };
+
+    const status = this.execution?.status ?? '';
+
+    return labels[status] ?? status;
+  }
+
+  get canReprocess(): boolean {
+    return (
+      this.execution?.status === 'falhou' &&
+      this.execution.erro?.codigo === 'reprocessamento_exigido'
+    );
+  }
+
+  get canCheckRetry(): boolean {
+    return (
+      this.execution?.status === 'falhou' &&
+      !this.canReprocess
+    );
+  }
+
+  get metrics(): MetricItem[] {
+    const values = this.execution?.metricas;
+
+    if (!values) {
+      return [];
+    }
+
+    const definitions = [
+      { key: 'recebidos', label: 'Registros recebidos' },
+      { key: 'tratados', label: 'Registros tratados' },
+      {
+        key: 'registros_com_alertas',
+        label: 'Registros com alertas',
+      },
+      {
+        key: 'campos_normalizados',
+        label: 'Campos normalizados',
+      },
+      { key: 'cnpj_validos', label: 'CNPJs válidos' },
+      { key: 'cnpj_invalidos', label: 'CNPJs inválidos' },
+      { key: 'cnpj_ausentes', label: 'CNPJs ausentes' },
+      {
+        key: 'ceps_com_problemas',
+        label: 'CEPs com problemas',
+      },
+      {
+        key: 'datas_inconsistentes',
+        label: 'Datas inconsistentes',
+      },
+    ];
+
+    return definitions.flatMap((definition) => {
+      const value = values[definition.key];
+
+      if (typeof value !== 'number') {
+        return [];
+      }
+
+      return [{
+        label: definition.label,
+        value,
+      }];
+    });
+  }
+
+  get canLoadNextPage(): boolean {
+    return this.hasNextPage && !this.isLoadingResults;
+  }
+
+  get canLoadPreviousPage(): boolean {
+    return this.hasPreviousPage && !this.isLoadingResults;
   }
 
   startProcessing(): void {
-    this.processingStarted = true;
-    this.executionHistory = [1];
-    this.selectedExecution = 1;
-    this.feedback =
-      'Tratamento demonstrativo concluído. Nenhum dado foi enviado ou gravado no Django.';
+    this.executeProcessing();
   }
 
   reprocess(): void {
-    const latestExecution = this.executionHistory[this.executionHistory.length - 1] ?? 0;
-    const nextExecution = latestExecution + 1;
-    this.executionHistory = [...this.executionHistory, nextExecution];
-    this.selectedExecution = nextExecution;
-    this.feedback =
-      'Nova execução demonstrativa criada. O histórico anterior foi mantido apenas nesta prévia.';
+    if (!this.execution || !this.canReprocess) {
+      return;
+    }
+
+    this.executeProcessing(this.execution.id);
   }
 
-  selectExecution(execution: number): void {
-    this.selectedExecution = execution;
-    this.feedback = `Você está visualizando a execução demonstrativa ${execution}.`;
+  checkRetryStatus(): void {
+    if (!this.canCheckRetry) {
+      return;
+    }
+
+    this.executeProcessing();
+  }
+
+  refreshResults(): void {
+    this.loadResults(this.currentPage);
+  }
+
+  nextPage(): void {
+    if (this.canLoadNextPage) {
+      this.loadResults(this.currentPage + 1);
+    }
+  }
+
+  previousPage(): void {
+    if (this.canLoadPreviousPage) {
+      this.loadResults(this.currentPage - 1);
+    }
+  }
+
+  private executeProcessing(previousExecutionId?: string): void {
+  this.isProcessing = true;
+  this.apiError = '';
+  this.feedback = '';
+
+  this.cdr.markForCheck();
+
+  const request$ = previousExecutionId
+    ? this.processingService.reprocess(
+        this.importId,
+        previousExecutionId,
+      )
+    : this.processingService.process(this.importId);
+
+  request$.subscribe({
+    next: (execution) => {
+      this.isProcessing = false;
+      this.execution = execution;
+
+      this.feedback = this.getExecutionFeedback(execution.status);
+
+      this.cdr.markForCheck();
+
+      this.loadResults(1);
+    },
+
+    error: (error: unknown) => {
+      this.isProcessing = false;
+
+      const body =
+        error instanceof HttpErrorResponse
+          ? error.error
+          : null;
+
+      if (this.isExecutionPayload(body)) {
+        this.execution = body;
+
+        this.apiError =
+          body.erro?.mensagem ??
+          'O servidor não conseguiu concluir o processamento.';
+
+        this.cdr.markForCheck();
+
+        this.loadResults(1);
+        return;
+      }
+
+      this.apiError = this.getErrorMessage(
+        error,
+        'Não foi possível iniciar o tratamento.',
+      );
+
+      this.cdr.markForCheck();
+    },
+  });
+}
+
+  private loadResults(page: number): void {
+  if (!this.execution) {
+    return;
+  }
+
+  this.isLoadingResults = true;
+  this.apiError = '';
+
+  this.cdr.markForCheck();
+
+  this.processingService
+    .getResults(this.execution.id, page)
+    .subscribe({
+      next: (response) => {
+        this.execution = response.execucao;
+        this.results = response.results;
+        this.resultCount = response.count;
+        this.currentPage = page;
+
+        this.hasNextPage = response.next !== null;
+        this.hasPreviousPage = response.previous !== null;
+
+        this.records = response.results.map((record) =>
+          this.mapRecord(record),
+        );
+
+        this.isLoadingResults = false;
+
+        this.cdr.markForCheck();
+      },
+
+      error: (error: unknown) => {
+        this.isLoadingResults = false;
+
+        this.apiError = this.getErrorMessage(
+          error,
+          'A execução foi localizada, mas não foi possível carregar os resultados.',
+        );
+
+        this.cdr.markForCheck();
+      },
+    });
+}
+
+  private mapRecord(record: ProcessingResult): DisplayRecord {
+    const treated = record.tratado;
+    const validations = treated?.validacoes ?? [];
+    const changes = treated?.alteracoes ?? [];
+
+    const fieldNames = [...this.requiredFields];
+
+    if (
+      treated &&
+      treated['bairro_agrupamento'] !== undefined
+    ) {
+      fieldNames.push('bairro_agrupamento');
+    }
+
+    const fields = fieldNames.map((name) => {
+      const fieldValidations = validations.filter(
+        (validation) => validation.campo === name,
+      );
+
+      return {
+        name,
+        label: this.fieldLabels[name] ?? name,
+        original: this.formatValue(
+          record.dados_originais[name],
+        ),
+        treated: treated
+          ? this.formatValue(treated[name])
+          : '—',
+        changed: changes.some(
+          (change) => change.campo === name,
+        ),
+        issues: fieldValidations.map((validation) =>
+          this.mapValidation(validation),
+        ),
+      };
+    });
+
+    const hasErrors = validations.some((validation) =>
+      ['erro', 'error', 'critico'].includes(
+        validation.severidade.toLowerCase(),
+      ),
+    );
+
+    const statusClass = hasErrors
+      ? 'tag-error'
+      : validations.length > 0
+        ? 'tag-warning'
+        : '';
+
+    return {
+      line: record.numero_linha,
+      clientId: this.formatValue(
+        record.dados_originais['id_cliente'],
+      ),
+      status:
+        treated?.status_qualidade ??
+        (treated ? 'Tratado' : record.status_leitura),
+      statusClass,
+      fields,
+      changes: changes.map((change) =>
+        this.mapChange(change),
+      ),
+    };
+  }
+
+
+
+  private mapValidation(
+    validation: ProcessingValidation,
+  ): DisplayIssue {
+    const severity = validation.severidade.toLowerCase();
+
+    const titles: Record<string, string> = {
+      erro: 'Erro de qualidade',
+      alerta: 'Alerta',
+      info: 'Informação',
+    };
+
+    return {
+      severity,
+      title: titles[severity] ?? validation.severidade,
+      message: validation.mensagem,
+      code: validation.codigo_regra,
+    };
+  }
+
+  private mapChange(change: ProcessingChange): DisplayChange {
+    return {
+      field: change.campo,
+      original: this.formatValue(change.valor_original),
+      treated: this.formatValue(change.valor_tratado),
+      rule: change.codigo_regra,
+      version: change.versao_regra,
+    };
+  }
+
+  private formatValue(value: unknown): string {
+    if (value === null) {
+      return '∅';
+    }
+
+    if (value === undefined) {
+      return '—';
+    }
+
+    if (value === '') {
+      return '(vazio)';
+    }
+
+    return String(value);
+  }
+
+  private getExecutionFeedback(status: string): string {
+    const messages: Record<string, string> = {
+      executando:
+        'A execução está em andamento. Atualize os resultados para consultar o estado mais recente.',
+      concluido:
+        'Tratamento concluído com sucesso.',
+      concluido_com_alertas:
+        'Tratamento concluído. Existem alertas para revisar nos resultados.',
+      falhou:
+        'O processamento falhou. Consulte a mensagem retornada pelo servidor.',
+    };
+
+    return messages[status] ?? 'Resposta do processamento recebida.';
+  }
+
+  private isExecutionPayload(
+    value: unknown,
+  ): value is ProcessingExecution {
+    if (!value || typeof value !== 'object') {
+      return false;
+    }
+
+    const data = value as Record<string, unknown>;
+
+    return (
+      typeof data['id'] === 'string' &&
+      typeof data['status'] === 'string'
+    );
+  }
+
+  private getErrorMessage(
+    error: unknown,
+    fallback: string,
+  ): string {
+    if (error instanceof HttpErrorResponse) {
+      if (error.status === 0) {
+        return 'Não foi possível conectar ao Django. Verifique se o servidor está em execução.';
+      }
+
+      const body = error.error;
+
+      if (body && typeof body === 'object') {
+        const data = body as Record<string, unknown>;
+        const nestedError = data['erro'];
+
+        if (
+          nestedError &&
+          typeof nestedError === 'object'
+        ) {
+          const message = (
+            nestedError as Record<string, unknown>
+          )['mensagem'];
+
+          if (typeof message === 'string') {
+            return message;
+          }
+        }
+
+        for (const key of ['detail', 'mensagem', 'message']) {
+          if (typeof data[key] === 'string') {
+            return data[key] as string;
+          }
+        }
+
+        const messages = Object.values(data)
+          .flatMap((value) =>
+            Array.isArray(value) ? value : [value],
+          )
+          .filter(
+            (value): value is string =>
+              typeof value === 'string',
+          );
+
+        if (messages.length > 0) {
+          return messages.join(' ');
+        }
+      }
+    }
+
+    return fallback;
   }
 }
