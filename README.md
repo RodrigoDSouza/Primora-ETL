@@ -31,6 +31,11 @@ XLSX e JSON a partir desse recorte, com seleção explícita e recibo auditado.
 Interface de revisão, IBGE, APIs Gold/exportação, dashboard completo e hospedagem
 permanecem para etapas futuras.
 
+O [Relatório de Qualidade de Dados](docs/relatorio-qualidade.md) oferece agregados
+por coluna e execução sobre o snapshot tratado persistido, por serviço Python e
+comando Django somente leitura. Não recalcula regras nem aplica revisões humanas;
+não substitui a elegibilidade Gold.
+
 A direção adotada é evoluir para **monólito modular Django + Django REST
 Framework (DRF), API `/api/v1/` e Angular**, conforme a
 [ADR-017](docs/decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017).
@@ -499,6 +504,7 @@ principal; os planos originais continuam disponíveis como histórico. Estudos e
 | [Etapa 5A.2: API de revisão](docs/etapa-5a2-api-revisao.md) | Contrato para Angular: URLs, JSON, sessão/CSRF, filtros, idempotência, erros e testes |
 | [Etapa 5B: projeção Gold](docs/etapa-5b-gold.md) | Valores efetivos, política de elegibilidade, referência reproduzível, indicadores e contrato Python |
 | [Etapa 5C: exportação Gold](docs/etapa-5c-exportacao-gold.md) | CSV/XLSX/JSON, proteção de planilhas, referência, recibo, limites e contrato futuro REST |
+| [Relatório de Qualidade de Dados](docs/relatorio-qualidade.md) | Indicadores por coluna/snapshot, contrato JSON, comando Django, autorização, evidências e limites |
 | [Estudos complementares da arquitetura](docs/arquitetura/arquitetura-alvo.md) | Diagnóstico posterior, comparações, autenticação, testes e alternativas de deploy |
 | [Registro da Etapa 1](docs/implementacao-etapa-1.md) | Arquivos entregues, modelos, decisões, testes executados e limitações |
 | [Registro da Etapa 2](docs/implementacao-etapa-2.md) | Regras locais, snapshots de tratamento, auditoria, testes e amostra de 47 registros |
