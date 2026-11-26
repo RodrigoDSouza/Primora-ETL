@@ -2,13 +2,7 @@
   <div class="page-heading">
     <span class="eyebrow">RASTREABILIDADE DAS OPERAÇÕES</span>
     <h1>Histórico de Auditoria</h1>
-    <p>Consulte o que foi realizado, quem solicitou e quais valores foram preservados ou normalizados.</p>
-  </div>
-
-  <div class="notice notice-info" role="note">
-    Prévia demonstrativa com eventos fictícios. Na aplicação integrada, a consulta respeitará
-    as permissões do usuário e exibirá somente operações autorizadas. Transformações automáticas
-    são executadas pelo Sistema ETL; o solicitante é identificado separadamente.
+    <p>Consulte operações registradas e execuções no seu escopo de acesso.</p>
   </div>
 
   <form class="panel primora-form audit-filter-panel" (ngSubmit)="applyFilters()">
@@ -23,13 +17,8 @@
         <input id="audit-end" name="fim" type="date" class="form-control" [(ngModel)]="filters.fim" />
       </div>
       <div class="form-field">
-        <label for="audit-user">Usuário solicitante ou decisor</label>
-        <select id="audit-user" name="usuario" class="form-select" [(ngModel)]="filters.usuario">
-          <option value="">Todos no meu escopo</option>
-          @for (user of users; track user.value) {
-            <option [value]="user.value">{{ user.label }}</option>
-          }
-        </select>
+        <label for="audit-user">ID do usuário</label>
+        <input id="audit-user" name="usuario" type="text" inputmode="numeric" class="form-control" placeholder="ID do solicitante ou decisor" [(ngModel)]="filters.usuario" />
       </div>
       <div class="form-field">
         <label for="audit-operation">Tipo de operação</label>
@@ -50,7 +39,7 @@
       </div>
       <div class="form-field">
         <label for="audit-client">Cliente (ID informado)</label>
-        <input id="audit-client" name="cliente" type="text" class="form-control" maxlength="255" placeholder="ID exato do cliente" [(ngModel)]="filters.cliente" />
+        <input id="audit-client" name="cliente" type="text" maxlength="255" class="form-control" placeholder="ID exato do cliente" [(ngModel)]="filters.cliente" />
       </div>
       <div class="form-field">
         <label for="audit-result">Resultado</label>
@@ -63,106 +52,107 @@
       </div>
     </div>
     <p class="muted audit-filter-help">
-      O período inclui as duas datas, no horário de Brasília. Cliente usa o ID informado exato.
-      Usuário corresponde ao solicitante ou decisor registrado em um evento real.
+      O período inclui as duas datas no horário de Brasília. O filtro de usuário usa o ID registrado no evento.
     </p>
+    @if (!filtersValid) {
+      <div class="notice notice-error" role="alert">{{ filterMessage }}</div>
+    }
     <div class="audit-actions">
       <button class="button button-primary" type="submit">Aplicar filtros</button>
       <button class="button button-outline" type="button" (click)="clearFilters()">Limpar filtros</button>
     </div>
   </form>
 
-  @if (!filtersValid) {
-    <div class="notice notice-error" role="alert">{{ filterMessage }}</div>
+  @if (selectedEvent; as event) {
+    <section class="panel audit-filter-panel" aria-labelledby="audit-detail-title" aria-live="polite">
+      <div class="processing-section-heading">
+        <div>
+          <h2 id="audit-detail-title">Detalhes do evento</h2>
+          <p class="muted">Informações disponibilizadas pelo registro de auditoria.</p>
+        </div>
+        <button class="button button-outline button-small" type="button" (click)="closeEvent()">Fechar</button>
+      </div>
+      @if (loadingDetail) {
+        <p class="muted" role="status">Carregando detalhes…</p>
+      }
+      @if (detailErrorMessage) {
+        <div class="notice notice-error" role="alert">{{ detailErrorMessage }}</div>
+      }
+      <dl class="audit-detail-list">
+        <dt>Identificador</dt><dd>{{ event.id }}</dd>
+        <dt>Data e hora</dt><dd>{{ dateLabel(event.criado_em) }}</dd>
+        <dt>Operação</dt><dd>{{ operationLabel(event.operacao) }}</dd>
+        <dt>Resultado</dt><dd>{{ resultLabel(event.resultado) }}</dd>
+        <dt>Origem</dt><dd>{{ originLabel(event.origem) }}</dd>
+        <dt>Solicitante</dt><dd>{{ userLabel(event.usuario_iniciador) }}</dd>
+        <dt>Decisor</dt><dd>{{ userLabel(event.usuario_decisor) }}</dd>
+        <dt>Arquivo</dt><dd>{{ event.arquivo_id ?? 'Não identificado' }}</dd>
+        <dt>Execução</dt><dd>{{ event.execucao_id ?? 'Não identificada' }}</dd>
+        <dt>Evento de origem</dt><dd>{{ event.evento_origem_id ?? 'Não identificado' }}</dd>
+      </dl>
+    </section>
   }
 
   <section class="audit-section" aria-labelledby="audit-events-title">
     <div class="processing-section-heading">
       <div>
         <h2 id="audit-events-title">Eventos de operação</h2>
-        <p class="muted">Horários de Brasília. Valores por campo estão disponíveis nos registros da execução.</p>
+        <p class="muted">A autoria pode não estar identificada em registros históricos.</p>
       </div>
-      <span class="tag">{{ filteredEvents.length }} evento{{ filteredEvents.length === 1 ? '' : 's' }}</span>
+      <span class="tag">{{ eventCount }} evento{{ eventCount === 1 ? '' : 's' }}</span>
     </div>
 
-    @if (visibleEvents.length) {
+    @if (eventsErrorMessage) {
+      <div class="notice notice-error" role="alert">{{ eventsErrorMessage }}</div>
+    }
+
+    @if (loadingEvents) {
+      <div class="panel processing-empty" role="status"><p>Carregando eventos…</p></div>
+    } @else if (events.length) {
       <div class="table-scroll" tabindex="0" role="region" aria-label="Eventos de auditoria">
         <table class="data-table audit-event-table">
           <thead>
             <tr>
               <th scope="col">Data e hora</th>
-              <th scope="col">Usuário / executor</th>
+              <th scope="col">Solicitante / decisor</th>
               <th scope="col">Operação</th>
-              <th scope="col">Registro afetado</th>
-              <th scope="col">Campo</th>
-              <th scope="col">Valor anterior</th>
-              <th scope="col">Valor posterior</th>
+              <th scope="col">Arquivo / execução</th>
               <th scope="col">Origem</th>
-              <th scope="col">Status</th>
-              <th scope="col">Justificativa</th>
+              <th scope="col">Resultado</th>
+              <th scope="col">Detalhes</th>
             </tr>
           </thead>
           <tbody>
-            @for (event of visibleEvents; track event.id) {
-              <tr [id]="'evento-' + event.id">
+            @for (event of events; track event.id) {
+              <tr>
+                <td>{{ dateLabel(event.criado_em) }}<small class="audit-rule-version">{{ event.id }}</small></td>
                 <td>
-                  {{ event.dateLabel }}
-                  <small class="audit-rule-version">{{ event.id }}</small>
+                  <span>Solicitante: {{ userLabel(event.usuario_iniciador) }}</span>
+                  <small class="audit-rule-version">Decisor: {{ userLabel(event.usuario_decisor) }}</small>
                 </td>
+                <td>{{ operationLabel(event.operacao) }}</td>
                 <td>
-                  <strong>{{ event.executor }}</strong>
-                  <small class="audit-rule-version">Solicitante: {{ event.requester }}</small>
-                  @if (event.responsible !== 'Não se aplica') {
-                    <small class="audit-rule-version">Decisor: {{ event.responsible }}</small>
-                  }
+                  <span>{{ event.arquivo_id ?? 'Arquivo não identificado' }}</span>
+                  <small class="audit-rule-version">Execução: {{ event.execucao_id ?? 'Não identificada' }}</small>
                 </td>
+                <td>{{ originLabel(event.origem) }}</td>
                 <td>
-                  <strong>{{ event.operationLabel }}</strong>
-                  <p class="audit-event-message">{{ event.message }}</p>
-                </td>
-                <td>
-                  <span>{{ event.fileName || 'Não identificado' }}</span>
-                  <small class="audit-rule-version">{{ event.entity || 'Contexto operacional' }} · {{ event.recordId }}</small>
-                  @if (event.executionId) {
-                    <button class="audit-inline-link" type="button" (click)="openExecution(event.executionId)">
-                      Resumo e registros da execução
-                    </button>
-                  }
-                </td>
-                <td>{{ event.executionId ? 'Detalhado por registro' : 'Não se aplica' }}</td>
-                <td>
-                  @if (event.executionId) {
-                    <button class="audit-inline-link" type="button" (click)="openExecution(event.executionId)">Ver registros</button>
-                  } @else {
-                    Não se aplica
-                  }
-                </td>
-                <td>
-                  @if (event.executionId) {
-                    <button class="audit-inline-link" type="button" (click)="openExecution(event.executionId)">Ver registros</button>
-                  } @else {
-                    Não se aplica
-                  }
-                </td>
-                <td>{{ event.originLabel }}</td>
-                <td>
-                  <span class="tag" [class.tag-error]="event.result === 'falha'" [class.tag-warning]="event.result === 'com_alertas'">
-                    {{ event.resultLabel }}
+                  <span class="tag" [class.tag-error]="event.resultado === 'falha'" [class.tag-warning]="event.resultado === 'com_alertas'">
+                    {{ resultLabel(event.resultado) }}
                   </span>
                 </td>
-                <td>{{ event.justification }}</td>
+                <td><button class="audit-inline-link" type="button" (click)="openEvent(event)">Consultar evento</button></td>
               </tr>
             }
           </tbody>
         </table>
       </div>
-
       <nav class="processing-pagination" aria-label="Páginas dos eventos">
-        <button class="button button-outline button-small" type="button" [disabled]="eventPage === 1" (click)="changeEventPage(-1)">
+        <button class="button button-outline button-small" type="button" [disabled]="eventPage === 1 || loadingEvents" (click)="changeEventPage(-1)">
           <span aria-hidden="true">←</span> Anterior
         </button>
         <span>{{ eventPageLabel() }}</span>
-        <button class="button button-outline button-small" type="button" [disabled]="eventPage === eventPages" (click)="changeEventPage(1)">
+        <button class="button button-outline button-small" type="button" [disabled]="eventPage === eventPages || loadingEvents" (click)="changeEventPage(1)">
           Próxima <span aria-hidden="true">→</span>
         </button>
       </nav>
@@ -174,58 +164,61 @@
   <section class="audit-section" aria-labelledby="audit-executions-title">
     <div class="processing-section-heading">
       <div>
-        <h2 id="audit-executions-title">Execuções e registros</h2>
-        <p class="muted">Inclui execuções históricas anteriores aos eventos. A ausência de evento não identifica um autor individual.</p>
+        <h2 id="audit-executions-title">Execuções</h2>
+        <p class="muted">Inclui execuções históricas que podem não ter eventos associados.</p>
       </div>
-      <span class="tag">{{ filteredExecutions.length }} execuç{{ filteredExecutions.length === 1 ? 'ão' : 'ões' }}</span>
+      <span class="tag">{{ executionCount }} execuç{{ executionCount === 1 ? 'ão' : 'ões' }}</span>
     </div>
 
-    @if (visibleExecutions.length) {
+    @if (executionsErrorMessage) {
+      <div class="notice notice-error" role="alert">{{ executionsErrorMessage }}</div>
+    }
+
+    @if (loadingExecutions) {
+      <div class="panel processing-empty" role="status"><p>Carregando execuções…</p></div>
+    } @else if (executions.length) {
       <div class="table-scroll" tabindex="0" role="region" aria-label="Execuções auditáveis">
         <table class="data-table audit-execution-table">
           <thead>
             <tr>
-              <th scope="col">Horário da execução</th>
+              <th scope="col">Iniciada em</th>
               <th scope="col">Arquivo</th>
               <th scope="col">Tipo</th>
-              <th scope="col">Resultado</th>
+              <th scope="col">Status</th>
+              <th scope="col">Solicitante / executor</th>
               <th scope="col">Registros</th>
             </tr>
           </thead>
           <tbody>
-            @for (execution of visibleExecutions; track execution.id) {
+            @for (execution of executions; track execution.id) {
               <tr>
+                <td>{{ dateLabel(execution.iniciado_em) }}<small class="audit-rule-version">{{ execution.id }}</small></td>
                 <td>
-                  {{ execution.dateLabel }}
-                  <small class="audit-rule-version">{{ execution.id }}</small>
+                  <span>{{ execution.arquivo.nome_original }}</span>
+                  <small class="audit-rule-version">Arquivo {{ execution.arquivo.id }}</small>
                 </td>
-                <td>
-                  {{ execution.fileName }}
-                  <small class="audit-rule-version">Arquivo {{ execution.fileId }}</small>
-                </td>
-                <td>{{ execution.typeLabel }}</td>
+                <td>{{ execution.tipo }}</td>
                 <td>
                   <span class="tag" [class.tag-warning]="execution.status === 'concluido_com_alertas'" [class.tag-error]="execution.status === 'falhou'">
-                    {{ execution.statusLabel }}
+                    {{ execution.status }}
                   </span>
                 </td>
                 <td>
-                  <button class="audit-inline-link" type="button" (click)="openExecution(execution.id)">
-                    Consultar {{ execution.totalRows }} registro{{ execution.totalRows === 1 ? '' : 's' }}
-                  </button>
+                  <span>Solicitante: {{ userLabel(execution.usuario_solicitante) }}</span>
+                  <small class="audit-rule-version">Executor: {{ execution.executor?.nome_exibicao ?? 'Não identificado' }}</small>
                 </td>
+                <td>{{ execution.total_linhas }}</td>
               </tr>
             }
           </tbody>
         </table>
       </div>
-
       <nav class="processing-pagination" aria-label="Páginas das execuções">
-        <button class="button button-outline button-small" type="button" [disabled]="executionPage === 1" (click)="changeExecutionPage(-1)">
+        <button class="button button-outline button-small" type="button" [disabled]="executionPage === 1 || loadingExecutions" (click)="changeExecutionPage(-1)">
           <span aria-hidden="true">←</span> Anterior
         </button>
         <span>{{ executionPageLabel() }}</span>
-        <button class="button button-outline button-small" type="button" [disabled]="executionPage === executionPages" (click)="changeExecutionPage(1)">
+        <button class="button button-outline button-small" type="button" [disabled]="executionPage === executionPages || loadingExecutions" (click)="changeExecutionPage(1)">
           Próxima <span aria-hidden="true">→</span>
         </button>
       </nav>
@@ -233,12 +226,4 @@
       <div class="panel processing-empty"><p>Nenhuma execução encontrada para esta consulta.</p></div>
     }
   </section>
-
-  @if (feedback) {
-    <div class="notice notice-info" role="status">{{ feedback }}</div>
-  }
-
-  <p class="audit-demo-footnote">
-    A prévia usa 3 itens por página para permitir testar a navegação. A consulta real do Django utiliza 25 itens por página.
-  </p>
 </section>

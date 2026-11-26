@@ -2,7 +2,8 @@ import { ChangeDetectorRef } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { ImportService } from '../../core/services/import.service';
 import {
@@ -12,12 +13,19 @@ import {
   ProcessingService,
   ProcessingValidation,
 } from '../../core/services/processing.service';
+import {
+  REVIEW_MISSING_FIELDS,
+  ReviewMissingCode,
+  ReviewProposalField,
+  ReviewService,
+} from '../../core/services/review.service';
 
 interface DisplayIssue {
   severity: string;
   title: string;
   message: string;
   code: string;
+  validation: ProcessingValidation;
 }
 
 interface DisplayField {
@@ -26,6 +34,7 @@ interface DisplayField {
   original: string;
   treated: string;
   changed: boolean;
+  currentValue: unknown;
   issues: DisplayIssue[];
 }
 
@@ -53,7 +62,7 @@ interface MetricItem {
 
 @Component({
   selector: 'app-processing',
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink, DatePipe, FormsModule],
   templateUrl: './processing.html',
 })
 export class Processing {
@@ -75,6 +84,9 @@ export class Processing {
 
   feedback = '';
   apiError = '';
+  proposalValues: Record<number, string> = {};
+  proposalSaving: Record<number, boolean> = {};
+  proposalErrors: Record<number, string> = {};
 
   private readonly fieldLabels: Record<string, string> = {
     id_cliente: 'ID do cliente',
@@ -109,6 +121,8 @@ export class Processing {
   private readonly route: ActivatedRoute,
   private readonly importService: ImportService,
   private readonly processingService: ProcessingService,
+  private readonly reviewService: ReviewService,
+  private readonly router: Router,
   private readonly cdr: ChangeDetectorRef,
 ) {
   this.importId = this.route.snapshot.paramMap.get('id') ?? '';
@@ -250,6 +264,117 @@ export class Processing {
     }
   }
 
+  canProposeCorrection(
+    validation: ProcessingValidation,
+    currentValue: unknown,
+  ): boolean {
+    const code = validation.codigo_regra;
+    const allowedField = REVIEW_MISSING_FIELDS[code as ReviewMissingCode];
+    return (
+      !!this.execution &&
+      ['concluido', 'concluido_com_alertas'].includes(this.execution.status) &&
+      Number.isSafeInteger(validation.id) &&
+      validation.id > 0 &&
+      !!allowedField &&
+      allowedField === validation.campo &&
+      (currentValue === null || currentValue === undefined || currentValue === '')
+    );
+  }
+
+  setProposalValue(validationId: number, value: string): void {
+    this.proposalValues[validationId] = value;
+  }
+
+  submitCorrection(
+    validation: ProcessingValidation,
+    currentValue: unknown,
+    fieldValue: string,
+  ): void {
+    const validationId = validation.id;
+    const value = fieldValue;
+    const field = validation.campo as ReviewProposalField;
+
+    if (
+      !this.execution ||
+      !this.canProposeCorrection(validation, currentValue) ||
+      this.proposalSaving[validationId]
+    ) {
+      return;
+    }
+    if (!value.trim() || value.length > 10000) {
+      this.proposalErrors[validationId] = 'Informe um valor textual de até 10000 caracteres.';
+      this.cdr.markForCheck();
+      return;
+    }
+
+    this.proposalSaving[validationId] = true;
+    this.proposalErrors[validationId] = '';
+    this.cdr.markForCheck();
+
+    this.reviewService
+      .createProposal(validationId, validation.codigo_regra, field, value)
+      .subscribe({
+        next: (pending) => {
+          this.proposalSaving[validationId] = false;
+          this.cdr.markForCheck();
+          void this.router.navigate(
+            [
+              '/importacoes',
+              this.importId,
+              'tratamento',
+              'execucoes',
+              this.execution?.id,
+              'revisao',
+            ],
+            { state: { focusPendingId: pending.id, feedback: 'Proposta registrada.' } },
+          );
+        },
+        error: (error: unknown) => {
+          this.proposalSaving[validationId] = false;
+          if (error instanceof HttpErrorResponse && error.status === 409) {
+            const conflictMessage = this.getErrorMessage(
+              error,
+              'A evidência já possui uma proposta diferente. Revise a pendência antes de continuar.',
+            );
+            this.proposalErrors[validationId] = conflictMessage;
+            this.cdr.markForCheck();
+            this.reviewService
+              .findPendingByValidation(this.execution!.id, validationId, validation.campo)
+              .subscribe({
+                next: (pending) => {
+                  if (pending) {
+                    void this.router.navigate(
+                      [
+                        '/importacoes',
+                        this.importId,
+                        'tratamento',
+                        'execucoes',
+                        this.execution?.id,
+                        'revisao',
+                      ],
+                      { state: { focusPendingId: pending.id, conflictMessage } },
+                    );
+                  } else {
+                    this.cdr.markForCheck();
+                  }
+                },
+                error: (lookupError: unknown) => {
+                  this.proposalErrors[validationId] =
+                    `${conflictMessage} Não foi possível atualizar a lista de pendências: ${this.getErrorMessage(lookupError, 'erro de consulta')}`;
+                  this.cdr.markForCheck();
+                },
+              });
+            return;
+          }
+          this.proposalErrors[validationId] = this.getErrorMessage(
+            error,
+            'Não foi possível registrar a proposta.',
+          );
+          this.cdr.markForCheck();
+        },
+      });
+  }
+
   private executeProcessing(previousExecutionId?: string): void {
   this.isProcessing = true;
   this.apiError = '';
@@ -382,6 +507,7 @@ export class Processing {
         changed: changes.some(
           (change) => change.campo === name,
         ),
+        currentValue: treated?.[name],
         issues: fieldValidations.map((validation) =>
           this.mapValidation(validation),
         ),
@@ -434,6 +560,7 @@ export class Processing {
       title: titles[severity] ?? validation.severidade,
       message: validation.mensagem,
       code: validation.codigo_regra,
+      validation,
     };
   }
 
@@ -500,6 +627,18 @@ export class Processing {
     if (error instanceof HttpErrorResponse) {
       if (error.status === 0) {
         return 'Não foi possível conectar ao Django. Verifique se o servidor está em execução.';
+      }
+
+      if (error.status === 403) {
+        return 'A sessão expirou ou a operação não está autorizada. Entre novamente e tente consultar a pendência.';
+      }
+
+      if (error.status === 404) {
+        return 'A validação ou a execução não está disponível no seu escopo.';
+      }
+
+      if (error.status === 503) {
+        return 'O serviço de revisão está temporariamente indisponível. Tente novamente mais tarde.';
       }
 
       const body = error.error;

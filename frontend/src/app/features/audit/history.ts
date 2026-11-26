@@ -1,7 +1,15 @@
-import { Component } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectorRef, Component, OnDestroy, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Subscription } from 'rxjs';
+import {
+  AuditEvent,
+  AuditExecution,
+  AuditFilters,
+  AuditService,
+} from '../../core/services/audit.service';
 
-interface AuditFilters {
+interface AuditFilterForm {
   inicio: string;
   fim: string;
   usuario: string;
@@ -12,54 +20,18 @@ interface AuditFilters {
   resultado: string;
 }
 
-interface AuditEvent {
-  id: string;
-  date: string;
-  dateLabel: string;
-  requester: string;
-  executor: string;
-  responsible: string;
-  operation: string;
-  operationLabel: string;
-  message: string;
-  fileName: string;
-  fileId: string;
-  entity: string;
-  recordId: string;
-  executionId: string;
-  origin: string;
-  originLabel: string;
-  result: string;
-  resultLabel: string;
-  justification: string;
-  clientIds: string[];
-}
-
-interface AuditExecution {
-  id: string;
-  date: string;
-  dateLabel: string;
-  fileName: string;
-  fileId: string;
-  type: string;
-  typeLabel: string;
-  status: string;
-  statusLabel: string;
-  totalRows: number;
-  clientIds: string[];
-}
-
 @Component({
   selector: 'app-audit-history',
   imports: [FormsModule],
   templateUrl: './history.html',
 })
-export class AuditHistory {
-  readonly pageSize = 3;
-  readonly users = [
-    { value: 'operador.demo', label: 'operador.demo' },
-    { value: 'coordenador.demo', label: 'coordenador.demo' },
-  ];
+export class AuditHistory implements OnDestroy {
+  private readonly auditService = inject(AuditService);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private eventsRequest?: Subscription;
+  private executionsRequest?: Subscription;
+  private detailRequest?: Subscription;
+  readonly pageSize = 25;
 
   readonly operations = [
     { value: 'arquivo_recebido', label: 'Arquivo recebido' },
@@ -88,301 +60,148 @@ export class AuditHistory {
     { value: 'falha', label: 'Falha' },
   ];
 
-  filters: AuditFilters = this.emptyFilters();
-  appliedFilters: AuditFilters = this.emptyFilters();
-  filtersValid = true;
-  filterMessage = '';
-  feedback = '';
+  filters = this.emptyFilters();
+  private appliedFilters: AuditFilters = {};
+  events: AuditEvent[] = [];
+  executions: AuditExecution[] = [];
+  eventCount = 0;
+  executionCount = 0;
   eventPage = 1;
   executionPage = 1;
+  selectedEvent: AuditEvent | null = null;
+  filtersValid = true;
+  filterMessage = '';
+  eventsErrorMessage = '';
+  executionsErrorMessage = '';
+  detailErrorMessage = '';
+  loadingEvents = false;
+  loadingExecutions = false;
+  loadingDetail = false;
 
-  readonly events: AuditEvent[] = [
-    {
-      id: 'e3000000-0000-4000-8000-000000000001',
-      date: '2026-11-17',
-      dateLabel: '17/11/2026 09:10:12',
-      requester: 'operador.demo',
-      executor: 'operador.demo',
-      responsible: 'Não se aplica',
-      operation: 'arquivo_recebido',
-      operationLabel: 'Arquivo recebido',
-      message: 'operador.demo enviou o arquivo clientes_teste_primora.csv.',
-      fileName: 'clientes_teste_primora.csv',
-      fileId: 'a1000000-0000-4000-8000-000000000001',
-      entity: 'arquivo_importado',
-      recordId: 'Não registrado',
-      executionId: '',
-      origin: 'usuario',
-      originLabel: 'Usuário',
-      result: 'sucesso',
-      resultLabel: 'Sucesso',
-      justification: 'Não registrada',
-      clientIds: ['CLI-001', 'CLI-002'],
-    },
-    {
-      id: 'e3000000-0000-4000-8000-000000000002',
-      date: '2026-11-17',
-      dateLabel: '17/11/2026 09:12:45',
-      requester: 'operador.demo',
-      executor: 'operador.demo',
-      responsible: 'Não se aplica',
-      operation: 'importacao_confirmada',
-      operationLabel: 'Importação confirmada',
-      message: 'operador.demo confirmou a importação do arquivo clientes_teste_primora.csv.',
-      fileName: 'clientes_teste_primora.csv',
-      fileId: 'a1000000-0000-4000-8000-000000000001',
-      entity: 'execucao_etl',
-      recordId: 'Não registrado',
-      executionId: 'b2000000-0000-4000-8000-000000000001',
-      origin: 'usuario',
-      originLabel: 'Usuário',
-      result: 'sucesso',
-      resultLabel: 'Sucesso',
-      justification: 'Não registrada',
-      clientIds: ['CLI-001', 'CLI-002'],
-    },
-    {
-      id: 'e3000000-0000-4000-8000-000000000003',
-      date: '2026-11-17',
-      dateLabel: '17/11/2026 09:14:03',
-      requester: 'operador.demo',
-      executor: 'Sistema ETL',
-      responsible: 'Não se aplica',
-      operation: 'tratamento_iniciado',
-      operationLabel: 'Tratamento iniciado',
-      message: 'Sistema ETL iniciou o tratamento. Operação solicitada por operador.demo.',
-      fileName: 'clientes_teste_primora.csv',
-      fileId: 'a1000000-0000-4000-8000-000000000001',
-      entity: 'execucao_etl',
-      recordId: 'Não registrado',
-      executionId: 'b2000000-0000-4000-8000-000000000002',
-      origin: 'sistema',
-      originLabel: 'Sistema',
-      result: 'iniciado',
-      resultLabel: 'Iniciado',
-      justification: 'Não registrada',
-      clientIds: ['CLI-001', 'CLI-002'],
-    },
-    {
-      id: 'e3000000-0000-4000-8000-000000000004',
-      date: '2026-11-17',
-      dateLabel: '17/11/2026 09:14:08',
-      requester: 'operador.demo',
-      executor: 'Sistema ETL',
-      responsible: 'Não se aplica',
-      operation: 'tratamento_concluido',
-      operationLabel: 'Tratamento concluído',
-      message: 'Sistema ETL normalizou 9 campos. Operação solicitada por operador.demo.',
-      fileName: 'clientes_teste_primora.csv',
-      fileId: 'a1000000-0000-4000-8000-000000000001',
-      entity: 'execucao_etl',
-      recordId: 'Não registrado',
-      executionId: 'b2000000-0000-4000-8000-000000000002',
-      origin: 'sistema',
-      originLabel: 'Sistema',
-      result: 'com_alertas',
-      resultLabel: 'Com alertas',
-      justification: 'Não registrada',
-      clientIds: ['CLI-001', 'CLI-002'],
-    },
-    {
-      id: 'e3000000-0000-4000-8000-000000000005',
-      date: '2026-11-17',
-      dateLabel: '17/11/2026 09:20:31',
-      requester: 'coordenador.demo',
-      executor: 'coordenador.demo',
-      responsible: 'Não se aplica',
-      operation: 'reprocessamento_solicitado',
-      operationLabel: 'Reprocessamento solicitado',
-      message: 'coordenador.demo solicitou o reprocessamento.',
-      fileName: 'clientes_teste_primora.csv',
-      fileId: 'a1000000-0000-4000-8000-000000000001',
-      entity: 'execucao_etl',
-      recordId: 'Não registrado',
-      executionId: 'b2000000-0000-4000-8000-000000000003',
-      origin: 'usuario',
-      originLabel: 'Usuário',
-      result: 'solicitado',
-      resultLabel: 'Solicitado',
-      justification: 'Não registrada',
-      clientIds: ['CLI-001', 'CLI-002'],
-    },
-    {
-      id: 'e3000000-0000-4000-8000-000000000006',
-      date: '2026-11-16',
-      dateLabel: '16/11/2026 16:42:19',
-      requester: 'operador.demo',
-      executor: 'Sistema ETL',
-      responsible: 'Não se aplica',
-      operation: 'enriquecimento_cep_concluido',
-      operationLabel: 'Enriquecimento de CEP concluído',
-      message: 'Sistema ETL concluiu a rodada de enriquecimento de CEP. Operação solicitada por operador.demo.',
-      fileName: 'base_clientes_novembro.xlsx',
-      fileId: 'a1000000-0000-4000-8000-000000000002',
-      entity: 'execucao_etl',
-      recordId: 'Não registrado',
-      executionId: 'b2000000-0000-4000-8000-000000000004',
-      origin: 'sistema',
-      originLabel: 'Sistema',
-      result: 'com_alertas',
-      resultLabel: 'Com alertas',
-      justification: 'Não registrada',
-      clientIds: ['CLI-010', 'CLI-011'],
-    },
-  ];
-
-  readonly executions: AuditExecution[] = [
-    {
-      id: 'b2000000-0000-4000-8000-000000000003',
-      date: '2026-11-17',
-      dateLabel: '17/11/2026 09:20:30',
-      fileName: 'clientes_teste_primora.csv',
-      fileId: 'a1000000-0000-4000-8000-000000000001',
-      type: 'tratamento',
-      typeLabel: 'Tratamento local',
-      status: 'executando',
-      statusLabel: 'Em processamento',
-      totalRows: 2,
-      clientIds: ['CLI-001', 'CLI-002'],
-    },
-    {
-      id: 'b2000000-0000-4000-8000-000000000002',
-      date: '2026-11-17',
-      dateLabel: '17/11/2026 09:14:03',
-      fileName: 'clientes_teste_primora.csv',
-      fileId: 'a1000000-0000-4000-8000-000000000001',
-      type: 'tratamento',
-      typeLabel: 'Tratamento local',
-      status: 'concluido_com_alertas',
-      statusLabel: 'Concluída com alertas',
-      totalRows: 2,
-      clientIds: ['CLI-001', 'CLI-002'],
-    },
-    {
-      id: 'b2000000-0000-4000-8000-000000000001',
-      date: '2026-11-17',
-      dateLabel: '17/11/2026 09:12:45',
-      fileName: 'clientes_teste_primora.csv',
-      fileId: 'a1000000-0000-4000-8000-000000000001',
-      type: 'importacao',
-      typeLabel: 'Importação bruta',
-      status: 'concluido',
-      statusLabel: 'Concluída',
-      totalRows: 2,
-      clientIds: ['CLI-001', 'CLI-002'],
-    },
-    {
-      id: 'b2000000-0000-4000-8000-000000000004',
-      date: '2026-11-16',
-      dateLabel: '16/11/2026 16:42:10',
-      fileName: 'base_clientes_novembro.xlsx',
-      fileId: 'a1000000-0000-4000-8000-000000000002',
-      type: 'tratamento',
-      typeLabel: 'Tratamento local',
-      status: 'concluido_com_alertas',
-      statusLabel: 'Concluída com alertas',
-      totalRows: 128,
-      clientIds: ['CLI-010', 'CLI-011'],
-    },
-  ];
-
-  get filteredEvents(): AuditEvent[] {
-    if (!this.filtersValid) return [];
-    const f = this.appliedFilters;
-    return this.events.filter((event) => {
-      if (f.inicio && event.date < f.inicio) return false;
-      if (f.fim && event.date > f.fim) return false;
-      if (f.usuario && event.requester !== f.usuario && event.responsible !== f.usuario) return false;
-      if (f.operacao && event.operation !== f.operacao) return false;
-      if (f.arquivo && event.fileId.toLowerCase() !== f.arquivo.trim().toLowerCase()) return false;
-      if (f.execucao && event.executionId.toLowerCase() !== f.execucao.trim().toLowerCase()) return false;
-      if (f.cliente && !event.clientIds.includes(f.cliente)) return false;
-      if (f.resultado && event.result !== f.resultado) return false;
-      return true;
-    });
+  constructor() {
+    this.loadHistory();
   }
 
-  get filteredExecutions(): AuditExecution[] {
-    if (!this.filtersValid) return [];
-    const f = this.appliedFilters;
-    return this.executions.filter((execution) => {
-      if (f.inicio && execution.date < f.inicio) return false;
-      if (f.fim && execution.date > f.fim) return false;
-      if (f.arquivo && execution.fileId.toLowerCase() !== f.arquivo.trim().toLowerCase()) return false;
-      if (f.execucao && execution.id.toLowerCase() !== f.execucao.trim().toLowerCase()) return false;
-      if (f.cliente && !execution.clientIds.includes(f.cliente)) return false;
-      if (f.usuario || f.operacao || f.resultado) {
-        const matchingEvents = this.filteredEvents;
-        if (!matchingEvents.some((event) => event.executionId === execution.id)) return false;
-      }
-      return true;
-    });
+  ngOnDestroy(): void {
+    this.eventsRequest?.unsubscribe();
+    this.executionsRequest?.unsubscribe();
+    this.detailRequest?.unsubscribe();
   }
 
   get eventPages(): number {
-    return Math.max(1, Math.ceil(this.filteredEvents.length / this.pageSize));
+    return Math.max(1, Math.ceil(this.eventCount / this.pageSize));
   }
 
   get executionPages(): number {
-    return Math.max(1, Math.ceil(this.filteredExecutions.length / this.pageSize));
-  }
-
-  get visibleEvents(): AuditEvent[] {
-    const start = (this.eventPage - 1) * this.pageSize;
-    return this.filteredEvents.slice(start, start + this.pageSize);
-  }
-
-  get visibleExecutions(): AuditExecution[] {
-    const start = (this.executionPage - 1) * this.pageSize;
-    return this.filteredExecutions.slice(start, start + this.pageSize);
+    return Math.max(1, Math.ceil(this.executionCount / this.pageSize));
   }
 
   applyFilters(): void {
-    const start = this.filters.inicio;
-    const end = this.filters.fim;
     const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-    const invalidFile = !!this.filters.arquivo && !uuidPattern.test(this.filters.arquivo.trim());
-    const invalidExecution = !!this.filters.execucao && !uuidPattern.test(this.filters.execucao.trim());
+    const invalidUuid = [this.filters.arquivo, this.filters.execucao].some(
+      (value) => !!value.trim() && !uuidPattern.test(value.trim()),
+    );
+    const user = this.filters.usuario.trim();
+    const invalidUser = !!user && (!/^[0-9]+$/.test(user) || Number(user) < 1);
 
-    if (start && end && start > end) {
-      this.filtersValid = false;
-      this.filterMessage = 'A data inicial deve ser anterior ou igual à data final.';
-    } else if (invalidFile || invalidExecution) {
-      this.filtersValid = false;
-      this.filterMessage = 'Informe um UUID válido para o arquivo e/ou para a execução.';
-    } else {
-      this.filtersValid = true;
-      this.filterMessage = '';
-      this.appliedFilters = { ...this.filters };
+    if (this.filters.inicio && this.filters.fim && this.filters.inicio > this.filters.fim) {
+      this.setFilterError('A data inicial deve ser anterior ou igual à data final.');
+      return;
+    }
+    if (invalidUuid) {
+      this.setFilterError('Informe um UUID válido para o arquivo e/ou para a execução.');
+      return;
+    }
+    if (invalidUser) {
+      this.setFilterError('Informe o ID numérico do usuário registrado no evento.');
+      return;
     }
 
+    this.filtersValid = true;
+    this.filterMessage = '';
+    this.appliedFilters = this.toApiFilters(this.filters);
     this.eventPage = 1;
     this.executionPage = 1;
-    this.feedback = '';
+    this.loadHistory();
   }
 
   clearFilters(): void {
     this.filters = this.emptyFilters();
-    this.appliedFilters = this.emptyFilters();
+    this.appliedFilters = {};
     this.filtersValid = true;
     this.filterMessage = '';
     this.eventPage = 1;
     this.executionPage = 1;
-    this.feedback = '';
+    this.loadHistory();
   }
 
   changeEventPage(direction: -1 | 1): void {
-    this.eventPage = Math.min(this.eventPages, Math.max(1, this.eventPage + direction));
+    const page = this.eventPage + direction;
+    if (page < 1 || page > this.eventPages) return;
+    this.eventPage = page;
+    this.loadEvents();
   }
 
   changeExecutionPage(direction: -1 | 1): void {
-    this.executionPage = Math.min(this.executionPages, Math.max(1, this.executionPage + direction));
+    const page = this.executionPage + direction;
+    if (page < 1 || page > this.executionPages) return;
+    this.executionPage = page;
+    this.loadExecutions();
   }
 
-  openExecution(executionId: string): void {
-    this.feedback = executionId
-      ? 'A tela com os detalhes da execução será a próxima etapa da auditoria.'
-      : 'Este evento não está vinculado a uma execução específica.';
+  openEvent(event: AuditEvent): void {
+    this.detailRequest?.unsubscribe();
+    this.selectedEvent = event;
+    this.loadingDetail = true;
+    this.detailErrorMessage = '';
+    this.cdr.markForCheck();
+    this.detailRequest = this.auditService.getEvent(event.id).subscribe({
+      next: (detail) => {
+        this.selectedEvent = detail;
+        this.loadingDetail = false;
+        this.cdr.markForCheck();
+      },
+      error: (error: unknown) => {
+        this.loadingDetail = false;
+        this.detailErrorMessage = this.describeError(error);
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  closeEvent(): void {
+    this.detailRequest?.unsubscribe();
+    this.selectedEvent = null;
+    this.loadingDetail = false;
+    this.cdr.markForCheck();
+  }
+
+  operationLabel(code: string | null): string {
+    return this.operations.find((operation) => operation.value === code)?.label ?? this.unknownLabel(code);
+  }
+
+  resultLabel(code: string | null): string {
+    return this.results.find((result) => result.value === code)?.label ?? this.unknownLabel(code);
+  }
+
+  originLabel(code: string | null): string {
+    const labels: Record<string, string> = { usuario: 'Usuário', sistema: 'Sistema', ia: 'IA' };
+    return code ? labels[code] ?? 'Não identificada' : 'Não identificada';
+  }
+
+  dateLabel(value: string | null): string {
+    if (!value) return 'Não registrada';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return 'Data inválida';
+    return new Intl.DateTimeFormat('pt-BR', {
+      dateStyle: 'short',
+      timeStyle: 'medium',
+      timeZone: 'America/Sao_Paulo',
+    }).format(date);
+  }
+
+  userLabel(user: { id: number; nome_exibicao: string } | null): string {
+    return user?.nome_exibicao ?? 'Não identificado';
   }
 
   eventPageLabel(): string {
@@ -393,7 +212,103 @@ export class AuditHistory {
     return `Página ${this.executionPage} de ${this.executionPages}`;
   }
 
-  private emptyFilters(): AuditFilters {
+  private loadHistory(): void {
+    this.loadEvents();
+    this.loadExecutions();
+  }
+
+  private loadEvents(): void {
+    this.eventsRequest?.unsubscribe();
+    this.loadingEvents = true;
+    this.eventsErrorMessage = '';
+    this.cdr.markForCheck();
+    this.eventsRequest = this.auditService.getEvents({ ...this.appliedFilters, page: this.eventPage }).subscribe({
+      next: (response) => {
+        this.events = response.results;
+        this.eventCount = response.count;
+        this.loadingEvents = false;
+        this.cdr.markForCheck();
+      },
+      error: (error: unknown) => {
+        this.events = [];
+        this.eventCount = 0;
+        this.loadingEvents = false;
+        this.eventsErrorMessage = this.describeError(error);
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  private loadExecutions(): void {
+    this.executionsRequest?.unsubscribe();
+    this.loadingExecutions = true;
+    this.executionsErrorMessage = '';
+    this.cdr.markForCheck();
+    this.executionsRequest = this.auditService.getExecutions({ ...this.appliedFilters, page: this.executionPage }).subscribe({
+      next: (response) => {
+        this.executions = response.results;
+        this.executionCount = response.count;
+        this.loadingExecutions = false;
+        this.cdr.markForCheck();
+      },
+      error: (error: unknown) => {
+        this.executions = [];
+        this.executionCount = 0;
+        this.loadingExecutions = false;
+        this.executionsErrorMessage = this.describeError(error);
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  private toApiFilters(filters: AuditFilterForm): AuditFilters {
+    return {
+      inicio: filters.inicio || undefined,
+      fim: filters.fim || undefined,
+      usuario: filters.usuario.trim() || undefined,
+      operacao: filters.operacao || undefined,
+      resultado: filters.resultado || undefined,
+      arquivo: filters.arquivo.trim() || undefined,
+      execucao: filters.execucao.trim() || undefined,
+      cliente: filters.cliente || undefined,
+    };
+  }
+
+  private describeError(error: unknown): string {
+    if (error instanceof HttpErrorResponse) {
+      if (error.status === 403) return 'Entre na sua conta para consultar a auditoria.';
+      if (error.status === 400) {
+        const detail = this.responseMessage(error.error);
+        return detail || 'A API recusou um ou mais filtros informados. Confira os valores e tente novamente.';
+      }
+      if (error.status === 404) return 'A página ou o evento solicitado não está disponível.';
+      if (error.status === 0) return 'Não foi possível conectar ao servidor Django.';
+      const detail = this.responseMessage(error.error);
+      if (detail) return detail;
+    }
+    if (error instanceof Error && error.message) return error.message;
+    return 'Não foi possível carregar os dados de auditoria. Tente novamente.';
+  }
+
+  private responseMessage(body: unknown): string {
+    if (!body || typeof body !== 'object') return '';
+    const values = Object.values(body as Record<string, unknown>);
+    return values
+      .flatMap((value) => Array.isArray(value) ? value : [value])
+      .filter((value): value is string => typeof value === 'string')
+      .join(' ');
+  }
+
+  private setFilterError(message: string): void {
+    this.filtersValid = false;
+    this.filterMessage = message;
+  }
+
+  private unknownLabel(value: string | null): string {
+    return value || 'Não identificado';
+  }
+
+  private emptyFilters(): AuditFilterForm {
     return {
       inicio: '',
       fim: '',

@@ -20,11 +20,13 @@
           <label for="arquivo">Arquivo de clientes</label>
           <input
             id="arquivo"
+            #fileInput
             name="arquivo"
             type="file"
             class="form-control"
             accept=".csv,.xls,.xlsx,.json"
             required
+            [disabled]="isPendingUpload || isUploading || isPreparingUpload"
             (change)="onFileChange($event)"
             aria-describedby="arquivo-ajuda"
           />
@@ -75,14 +77,28 @@
         <button
           type="submit"
           class="button button-primary"
-          [disabled]="isUploading || !selectedFile || !!fileError || uploadForm.invalid"
+          [disabled]="isUploading || isPreparingUpload || !selectedFile || !!fileError || uploadForm.invalid"
         >
-          @if (isUploading) {
+          @if (isPreparingUpload) {
+            Verificando sessão...
+          } @else if (isUploading) {
             Enviando...
+          } @else if (isPendingUpload) {
+            Retomar envio <span aria-hidden="true">→</span>
           } @else {
             Conferir arquivo <span aria-hidden="true">→</span>
           }
         </button>
+        @if (requiresLogin) {
+          <button type="button" class="button button-outline" (click)="continueToLogin()">
+            Entrar para continuar
+          </button>
+        }
+        @if (isPendingUpload && !isUploading && !isPreparingUpload) {
+          <button type="button" class="text-link" (click)="cancelPendingUpload(fileInput)">
+            Cancelar envio pendente
+          </button>
+        }
       </form>
       @if (apiError) {
         <p class="field-error" role="alert">{{ apiError }}</p>

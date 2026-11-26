@@ -11,9 +11,38 @@
       <a routerLink="/" routerLinkActive="nav-active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">Início</a>
       <a routerLink="/importacoes/nova" routerLinkActive="nav-active" ariaCurrentWhenActive="page">Importações</a>
       <a routerLink="/auditoria" routerLinkActive="nav-active" ariaCurrentWhenActive="page">Auditoria</a>
-      <a class="button button-primary button-small" routerLink="/entrar">
-        Entrar
-      </a>
+      @if (sessionState$ | async; as sessionState) {
+        @if (sessionState === 'loading') {
+          <span class="muted" role="status" aria-live="polite">Verificando sessão...</span>
+        } @else if (sessionState === 'authenticated') {
+          @if (currentUser$ | async; as user) {
+            <span class="muted">{{ user.nome_exibicao }}</span>
+          }
+          <button
+            type="button"
+            class="button button-primary button-small"
+            (click)="logout()"
+            [disabled]="isLoggingOut"
+          >
+            @if (isLoggingOut) {
+              Saindo...
+            } @else {
+              <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
+              Sair
+            }
+          </button>
+        } @else if (sessionState === 'anonymous') {
+          <a class="button button-primary button-small" routerLink="/entrar">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="8" r="4"/></svg>
+            Entrar
+          </a>
+        } @else {
+          <span class="muted" role="status">Sessão indisponível</span>
+        }
+      }
     </div>
+    @if (feedback) {
+      <span class="muted" role="alert">{{ feedback }}</span>
+    }
   </nav>
 </header>

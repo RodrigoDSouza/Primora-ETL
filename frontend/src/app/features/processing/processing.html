@@ -89,6 +89,24 @@
       }
     </div>
 
+    @if (execution.status === 'concluido' || execution.status === 'concluido_com_alertas') {
+      <div class="panel confirmation-panel processing-action">
+        <div>
+          <span class="eyebrow">REVISÃO HUMANA</span>
+          <h2>Pendências desta execução</h2>
+          <p class="muted">
+            Consulte propostas e decisões vinculadas a este snapshot. A revisão não altera os registros brutos nem os valores tratados.
+          </p>
+        </div>
+        <a
+          class="button button-outline"
+          [routerLink]="['/importacoes', importId, 'tratamento', 'execucoes', execution.id, 'revisao']"
+        >
+          Abrir pendências <span aria-hidden="true">→</span>
+        </a>
+      </div>
+    }
+
     @if (execution.erro) {
       <div class="notice notice-info" role="alert">
         {{ execution.erro.mensagem }}
@@ -296,6 +314,45 @@
                             <strong>{{ issue.title }}</strong>
                             <span>{{ issue.message }}</span>
                             <code>{{ issue.code }}</code>
+                            @if (canProposeCorrection(issue.validation, field.currentValue)) {
+                              <form
+                                class="processing-review-proposal"
+                                (ngSubmit)="submitCorrection(issue.validation, field.currentValue, proposalValues[issue.validation.id] || '')"
+                              >
+                                <label [for]="'proposal-' + issue.validation.id">
+                                  Propor valor para o campo ausente
+                                </label>
+                                <div class="input-group">
+                                  <input
+                                    class="form-control"
+                                    type="text"
+                                    maxlength="10000"
+                                    [id]="'proposal-' + issue.validation.id"
+                                    [name]="'proposal-' + issue.validation.id"
+                                    [ngModel]="proposalValues[issue.validation.id] || ''"
+                                    (ngModelChange)="setProposalValue(issue.validation.id, $event)"
+                                    [disabled]="proposalSaving[issue.validation.id]"
+                                    required
+                                  />
+                                  <button
+                                    class="button button-primary button-small"
+                                    type="submit"
+                                    [disabled]="proposalSaving[issue.validation.id]"
+                                  >
+                                    @if (proposalSaving[issue.validation.id]) {
+                                      Enviando...
+                                    } @else {
+                                      Enviar proposta
+                                    }
+                                  </button>
+                                </div>
+                                @if (proposalErrors[issue.validation.id]) {
+                                  <span class="notice notice-error" role="alert">
+                                    {{ proposalErrors[issue.validation.id] }}
+                                  </span>
+                                }
+                              </form>
+                            }
                           </div>
                         }
                       } @else {

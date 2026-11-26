@@ -1,0 +1,223 @@
+<section class="site-container workspace-section processing-workspace">
+  <a
+    class="text-link back-link"
+    [routerLink]="['/importacoes', importId, 'tratamento']"
+  >
+    <span aria-hidden="true">←</span>
+    Voltar ao tratamento
+  </a>
+
+  <div class="page-heading detail-heading">
+    <div>
+      <span class="eyebrow">REVISÃO HUMANA</span>
+      <h1 class="filename-heading">Pendências da execução</h1>
+      <p>Consulte as propostas persistidas e registre decisões justificadas.</p>
+    </div>
+  </div>
+
+  <div class="execution-summary processing-execution">
+    <strong>Execução de tratamento</strong>
+    <span>ID: {{ executionId }}</span>
+    <span>As decisões não reescrevem os dados brutos nem o snapshot tratado.</span>
+  </div>
+
+  @if (conflictMessage) {
+    <div class="notice notice-error" role="alert">{{ conflictMessage }}</div>
+  }
+  @if (errorMessage) {
+    <div class="notice notice-error" role="alert">{{ errorMessage }}</div>
+  }
+  @if (feedback) {
+    <div class="notice notice-info" role="status">{{ feedback }}</div>
+  }
+
+  <form class="panel primora-form" (ngSubmit)="applyFilters()">
+    <div class="processing-section-heading">
+      <div>
+        <h2>Filtrar pendências</h2>
+        <p class="muted">Os filtros são combinados pela API.</p>
+      </div>
+      <span class="tag">{{ count }} registro{{ count === 1 ? '' : 's' }}</span>
+    </div>
+    <div class="audit-filter-grid">
+      <div class="form-field">
+        <label for="review-situation">Situação</label>
+        <select id="review-situation" name="situacao" class="form-select" [(ngModel)]="filters.situacao">
+          <option value="">Todas</option>
+          <option value="aberta">Aberta</option>
+          <option value="aprovada">Aprovada</option>
+          <option value="rejeitada">Rejeitada</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="review-origin">Origem</label>
+        <select id="review-origin" name="origem" class="form-select" [(ngModel)]="filters.origem">
+          <option value="">Todas</option>
+          <option value="postal">Postal</option>
+          <option value="usuario">Usuário</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="review-field">Campo exato</label>
+        <select id="review-field" name="campo" class="form-select" [(ngModel)]="filters.campo">
+          <option value="">Todos</option>
+          @for (field of fields; track field) {
+            <option [value]="field">{{ field }}</option>
+          }
+        </select>
+      </div>
+    </div>
+    <div class="audit-actions">
+      <button class="button button-primary" type="submit" [disabled]="isLoadingList">Aplicar filtros</button>
+      <button class="button button-outline" type="button" (click)="clearFilters()" [disabled]="isLoadingList">Limpar filtros</button>
+    </div>
+  </form>
+
+  <section class="audit-section" aria-labelledby="review-list-title">
+    <div class="processing-section-heading">
+      <div>
+        <h2 id="review-list-title">Pendências</h2>
+        <p class="muted">Página {{ currentPage }} de {{ pages }} · até 25 itens por página</p>
+      </div>
+    </div>
+
+    @if (isLoadingList) {
+      <div class="panel processing-empty" role="status"><p>Carregando pendências…</p></div>
+    } @else if (pendings.length > 0) {
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Pendências da execução">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Criada em</th>
+              <th scope="col">Validação</th>
+              <th scope="col">Campo</th>
+              <th scope="col">Origem</th>
+              <th scope="col">Situação</th>
+              <th scope="col">Cliente / registro bruto</th>
+              <th scope="col">Detalhe</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (pending of pendings; track pending.id) {
+              <tr>
+                <td>{{ dateLabel(pending.criado_em) }}</td>
+                <td>{{ pending.validacao_origem.codigo_regra }}<small class="audit-rule-version">ID {{ pending.validacao_origem.id }}</small></td>
+                <td>{{ pending.campos.join(', ') }}</td>
+                <td>{{ originLabel(pending.origem) }}</td>
+                <td><span class="tag" [class.tag-warning]="pending.situacao === 'aberta'">{{ statusLabel(pending.situacao) }}</span></td>
+                <td>{{ pending.cliente_id }} / {{ pending.registro_bruto_id }}</td>
+                <td><button class="audit-inline-link" type="button" (click)="openPending(pending)">Consultar</button></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <nav class="processing-pagination" aria-label="Páginas de pendências">
+        <button class="button button-outline button-small" type="button" (click)="previousPage()" [disabled]="!canLoadPreviousPage">Página anterior</button>
+        <span>Página {{ currentPage }}</span>
+        <button class="button button-outline button-small" type="button" (click)="nextPage()" [disabled]="!canLoadNextPage">Próxima página</button>
+      </nav>
+    } @else {
+      <div class="panel processing-empty"><p>Nenhuma pendência encontrada para esta consulta.</p></div>
+    }
+  </section>
+
+  @if (selectedPending; as pending) {
+    <section class="audit-section" aria-labelledby="review-detail-title" aria-live="polite">
+      <div class="processing-section-heading">
+        <div>
+          <h2 id="review-detail-title">Detalhe da pendência</h2>
+          <p class="muted">ID {{ pending.id }}</p>
+        </div>
+        <span class="tag" [class.tag-warning]="pending.situacao === 'aberta'">{{ statusLabel(pending.situacao) }}</span>
+      </div>
+
+      @if (isLoadingDetail) {
+        <div class="panel processing-empty" role="status"><p>Atualizando a pendência…</p></div>
+      }
+      @if (detailErrorMessage) {
+        <div class="notice notice-error" role="alert">{{ detailErrorMessage }}</div>
+      }
+
+      <div class="panel">
+        <h3>Evidência de origem</h3>
+        <dl class="review-detail-list">
+          <dt>Validação</dt><dd>{{ pending.validacao_origem.id }}</dd>
+          <dt>Código</dt><dd><code>{{ pending.validacao_origem.codigo_regra }}</code></dd>
+          <dt>Campo</dt><dd>{{ pending.validacao_origem.campo }}</dd>
+          <dt>Severidade</dt><dd>{{ pending.validacao_origem.severidade }}</dd>
+          <dt>Mensagem</dt><dd>{{ pending.validacao_origem.mensagem }}</dd>
+          <dt>Origem da pendência</dt><dd>{{ originLabel(pending.origem) }}</dd>
+          <dt>Campos</dt><dd>{{ pending.campos.join(', ') }}</dd>
+          <dt>Proposta por</dt><dd>{{ pending.proposta_por?.nome_exibicao ?? 'Não informado' }}</dd>
+          <dt>Criada em</dt><dd>{{ dateLabel(pending.criado_em) }}</dd>
+          @if (pending.consulta_cep_id !== null) {
+            <dt>Consulta de CEP</dt><dd>{{ pending.consulta_cep_id }}</dd>
+          }
+        </dl>
+      </div>
+
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Valores propostos para a pendência">
+        <table class="data-table">
+          <thead><tr><th scope="col">Campo</th><th scope="col">Valor anterior</th><th scope="col">Valor proposto</th></tr></thead>
+          <tbody>
+            @for (field of pending.campos; track field) {
+              <tr>
+                <th scope="row">{{ field }}</th>
+                <td class="comparison-value">{{ displayValue(pending.valores_anteriores[field]) }}</td>
+                <td class="comparison-value">{{ displayValue(pending.valores_propostos[field]) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (pending.decisao; as decision) {
+        <div class="panel">
+          <h3>Decisão registrada</h3>
+          <dl class="review-detail-list">
+            <dt>Resultado</dt><dd>{{ statusLabel(decision.resultado) }}</dd>
+            <dt>Decisor</dt><dd>{{ decision.usuario.nome_exibicao }}</dd>
+            <dt>Decidida em</dt><dd>{{ dateLabel(decision.decidido_em) }}</dd>
+            <dt>Justificativa</dt><dd>{{ decision.justificativa }}</dd>
+            <dt>Versão das regras</dt><dd>{{ decision.versao_regras }}</dd>
+            <dt>Evento</dt><dd>{{ decision.evento_id }}</dd>
+          </dl>
+          @if (entries(decision.valores_aprovados).length > 0) {
+            <h4>Valores aprovados retornados pela API</h4>
+            <ul>
+              @for (entry of entries(decision.valores_aprovados); track entry[0]) {
+                <li><strong>{{ entry[0] }}:</strong> {{ displayValue(entry[1]) }}</li>
+              }
+            </ul>
+          }
+        </div>
+      } @else if (pending.situacao === 'aberta' && hasProposal(pending)) {
+        <form class="panel primora-form" (ngSubmit)="submitDecision()">
+          <h3>Registrar decisão</h3>
+          <p class="muted">A decisão será registrada pelo servidor e não substituirá o snapshot tratado.</p>
+          <div class="form-field">
+            <label for="review-result">Resultado</label>
+            <select id="review-result" name="resultado" class="form-select" [(ngModel)]="decisionResult" required>
+              <option value="">Selecione</option>
+              <option value="aprovada">Aprovar proposta</option>
+              <option value="rejeitada">Rejeitar proposta</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="review-justification">Justificativa</label>
+            <textarea id="review-justification" name="justificativa" class="form-control" rows="4" maxlength="2000" [(ngModel)]="justification" required></textarea>
+            <small class="muted">Até 2000 caracteres. A justificativa não pode conter apenas espaços.</small>
+          </div>
+          <button class="button button-primary" type="submit" [disabled]="isSubmittingDecision || !decisionResult || !justification.trim()">
+            @if (isSubmittingDecision) { Registrando... } @else { Registrar decisão }
+          </button>
+        </form>
+      } @else if (pending.situacao === 'aberta') {
+        <div class="panel processing-empty">
+          <p>Esta pendência não tem uma proposta de valores para decidir.</p>
+        </div>
+      }
+    </section>
+  }
+</section>

@@ -5,6 +5,8 @@ import { ImportDetail } from './features/imports/detail';
 import { Upload } from './features/imports/upload';
 import { Processing } from './features/processing/processing';
 import { AuditHistory } from './features/audit/history';
+import { Review } from './features/review/review';
+import { authGuard } from './core/guards/auth.guard';
 
 export const routes: Routes = [
   {
@@ -22,14 +24,22 @@ export const routes: Routes = [
   {
     path: 'auditoria',
     component: AuditHistory,
+    canActivate: [authGuard],
+  },
+  {
+    path: 'importacoes/:id/tratamento/execucoes/:executionId/revisao',
+    component: Review,
+    canActivate: [authGuard],
   },
   {
     path: 'importacoes/:id/tratamento',
     component: Processing,
+    canActivate: [authGuard],
   },
   {
     path: 'importacoes/:id',
     component: ImportDetail,
+    canActivate: [authGuard],
   },
   {
     path: '**',
