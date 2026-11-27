@@ -361,3 +361,70 @@ body{background:var(--flow-bg);color:var(--flow-fg);font-family:"Plus Jakarta Sa
 @media(max-width:700px){
   .extraction-workspace .extraction-form .extraction-dropzone{min-height:205px;padding:22px 15px!important}
 }
+
+
+/* Ações do arquivo selecionado e campo de identificação da importação. */
+.extraction-workspace .extraction-dropzone-selected{
+  cursor:default;
+  gap:8px;
+  background:#e5f3ef;
+}
+.extraction-workspace .extraction-selected-filename{
+  display:block;
+  max-width:100%;
+  color:var(--flow-brand);
+  font-size:.95rem;
+  line-height:1.4;
+  overflow-wrap:anywhere;
+  text-align:center;
+}
+.extraction-workspace .extraction-file-actions{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:10px;
+  margin-top:8px;
+}
+.extraction-workspace .extraction-file-actions .button{
+  min-height:38px;
+  padding:8px 16px;
+  border-radius:10px;
+  font-size:.78rem;
+  line-height:1.3;
+  gap:8px;
+}
+.extraction-workspace .extraction-file-change{
+  border:1px solid #a9cfc3;
+  background:#fff;
+  color:#075f58;
+}
+.extraction-workspace .extraction-file-change:hover:not(:disabled){
+  border-color:#087f79;
+  background:#f1faf6;
+}
+.extraction-workspace .extraction-file-remove{
+  border:1px solid transparent;
+  background:transparent;
+  color:#b42332;
+}
+.extraction-workspace .extraction-file-remove:hover:not(:disabled){
+  border-color:#f1c7cc;
+  background:#fff1f2;
+  color:#921b29;
+}
+.extraction-workspace .extraction-file-actions .button:disabled{
+  cursor:not-allowed;
+  opacity:.55;
+}
+.extraction-workspace .extraction-name-field .form-control{
+  background:#fff;
+  color:var(--flow-fg);
+}
+.extraction-workspace .extraction-name-field .form-control::placeholder{
+  color:#89979d;
+}
+@media(max-width:700px){
+  .extraction-workspace .extraction-file-actions{width:100%}
+  .extraction-workspace .extraction-file-actions .button{flex:1 1 auto}
+}
