@@ -129,6 +129,33 @@ def test_proposal_delegates_to_service_and_replays_same_object(
     assert conflict["code"] == "conflito_revisao"
 
 
+def test_api_accepts_allowlisted_existing_value_correction_without_changing_audit_contract(
+    authenticated_client, user, enabled_cep, postal_import, postal_row
+):
+    document, _ = postal_import([{**postal_row, "cnpj": "12ABC34501DE36"}])
+    execution = process_import(arquivo_id=document.pk, user=user)
+    validation = execution.validacoes.get(campo="cnpj", codigo_regra="CNPJ_VERIFICADOR_INVALIDO")
+    events_before = EventoAuditoria.objects.count()
+    path = url("validacao-propostas", validation.pk)
+
+    invalid = response_json(
+        post(authenticated_client, path, {"valores_propostos": {"cnpj": "11111111111111"}}), 400
+    )
+    assert "tecnicamente invÃ¡lido" in str(invalid).lower()
+    assert not PendenciaRevisao.objects.exists()
+
+    body = response_json(
+        post(authenticated_client, path, {"valores_propostos": {"cnpj": "12ABC34501DE35"}})
+    )
+    assert body["validacao_origem"]["id"] == validation.pk
+    assert body["valores_propostos"] == {"cnpj": "12ABC34501DE35"}
+    assert body["proposta_por"]["id"] == user.pk
+    assert body["execucao_id"] == str(execution.pk)
+    # Proposal authorship/time remain on the pending resource; decision events
+    # retain the current public audit contract.
+    assert EventoAuditoria.objects.count() == events_before
+
+
 @pytest.mark.parametrize("result", ["aprovada", "rejeitada"])
 def test_decision_delegates_audits_preserves_snapshot_and_replays(
     authenticated_client, pending_factory, user, monkeypatch, result

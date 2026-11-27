@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { EMPTY, Observable, defaultIfEmpty, expand, find, from, map, mergeMap } from 'rxjs';
+import { EMPTY, Observable, defaultIfEmpty, expand, find, from, map, mergeMap, reduce } from 'rxjs';
 
 export interface ReviewUser {
   id: number;
@@ -65,6 +65,8 @@ export type ReviewProposalField =
   | 'id_cliente'
   | 'razao_social'
   | 'cnpj'
+  | 'telefone'
+  | 'email'
   | 'cep'
   | 'uf'
   | 'cidade'
@@ -92,6 +94,46 @@ export const REVIEW_MISSING_FIELDS: Readonly<Record<ReviewMissingCode, ReviewPro
   DATA_AUSENTE: 'data_cadastro',
 };
 
+export const REVIEW_CORRECTION_FIELDS: Readonly<Record<string, ReviewProposalField>> = {
+  CNPJ_ESTRUTURA_INVALIDA: 'cnpj',
+  CNPJ_EXCEDE_LIMITE: 'cnpj',
+  CNPJ_SEQUENCIA_REPETIDA: 'cnpj',
+  CNPJ_VERIFICADOR_INVALIDO: 'cnpj',
+  TELEFONE_FORMATO_INVALIDO: 'telefone',
+  TELEFONE_DDD_OU_TAMANHO: 'telefone',
+  TELEFONE_INVALIDO: 'telefone',
+  EMAIL_SINTAXE_INVALIDA: 'email',
+  CEP_FORMATO_INVALIDO: 'cep',
+  UF_INVALIDA: 'uf',
+  DATA_INVALIDA: 'data_cadastro',
+  DATA_AMBIGUA: 'data_cadastro',
+  DATA_FORMATO_NAO_SUPORTADO: 'data_cadastro',
+};
+
+export function isReviewCorrectionEligible(
+  validation: { id: number; campo: string; codigo_regra: string; severidade: string },
+  currentValue: unknown,
+): boolean {
+  const missingField = REVIEW_MISSING_FIELDS[validation.codigo_regra as ReviewMissingCode];
+  if (missingField) {
+    return (
+      Number.isSafeInteger(validation.id) &&
+      validation.id > 0 &&
+      missingField === validation.campo &&
+      (currentValue === null || currentValue === undefined || currentValue === '')
+    );
+  }
+  const correctionField = REVIEW_CORRECTION_FIELDS[validation.codigo_regra];
+  return (
+    Number.isSafeInteger(validation.id) &&
+    validation.id > 0 &&
+    validation.severidade === 'erro' &&
+    correctionField === validation.campo &&
+    ((currentValue !== null && currentValue !== undefined && currentValue !== '') ||
+      validation.codigo_regra === 'CNPJ_EXCEDE_LIMITE')
+  );
+}
+
 @Injectable({ providedIn: 'root' })
 export class ReviewService {
   private readonly http = inject(HttpClient);
@@ -103,6 +145,18 @@ export class ReviewService {
     return this.http.get<ReviewPage<ReviewPending>>(
       `/api/v1/execucoes/${encodeURIComponent(executionId)}/pendencias/`,
       { params: this.buildParams(filters) },
+    );
+  }
+
+  getAllPendings(executionId: string): Observable<ReviewPending[]> {
+    let page = 1;
+    return this.getPendings(executionId, { page }).pipe(
+      expand((response) => {
+        if (!response.next) return EMPTY;
+        page += 1;
+        return this.getPendings(executionId, { page });
+      }),
+      reduce((items, response) => [...items, ...response.results], [] as ReviewPending[]),
     );
   }
 
@@ -121,8 +175,11 @@ export class ReviewService {
     if (
       !Number.isSafeInteger(validationId) ||
       validationId <= 0 ||
-      !(code in REVIEW_MISSING_FIELDS) ||
-      REVIEW_MISSING_FIELDS[code as ReviewMissingCode] !== field ||
+      (!(code in REVIEW_MISSING_FIELDS) && !(code in REVIEW_CORRECTION_FIELDS)) ||
+      !(
+        REVIEW_MISSING_FIELDS[code as ReviewMissingCode] === field ||
+        REVIEW_CORRECTION_FIELDS[code] === field
+      ) ||
       typeof value !== 'string' ||
       !value.trim() ||
       value.length > 10000

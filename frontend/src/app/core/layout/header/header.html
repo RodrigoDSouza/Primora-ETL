@@ -10,6 +10,7 @@
     <div class="nav-links">
       <a routerLink="/" routerLinkActive="nav-active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">Início</a>
       <a routerLink="/importacoes/nova" routerLinkActive="nav-active" ariaCurrentWhenActive="page">Importações</a>
+      <a routerLink="/revisao" routerLinkActive="nav-active" ariaCurrentWhenActive="page">Revisão</a>
       <a routerLink="/auditoria" routerLinkActive="nav-active" ariaCurrentWhenActive="page">Auditoria</a>
       @if (sessionState$ | async; as sessionState) {
         @if (sessionState === 'loading') {
@@ -37,7 +38,15 @@
             Entrar
           </a>
         } @else {
-          <span class="muted" role="status">Sessão indisponível</span>
+          <span class="muted" role="alert">{{ (sessionError$ | async) || 'Não foi possível confirmar a sessão.' }}</span>
+          <button
+            type="button"
+            class="button button-outline button-small"
+            (click)="retrySession()"
+            [disabled]="isRetryingSession"
+          >
+            @if (isRetryingSession) { Verificando... } @else { Tentar novamente }
+          </button>
         }
       }
     </div>

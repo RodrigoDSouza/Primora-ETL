@@ -449,6 +449,8 @@ OPERATIONS = {
         errors=(400,),
     ),
     "pendencia-detail": Operation(REVIEW, "Consultar pendência", PendenciaSerializer),
+    # The request body is unchanged; domain validation permits only the
+    # missing-field and explicitly allowlisted field/code pairs in review.py.
     "validacao-propostas": Operation(
         REVIEW,
         "Propor correção",

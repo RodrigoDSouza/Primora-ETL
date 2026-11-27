@@ -1,11 +1,12 @@
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import type { NgForm } from '@angular/forms';
 import { Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ImportService } from '../../core/services/import.service';
 import { AuthService } from '../../core/services/auth.service';
 import { PendingUpload, PendingUploadService } from '../../core/services/pending-upload.service';
+import { LocalFilePreviewService } from '../../core/services/local-file-preview.service';
 
 @Component({
   selector: 'app-upload',
@@ -16,177 +17,212 @@ export class Upload implements OnInit {
   isUploading = false;
   isPreparingUpload = false;
   isPendingUpload = false;
-  requiresLogin = false;
+  isReadingFile = false;
   apiError = '';
+  fileError = '';
+  feedback = '';
+  sheetNames: string[] = [];
   delimiter = ';';
   sheetName = '';
   selectedFile: File | null = null;
-  fileError = '';
-  feedback = '';
+  private readRevision = 0;
 
   readonly maxFileSize = 10 * 1024 * 1024;
   readonly requiredColumns = [
-    'id_cliente',
-    'razao_social',
-    'cnpj',
-    'telefone',
-    'email',
-    'bairro_informado',
-    'cep',
-    'cidade',
-    'uf',
-    'data_cadastro',
-    'vendedor_responsavel',
+    'id_cliente', 'razao_social', 'cnpj', 'telefone', 'email', 'bairro_informado',
+    'cep', 'cidade', 'uf', 'data_cadastro', 'vendedor_responsavel',
   ];
 
   constructor(
     private readonly router: Router,
+    private readonly route: ActivatedRoute,
     private readonly importService: ImportService,
     private readonly authService: AuthService,
     private readonly pendingUpload: PendingUploadService,
+    private readonly filePreviewService: LocalFilePreviewService,
     private readonly cdr: ChangeDetectorRef,
   ) {}
 
   ngOnInit(): void {
+    if (this.route.snapshot.queryParamMap.get('aviso') === 'previa-ausente') {
+      this.feedback = 'A prévia não está mais disponível nesta sessão do navegador. Selecione o arquivo para gerar uma nova.';
+    }
     const pending = this.pendingUpload.get();
-    if (!pending) return;
+    if (pending) {
+      this.restoreSelection(pending, true);
+      this.isPreparingUpload = true;
+      this.authService.checkSession().subscribe({
+        next: (authenticated) => {
+          this.isPreparingUpload = false;
+          if (authenticated) this.startUpload(pending);
+          else {
+            this.feedback = 'Entre para continuar o envio oficial do arquivo preservado.';
+            this.cdr.markForCheck();
+            this.navigateToLogin();
+          }
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.isPreparingUpload = false;
+          this.apiError = 'NÃ£o foi possÃ­vel confirmar sua sessÃ£o. O arquivo foi preservado; tente novamente.';
+          this.cdr.markForCheck();
+        },
+      });
+      return;
+    }
 
-    this.restorePendingUpload(pending);
-    this.isPreparingUpload = true;
-    this.authService.checkSession().subscribe({
-      next: (authenticated) => {
-        this.isPreparingUpload = false;
-        if (authenticated) {
-          this.startUpload(pending);
-        } else {
-          this.requiresLogin = true;
-          this.feedback = 'Entre para continuar o envio do arquivo selecionado.';
-        }
-        this.cdr.markForCheck();
-      },
-      error: () => {
-        this.isPreparingUpload = false;
-        this.apiError = 'Não foi possível confirmar sua sessão. O arquivo foi preservado; tente novamente.';
-        this.cdr.markForCheck();
-      },
-    });
+    const selection = this.pendingUpload.getSelection();
+    if (selection) this.restoreSelection(selection, false);
   }
 
   onFileChange(event: Event): void {
     const input = event.target as HTMLInputElement;
+    if (!this.isPendingUpload) this.pendingUpload.clearSelection();
     this.selectedFile = input.files?.[0] ?? null;
     this.fileError = '';
     this.feedback = '';
     this.apiError = '';
+    this.sheetNames = [];
+    this.sheetName = '';
+    this.readRevision += 1;
 
     if (!this.selectedFile) {
+      this.pendingUpload.clearSelection();
       return;
     }
 
     const extension = this.selectedFile.name.split('.').pop()?.toLowerCase();
     if (!extension || !['csv', 'xls', 'xlsx', 'json'].includes(extension)) {
-      this.fileError = 'Formato não permitido. Envie CSV, XLS, XLSX ou JSON.';
+      this.fileError = 'Formato nÃ£o permitido. Envie CSV, XLS, XLSX ou JSON.';
       return;
     }
-
     if (this.selectedFile.size === 0) {
-      this.fileError = 'O arquivo está vazio.';
+      this.fileError = 'O arquivo estÃ¡ vazio.';
       return;
     }
-
     if (this.selectedFile.size > this.maxFileSize) {
       this.fileError = 'O arquivo excede o limite de 10 MiB.';
+      return;
+    }
+
+    this.persistSelection();
+    if (['xls', 'xlsx'].includes(extension)) this.inspectSheets(this.selectedFile);
+  }
+
+  onDelimiterChange(): void {
+    this.persistSelection();
+  }
+
+  onSheetChange(sheetName: string): void {
+    this.sheetName = sheetName;
+    this.persistSelection();
+  }
+
+  async viewPreview(): Promise<void> {
+    this.feedback = '';
+    this.apiError = '';
+    const file = this.selectedFile;
+    if (!file || this.fileError || this.isReadingFile || this.isPendingUpload) return;
+    this.isReadingFile = true;
+    this.cdr.markForCheck();
+    try {
+      const preview = await this.filePreviewService.read(file, this.delimiter, this.sheetName);
+      this.pendingUpload.saveSelection({ file, delimiter: this.delimiter, sheetName: this.sheetName });
+      this.pendingUpload.saveLocalPreview(preview);
+      await this.router.navigateByUrl('/importacoes/previa');
+    } catch (error: unknown) {
+      this.fileError = error instanceof Error ? error.message : 'NÃ£o foi possÃ­vel ler o arquivo localmente.';
+    } finally {
+      this.isReadingFile = false;
+      this.cdr.markForCheck();
     }
   }
 
-  onSubmit(form: NgForm): void {
-    this.feedback = '';
+  retryOfficialUpload(): void {
+    const pending = this.pendingUpload.get();
+    if (pending && !this.isUploading && !this.isPreparingUpload) this.checkSessionAndUpload(pending);
+  }
+
+  cancelPendingUpload(fileInput: HTMLInputElement): void {
+    if (this.isUploading || this.isPreparingUpload || !this.pendingUpload.cancel()) return;
+    this.selectedFile = null;
+    this.delimiter = ';';
+    this.sheetName = '';
+    this.isPendingUpload = false;
+    this.sheetNames = [];
+    this.fileError = '';
     this.apiError = '';
-
-    if (
-      form.invalid ||
-      !this.selectedFile ||
-      this.fileError ||
-      this.isUploading ||
-      this.isPreparingUpload
-    ) {
-      return;
-    }
-
-    const draft: PendingUpload = {
-      file: this.selectedFile,
-      delimiter: this.delimiter,
-      sheetName: this.sheetName.trim(),
-    };
-    if (!this.pendingUpload.save(draft)) {
-      this.feedback = 'Cancele o envio pendente antes de escolher outro arquivo.';
-      this.cdr.markForCheck();
-      return;
-    }
-
-    this.isPendingUpload = true;
-    this.isPreparingUpload = true;
-    this.requiresLogin = false;
+    this.feedback = 'Envio pendente cancelado. VocÃª pode selecionar outro arquivo.';
+    fileInput.value = '';
     this.cdr.markForCheck();
+  }
 
+  private checkSessionAndUpload(draft: PendingUpload): void {
+    this.isPreparingUpload = true;
     this.authService.checkSession().subscribe({
       next: (authenticated) => {
-        if (authenticated) {
-          this.startUpload(draft);
-          return;
-        }
-
         this.isPreparingUpload = false;
-        this.requiresLogin = true;
-        this.feedback = 'Entre para enviar o arquivo selecionado. Ele ficará preservado durante o login.';
-        this.cdr.markForCheck();
-        this.navigateToLogin();
+        if (authenticated) this.startUpload(draft);
+        else {
+          this.cdr.markForCheck();
+          this.navigateToLogin();
+        }
       },
       error: () => {
         this.isPreparingUpload = false;
-        this.apiError = 'Não foi possível confirmar sua sessão. O arquivo foi preservado; tente novamente.';
+        this.apiError = 'NÃ£o foi possÃ­vel confirmar sua sessÃ£o. O arquivo foi preservado; tente novamente.';
         this.cdr.markForCheck();
       },
     });
   }
 
-  continueToLogin(): void {
-    if (this.pendingUpload.hasPendingUpload()) this.navigateToLogin();
-  }
-
-  cancelPendingUpload(fileInput: HTMLInputElement): void {
-    if (this.isUploading || this.isPreparingUpload) return;
-    if (!this.pendingUpload.cancel()) return;
-    this.selectedFile = null;
-    this.delimiter = ';';
-    this.sheetName = '';
-    this.isPendingUpload = false;
-    this.requiresLogin = false;
-    this.feedback = 'Envio pendente cancelado. Você pode selecionar outro arquivo.';
-    this.apiError = '';
-    fileInput.value = '';
-    this.cdr.markForCheck();
-  }
-
-  private restorePendingUpload(draft: PendingUpload): void {
+  private restoreSelection(draft: PendingUpload, pending: boolean): void {
     this.selectedFile = draft.file;
     this.delimiter = draft.delimiter;
     this.sheetName = draft.sheetName;
-    this.isPendingUpload = true;
-    this.fileError = '';
-    this.feedback = 'Arquivo e opções preservados. Retomando o envio...';
+    this.isPendingUpload = pending;
+    if (pending) this.inspectSheets(draft.file);
     this.cdr.markForCheck();
   }
 
+  private persistSelection(): void {
+    if (this.selectedFile && !this.isPendingUpload) {
+      this.pendingUpload.saveSelection({
+        file: this.selectedFile,
+        delimiter: this.delimiter,
+        sheetName: this.sheetName,
+      });
+    }
+  }
+
+  private inspectSheets(file: File): void {
+    const revision = ++this.readRevision;
+    this.isReadingFile = true;
+    this.filePreviewService.inspectSheetNames(file).then(
+      (sheets) => {
+        if (revision !== this.readRevision) return;
+        this.sheetNames = sheets;
+        if (!sheets.includes(this.sheetName)) this.sheetName = sheets[0] ?? '';
+        this.persistSelection();
+        this.isReadingFile = false;
+        this.cdr.markForCheck();
+      },
+      (error: unknown) => {
+        if (revision !== this.readRevision) return;
+        this.fileError = error instanceof Error ? error.message : 'NÃ£o foi possÃ­vel verificar as abas.';
+        this.isReadingFile = false;
+        this.cdr.markForCheck();
+      },
+    );
+  }
+
   private startUpload(draft: PendingUpload): void {
-    this.isPreparingUpload = false;
     if (!this.pendingUpload.beginUpload()) {
-      this.feedback = 'O envio deste arquivo já está em andamento.';
+      this.feedback = 'O envio deste arquivo jÃ¡ estÃ¡ em andamento.';
       this.cdr.markForCheck();
       return;
     }
-
-    this.requiresLogin = false;
+    this.isPendingUpload = true;
     this.isUploading = true;
     this.apiError = '';
     this.cdr.markForCheck();
@@ -197,7 +233,6 @@ export class Upload implements OnInit {
         this.isUploading = false;
         this.isPendingUpload = false;
         this.cdr.markForCheck();
-
         void this.router.navigate(['/importacoes', response.id], {
           state: {
             fileName: response.nome_original,
@@ -216,7 +251,6 @@ export class Upload implements OnInit {
           this.confirmSessionAfterRejection(error);
           return;
         }
-
         this.pendingUpload.finishUpload();
         this.apiError = this.getUploadErrorMessage(error);
         this.cdr.markForCheck();
@@ -231,73 +265,47 @@ export class Upload implements OnInit {
         this.isPreparingUpload = false;
         this.pendingUpload.finishUpload();
         if (!authenticated) {
-          this.requiresLogin = true;
-          this.feedback = 'Sua sessão expirou. O arquivo foi preservado para continuar após o login.';
+          this.feedback = 'Sua sessÃ£o expirou. O arquivo foi preservado para continuar apÃ³s o login.';
           this.cdr.markForCheck();
           this.navigateToLogin();
           return;
         }
-
         this.apiError = this.getUploadErrorMessage(uploadError);
-        this.feedback = 'A sessão continua ativa. A API recusou o envio; revise a mensagem antes de tentar novamente.';
+        this.feedback = 'A sessÃ£o continua ativa. A API recusou o envio; revise a mensagem antes de tentar novamente.';
         this.cdr.markForCheck();
       },
       error: () => {
         this.isPreparingUpload = false;
         this.pendingUpload.finishUpload();
-        this.apiError = 'Não foi possível confirmar sua sessão após a recusa. O arquivo foi preservado; tente novamente.';
+        this.apiError = 'NÃ£o foi possÃ­vel confirmar sua sessÃ£o apÃ³s a recusa. O arquivo foi preservado; tente novamente.';
         this.cdr.markForCheck();
       },
     });
   }
 
   private navigateToLogin(): void {
-    void this.router.navigate(['/entrar'], {
-      queryParams: { returnUrl: '/importacoes/nova' },
-    });
+    void this.router.navigate(['/entrar'], { queryParams: { returnUrl: '/importacoes/nova' } });
   }
 
-
-private getUploadErrorMessage(error: unknown): string {
-  if (error instanceof HttpErrorResponse) {
-    if (error.status === 0) {
-      return 'Não foi possível conectar ao servidor. Verifique se o Django está em execução.';
-    }
-
-    const body = error.error as Record<string, unknown> | null;
-
-    if (body && typeof body['detail'] === 'string') {
-      return body['detail'];
-    }
-
-    if (body && typeof body['mensagem'] === 'string') {
-      return body['mensagem'];
-    }
-
-    if (body) {
-      const messages = Object.values(body)
-        .flatMap((value) => (Array.isArray(value) ? value : [value]))
-        .filter((value): value is string => typeof value === 'string');
-
-      if (messages.length > 0) {
-        return messages.join(' ');
+  private getUploadErrorMessage(error: unknown): string {
+    if (error instanceof HttpErrorResponse) {
+      if (error.status === 0) return 'NÃ£o foi possÃ­vel conectar ao servidor. Verifique se o Django estÃ¡ em execuÃ§Ã£o.';
+      const body = error.error as Record<string, unknown> | null;
+      if (body && typeof body['detail'] === 'string') return body['detail'];
+      if (body && typeof body['mensagem'] === 'string') return body['mensagem'];
+      if (body) {
+        const messages = Object.values(body)
+          .flatMap((value) => (Array.isArray(value) ? value : [value]))
+          .filter((value): value is string => typeof value === 'string');
+        if (messages.length) return messages.join(' ');
       }
     }
+    return 'Ocorreu um erro ao enviar o arquivo. Tente novamente.';
   }
 
-  return 'Ocorreu um erro ao enviar o arquivo. Tente novamente.';
-}
-
-get selectedFileSize(): string {
-  if (!this.selectedFile) {
-    return '';
+  get selectedFileSize(): string {
+    if (!this.selectedFile) return '';
+    const sizeInKb = this.selectedFile.size / 1024;
+    return sizeInKb >= 1024 ? `${(sizeInKb / 1024).toFixed(2)} MB` : `${sizeInKb.toFixed(2)} KB`;
   }
-
-  const sizeInKb = this.selectedFile.size / 1024;
-
-  return sizeInKb >= 1024
-    ? `${(sizeInKb / 1024).toFixed(2)} MB`
-    : `${sizeInKb.toFixed(2)} KB`;
-}
-
 }

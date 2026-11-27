@@ -10,6 +10,10 @@ import {
   ImportacaoDetalhe,
   ImportacaoPrevia,
 } from '../../core/services/import.service';
+import {
+  ProcessingExecution,
+  ProcessingService,
+} from '../../core/services/processing.service';
 
 @Component({
   selector: 'app-import-detail',
@@ -27,6 +31,10 @@ export class ImportDetail {
   isLoading = true;
   isValidating = false;
   isConfirming = false;
+  isStartingTreatment = false;
+  confirmationUncertain = false;
+  treatmentStartFailed = false;
+  importExecutionId: string | null = null;
 
   feedback = '';
   apiError = '';
@@ -35,6 +43,7 @@ export class ImportDetail {
     private readonly route: ActivatedRoute,
     private readonly router: Router,
     private readonly importService: ImportService,
+    private readonly processingService: ProcessingService,
     private readonly cdr: ChangeDetectorRef,
   ) {
     this.importId = this.route.snapshot.paramMap.get('id') ?? '';
@@ -78,7 +87,7 @@ export class ImportDetail {
     return this.importacao?.status_validacao === 'importado';
   }
 
-  loadData(): void {
+  loadData(afterLoad?: () => void): void {
     this.isLoading = true;
     this.apiError = '';
     this.previa = null;
@@ -103,6 +112,7 @@ export class ImportDetail {
           next: (previa) => {
             this.previa = previa;
             this.cdr.markForCheck();
+            afterLoad?.();
           },
           error: (error: unknown) => {
             this.apiError = this.getErrorMessage(
@@ -111,6 +121,7 @@ export class ImportDetail {
             );
 
             this.cdr.markForCheck();
+            afterLoad?.();
           },
         });
       },
@@ -123,6 +134,7 @@ export class ImportDetail {
         );
 
         this.cdr.markForCheck();
+        afterLoad?.();
       },
     });
   }
@@ -167,44 +179,171 @@ export class ImportDetail {
       });
   }
 
-  confirmImport(): void {
+  confirmImportAndStartTreatment(): void {
+    if (!this.canConfirm || this.isConfirming) return;
     this.isConfirming = true;
+    this.confirmationUncertain = false;
     this.apiError = '';
     this.feedback = '';
 
     this.cdr.markForCheck();
 
     this.importService.confirmar(this.importId).subscribe({
-      next: () => {
+      next: (confirmation) => {
         this.isConfirming = false;
-
-        this.feedback =
-          'Importação confirmada. Os registros brutos foram preservados pelo servidor.';
-
+        this.importExecutionId = confirmation.execucao_id;
+        if (this.importacao) {
+          this.importacao = { ...this.importacao, status_validacao: 'importado' };
+        }
+        this.feedback = 'Importação confirmada. Iniciando o tratamento ETL.';
         this.cdr.markForCheck();
-
-        // Atualiza status e consulta novamente os registros brutos.
-        this.loadData();
+        this.startTreatment();
       },
       error: (error: unknown) => {
         this.isConfirming = false;
+        this.confirmationUncertain = true;
+        this.apiError = `${this.getErrorMessage(error, 'Não foi possível confirmar a importação.')} Verificando o estado salvo no servidor.`;
+        this.cdr.markForCheck();
+        this.verifyConfirmationState();
+      },
+    });
+  }
 
-        this.apiError = this.getErrorMessage(
-          error,
-          'Não foi possível confirmar a importação.',
-        );
+  verifyConfirmationState(): void {
+    if (this.isLoading || this.isConfirming) return;
+    this.isLoading = true;
+    this.apiError = '';
+    this.cdr.markForCheck();
 
+    this.importService.getImportacao(this.importId).subscribe({
+      next: (importacao) => {
+        this.importacao = importacao;
+        this.isLoading = false;
+        this.confirmationUncertain = false;
+        if (importacao.status_validacao === 'importado') {
+          this.feedback = 'A importação já foi confirmada. Os dados brutos permanecem preservados.';
+          this.startTreatment();
+        } else {
+          this.apiError = 'O servidor informa que a importação ainda não foi confirmada. Você pode tentar confirmar novamente.';
+        }
+        this.cdr.markForCheck();
+      },
+      error: (error: unknown) => {
+        this.isLoading = false;
+        this.confirmationUncertain = true;
+        this.apiError = `Não foi possível verificar o estado da confirmação: ${this.getErrorMessage(error, 'falha ao consultar a importação.')}`;
         this.cdr.markForCheck();
       },
     });
   }
 
-  goToProcessing(): void {
+  startTreatment(): void {
+    if (!this.isImported || this.isStartingTreatment) return;
+    this.isStartingTreatment = true;
+    this.treatmentStartFailed = false;
+    this.apiError = '';
+    this.feedback = '';
+    this.cdr.markForCheck();
+
+    this.recoverLatestTreatmentOrStart();
+  }
+
+  private recoverLatestTreatmentOrStart(): void {
+    this.processingService.findLatestTreatment(this.importId).subscribe({
+      next: (existing) => {
+        if (existing) {
+          this.openTreatmentId(existing.id);
+          return;
+        }
+        this.requestTreatment();
+      },
+      error: (error: unknown) => {
+        this.isStartingTreatment = false;
+        this.treatmentStartFailed = true;
+        this.apiError = this.getErrorMessage(error, 'Não foi possível consultar tratamentos existentes. Nenhum novo tratamento foi iniciado.');
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  private requestTreatment(): void {
+    this.processingService.process(this.importId).subscribe({
+      next: (execution) => this.openTreatment(execution),
+      error: (error: unknown) => {
+        const execution = error instanceof HttpErrorResponse
+          ? this.executionFromError(error.error)
+          : null;
+        if (execution) {
+          this.openTreatment(execution);
+          return;
+        }
+        this.recoverAfterTreatmentFailure(error);
+      },
+    });
+  }
+
+  private recoverAfterTreatmentFailure(error: unknown): void {
+    this.apiError = `${this.getErrorMessage(error, 'Não foi possível iniciar o tratamento.')} Consultando se o servidor chegou a criar uma execução.`;
+    this.cdr.markForCheck();
+    this.processingService.findLatestTreatment(this.importId).subscribe({
+      next: (execution) => {
+        if (execution) {
+          this.openTreatmentId(execution.id);
+          return;
+        }
+        this.isStartingTreatment = false;
+        this.treatmentStartFailed = true;
+        this.apiError = this.getErrorMessage(error, 'Não foi possível iniciar o tratamento.');
+        this.feedback = 'A importação já está confirmada. Ao tentar novamente, o sistema consultará execuções existentes antes de qualquer novo pedido.';
+        this.cdr.markForCheck();
+      },
+      error: (lookupError: unknown) => {
+        this.isStartingTreatment = false;
+        this.treatmentStartFailed = true;
+        this.apiError = `${this.getErrorMessage(error, 'Não foi possível iniciar o tratamento.')} Não foi possível confirmar se uma execução foi criada: ${this.getErrorMessage(lookupError, 'consulta indisponível.')}`;
+        this.feedback = 'A importação permanece confirmada. Consulte novamente as execuções antes de tentar iniciar o tratamento.';
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  private openTreatment(execution: ProcessingExecution): void {
+    if (
+      execution.arquivo_id !== this.importId ||
+      execution.tipo !== 'tratamento' ||
+      (this.importExecutionId !== null &&
+        execution.execucao_origem_id !== this.importExecutionId)
+    ) {
+      this.isStartingTreatment = false;
+      this.apiError = 'O servidor retornou uma execução que não corresponde a esta importação.';
+      this.cdr.markForCheck();
+      return;
+    }
+    this.openTreatmentId(execution.id);
+  }
+
+  private openTreatmentId(executionId: string): void {
+    this.cdr.markForCheck();
     void this.router.navigate([
-      '/importacoes',
-      this.importId,
-      'tratamento',
-    ]);
+      '/importacoes', this.importId, 'tratamento', 'execucoes', executionId,
+    ]).then((navigated) => {
+      if (!navigated) {
+        this.isStartingTreatment = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  private executionFromError(value: unknown): ProcessingExecution | null {
+    if (!value || typeof value !== 'object') return null;
+    const candidate = value as Partial<ProcessingExecution>;
+    return typeof candidate.id === 'string' &&
+      typeof candidate.arquivo_id === 'string' &&
+      candidate.arquivo_id === this.importId &&
+      candidate.tipo === 'tratamento' &&
+      typeof candidate.status === 'string'
+      ? candidate as ProcessingExecution
+      : null;
   }
 
   private getErrorMessage(

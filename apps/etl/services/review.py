@@ -41,6 +41,27 @@ MISSING_CODES = {
     "bairro_informado": "BAIRRO_AUSENTE",
     "data_cadastro": "DATA_AUSENTE",
 }
+CORRECTION_CODES = {
+    "cnpj": {
+        "CNPJ_ESTRUTURA_INVALIDA",
+        "CNPJ_EXCEDE_LIMITE",
+        "CNPJ_SEQUENCIA_REPETIDA",
+        "CNPJ_VERIFICADOR_INVALIDO",
+    },
+    "telefone": {
+        "TELEFONE_FORMATO_INVALIDO",
+        "TELEFONE_DDD_OU_TAMANHO",
+        "TELEFONE_INVALIDO",
+    },
+    "email": {"EMAIL_SINTAXE_INVALIDA"},
+    "cep": {"CEP_FORMATO_INVALIDO"},
+    "uf": {"UF_INVALIDA"},
+    "data_cadastro": {
+        "DATA_INVALIDA",
+        "DATA_AMBIGUA",
+        "DATA_FORMATO_NAO_SUPORTADO",
+    },
+}
 
 
 class ReviewConflict(ValidationError):
@@ -130,6 +151,16 @@ def _validated(current, proposed):
             if issue.field in affected
         ],
     }
+
+
+def _is_correction_evidence(validation):
+    """Return whether persisted ETL evidence authorizes correction of this field."""
+    allowed_codes = CORRECTION_CODES.get(validation.campo, set())
+    return (
+        validation.codigo_regra in allowed_codes
+        and validation.resultado == validation.codigo_regra
+        and validation.severidade == ResultadoValidacao.Severidade.ERRO
+    )
 
 
 def _postal_proposal(validation):
@@ -259,13 +290,28 @@ def propose_correction(*, validacao_id, user, valores_propostos):
         ):
             return existing
         raise ReviewConflict("Esta evidência já possui outra proposta.")
+    if PendenciaRevisao.objects.filter(
+        cliente=validation.cliente,
+        campos__contains=[validation.campo],
+    ).exists():
+        raise ReviewConflict("Este campo ja possui uma proposta vinculada ao snapshot.")
     current = _effective(cliente)
     if (
         set(proposed) != {validation.campo}
-        or validation.codigo_regra != MISSING_CODES.get(validation.campo)
-        or current.get(validation.campo) not in (None, "")
+        or (
+            validation.codigo_regra != MISSING_CODES.get(validation.campo)
+            and not _is_correction_evidence(validation)
+        )
+        or (
+            validation.codigo_regra == MISSING_CODES.get(validation.campo)
+            and current.get(validation.campo) not in (None, "")
+        )
     ):
-        raise ValidationError("A evidência deve identificar o campo ausente corrigido.")
+        raise ValidationError("A validação não é elegível para corrigir esse campo nesse estado.")
+    if validation.codigo_regra in CORRECTION_CODES.get(validation.campo, set()) and current.get(
+        validation.campo
+    ) != _snapshot(cliente).get(validation.campo):
+        raise ReviewConflict("O valor efetivo mudou desde a validaÃ§Ã£o original.")
     _validated(current, proposed)
     return PendenciaRevisao.objects.create(
         execucao=execution,
@@ -335,12 +381,19 @@ def decide_pending(*, pendencia_id, user, resultado, justificativa):
         ):
             raise ValidationError("Proposta postal sem evidência suficiente.")
     elif pending.origem == PendenciaRevisao.Origem.USUARIO:
+        validation = pending.validacao_origem
+        missing = validation.codigo_regra == MISSING_CODES.get(validation.campo)
+        incorrect = _is_correction_evidence(validation)
         if (
             pending.proposta_por_id != user.pk
-            or set(proposed) != {pending.validacao_origem.campo}
-            or pending.validacao_origem.codigo_regra
-            != MISSING_CODES.get(pending.validacao_origem.campo)
-            or pending.valores_anteriores.get(pending.validacao_origem.campo) not in (None, "")
+            or set(proposed) != {validation.campo}
+            or not (missing or incorrect)
+            or (missing and pending.valores_anteriores.get(validation.campo) not in (None, ""))
+            or (
+                incorrect
+                and pending.valores_anteriores.get(validation.campo)
+                != _snapshot(cliente).get(validation.campo)
+            )
         ):
             raise ValidationError("Proposta de correção incompatível com a ausência.")
     else:

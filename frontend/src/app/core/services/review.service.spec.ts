@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { ReviewPending, ReviewService } from './review.service';
+import { isReviewCorrectionEligible, ReviewPending, ReviewService } from './review.service';
 
 const pending = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -41,6 +41,13 @@ describe('ReviewService', () => {
 
   afterEach(() => http.verify());
 
+  it('uses code, field, severity and the special overlength CNPJ state for eligibility', () => {
+    expect(isReviewCorrectionEligible({ id: 1, campo: 'cnpj', codigo_regra: 'CNPJ_VERIFICADOR_INVALIDO', severidade: 'erro' }, 'bad')).toBe(true);
+    expect(isReviewCorrectionEligible({ id: 1, campo: 'telefone', codigo_regra: 'CNPJ_VERIFICADOR_INVALIDO', severidade: 'erro' }, 'bad')).toBe(false);
+    expect(isReviewCorrectionEligible({ id: 1, campo: 'cep', codigo_regra: 'CEP_ZERADO', severidade: 'erro' }, '00000000')).toBe(false);
+    expect(isReviewCorrectionEligible({ id: 1, campo: 'cnpj', codigo_regra: 'CNPJ_EXCEDE_LIMITE', severidade: 'erro' }, null)).toBe(true);
+  });
+
   it('loads pendings with the execution UUID, supported filters and page', () => {
     service.getPendings(pending.execucao_id, {
       situacao: 'aberta',
@@ -76,10 +83,29 @@ describe('ReviewService', () => {
     request.flush(pending);
   });
 
+  it('posts an explicitly allowlisted existing-value correction', () => {
+    service.createProposal(125, 'CNPJ_VERIFICADOR_INVALIDO', 'cnpj', '12ABC34501DE35').subscribe();
+    const request = http.expectOne('/api/v1/validacoes/125/propostas/');
+    expect(request.request.body).toEqual({ valores_propostos: { cnpj: '12ABC34501DE35' } });
+    request.flush(pending);
+  });
+
   it('rejects an ineligible code and field without issuing HTTP', () => {
     expect(() => service.createProposal(123, 'CNPJ_INVALIDO', 'cnpj', '123')).toThrow();
     expect(() => service.createProposal(123, 'BAIRRO_AUSENTE', 'cidade', 'Brasília')).toThrow();
+    expect(() => service.createProposal(123, 'CEP_ZERADO', 'cep', '01001000')).toThrow();
+    expect(() => service.createProposal(123, 'CNPJ_VERIFICADOR_INVALIDO', 'telefone', '11987654321')).toThrow();
     http.expectNone(() => true);
+  });
+
+  it('collects pending pages sequentially for the selected execution only', () => {
+    let received: ReviewPending[] | undefined;
+    service.getAllPendings(pending.execucao_id).subscribe((items) => { received = items; });
+    http.expectOne((req) => req.url === `/api/v1/execucoes/${pending.execucao_id}/pendencias/` && req.params.get('page') === '1')
+      .flush({ count: 26, next: '?page=2', previous: null, results: [] });
+    http.expectOne((req) => req.url === `/api/v1/execucoes/${pending.execucao_id}/pendencias/` && req.params.get('page') === '2')
+      .flush({ count: 26, next: null, previous: '?page=1', results: [pending] });
+    expect(received).toEqual([pending]);
   });
 
   it('posts the decision to the pending UUID with the contract payload', () => {

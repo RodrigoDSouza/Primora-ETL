@@ -17,6 +17,7 @@ describe('AuthService', () => {
   let http: HttpTestingController;
   let currentUser: AuthenticatedUser | null = null;
   let state = '';
+  let sessionError = '';
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -26,6 +27,7 @@ describe('AuthService', () => {
     http = TestBed.inject(HttpTestingController);
     service.currentUser$.subscribe((value) => (currentUser = value));
     service.sessionState$.subscribe((value) => (state = value));
+    service.sessionError$.subscribe((value) => (sessionError = value));
   });
 
   afterEach(() => http.verify());
@@ -57,6 +59,14 @@ describe('AuthService', () => {
     expect(state).toBe('anonymous');
   });
 
+  it('keeps a network error unavailable instead of treating it as anonymous', () => {
+    service.checkSession().subscribe({ error: () => undefined });
+    http.expectOne('/api/v1/auth/me/').error(new ProgressEvent('network error'));
+
+    expect(state).toBe('unavailable');
+    expect(sessionError).toContain('conectar ao Django');
+  });
+
   it('keeps service failure distinct from logout and allows a later retry', () => {
     let failure: unknown;
     service.checkSession().subscribe({ error: (error) => (failure = error) });
@@ -67,10 +77,12 @@ describe('AuthService', () => {
 
     expect(failure).toBeTruthy();
     expect(state).toBe('unavailable');
+    expect(sessionError).toContain('temporariamente indisponível');
 
     service.checkSession().subscribe();
     http.expectOne('/api/v1/auth/me/').flush({ usuario: user });
     expect(state).toBe('authenticated');
+    expect(sessionError).toBe('');
   });
 
   it('logs in with the CSRF endpoint and trusts the documented login user', () => {

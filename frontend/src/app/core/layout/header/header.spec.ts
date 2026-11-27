@@ -11,19 +11,26 @@ describe('Header', () => {
   let fixture: ComponentFixture<Header>;
   let state: BehaviorSubject<SessionState>;
   let user: BehaviorSubject<AuthenticatedUser | null>;
+  let sessionError: BehaviorSubject<string>;
   let logout: ReturnType<typeof vi.fn>;
+  let refreshSession: ReturnType<typeof vi.fn>;
   let navigateByUrl: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     state = new BehaviorSubject<SessionState>('anonymous');
     user = new BehaviorSubject<AuthenticatedUser | null>(null);
+    sessionError = new BehaviorSubject<string>('');
     logout = vi.fn(() => of(void 0));
+    refreshSession = vi.fn(() => of(true));
     await TestBed.configureTestingModule({
       imports: [Header],
       providers: [
         provideRouter(routes),
         provideHttpClient(),
-        { provide: AuthService, useValue: { sessionState$: state, currentUser$: user, logout } },
+        {
+          provide: AuthService,
+          useValue: { sessionState$: state, currentUser$: user, sessionError$: sessionError, logout, refreshSession },
+        },
       ],
     }).compileComponents();
 
@@ -48,6 +55,15 @@ describe('Header', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Verificando sessão');
     expect(fixture.nativeElement.querySelector('a.button')).toBeNull();
+  });
+
+  it('shows a useful retry action when session verification is unavailable', () => {
+    sessionError.next('Django não respondeu.');
+    state.next('unavailable');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Django não respondeu.');
+    fixture.nativeElement.querySelector('button').click();
+    expect(refreshSession).toHaveBeenCalledOnce();
   });
 
   it('shows the display name and logs out an authenticated user', async () => {

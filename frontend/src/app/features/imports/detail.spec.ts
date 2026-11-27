@@ -1,0 +1,165 @@
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, Router } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { ImportService } from '../../core/services/import.service';
+import { ProcessingService } from '../../core/services/processing.service';
+import { ImportDetail } from './detail';
+
+const validImport = {
+  id: 'file-id',
+  nome_original: 'clientes.csv',
+  formato: 'csv',
+  status_validacao: 'valido',
+  enviado_em: '2026-11-26T10:00:00-03:00',
+  responsavel: null,
+  total_linhas: 1,
+  abas: [],
+  aba_selecionada: '',
+  mensagem_validacao: null,
+};
+
+const imported = { ...validImport, status_validacao: 'importado' };
+
+describe('Import summary ETL start', () => {
+  let component: ImportDetail;
+  let importService: {
+    getImportacao: ReturnType<typeof vi.fn>;
+    getPrevia: ReturnType<typeof vi.fn>;
+    confirmar: ReturnType<typeof vi.fn>;
+    prevalidar: ReturnType<typeof vi.fn>;
+  };
+  let processingService: { process: ReturnType<typeof vi.fn>; findLatestTreatment: ReturnType<typeof vi.fn> };
+  let router: { navigate: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    let detailCall = 0;
+    importService = {
+      getImportacao: vi.fn(() => of(detailCall++ === 0 ? validImport : imported)),
+      getPrevia: vi.fn().mockReturnValue(of({ colunas: [], registros: [] })),
+      confirmar: vi.fn().mockReturnValue(of({
+        arquivo_id: 'file-id',
+        execucao_id: 'import-execution-id',
+        status: 'concluido',
+        total_linhas: 1,
+      })),
+      prevalidar: vi.fn(),
+    };
+    processingService = {
+      findLatestTreatment: vi.fn().mockReturnValue(of(null)),
+      process: vi.fn().mockReturnValue(of({
+        id: 'treatment-id',
+        arquivo_id: 'file-id',
+        execucao_origem_id: 'import-execution-id',
+        tipo: 'tratamento',
+        status: 'executando',
+        versao_regras: '2.0.1',
+        iniciado_em: '2026-11-26T10:01:00-03:00',
+        finalizado_em: null,
+        total_linhas: 1,
+        metricas: {},
+        erro: null,
+      })),
+    };
+    router = { navigate: vi.fn().mockResolvedValue(true) };
+    TestBed.configureTestingModule({
+      imports: [ImportDetail],
+      providers: [
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: () => 'file-id' } } } },
+        { provide: Router, useValue: router },
+        { provide: ImportService, useValue: importService },
+        { provide: ProcessingService, useValue: processingService },
+      ],
+    });
+    component = TestBed.createComponent(ImportDetail).componentInstance;
+  });
+
+  it('confirms once, starts treatment automatically, and navigates with T', () => {
+    component.confirmImportAndStartTreatment();
+    component.confirmImportAndStartTreatment();
+    expect(importService.confirmar).toHaveBeenCalledTimes(1);
+    expect(component.isImported).toBe(true);
+    expect(component.importExecutionId).toBe('import-execution-id');
+    expect(processingService.process).toHaveBeenCalledTimes(1);
+    expect(router.navigate).toHaveBeenCalledWith([
+      '/importacoes', 'file-id', 'tratamento', 'execucoes', 'treatment-id',
+    ]);
+  });
+
+  it('checks existing treatments before starting ETL from an already confirmed import', () => {
+    component.importacao = imported;
+    component.startTreatment();
+    component.startTreatment();
+
+    expect(processingService.process).toHaveBeenCalledTimes(1);
+    expect(processingService.process).toHaveBeenCalledWith('file-id');
+    expect(router.navigate).toHaveBeenCalledWith([
+      '/importacoes', 'file-id', 'tratamento', 'execucoes', 'treatment-id',
+    ]);
+  });
+
+  it('recovers an existing treatment execution without posting another processing request', () => {
+    processingService.findLatestTreatment.mockReturnValue(of({ id: 'existing-T' }));
+    component.importacao = imported;
+    component.startTreatment();
+
+    expect(processingService.findLatestTreatment).toHaveBeenCalledWith('file-id');
+    expect(processingService.process).not.toHaveBeenCalled();
+    expect(router.navigate).toHaveBeenCalledWith([
+      '/importacoes', 'file-id', 'tratamento', 'execucoes', 'existing-T',
+    ]);
+  });
+
+  it('checks again after an uncertain processing error and never repeats confirmation', () => {
+    processingService.process.mockReturnValue(throwError(() => new Error('network failure')));
+    processingService.findLatestTreatment
+      .mockReturnValueOnce(of(null))
+      .mockReturnValueOnce(of(null));
+
+    component.importacao = imported;
+    component.startTreatment();
+
+    expect(processingService.findLatestTreatment).toHaveBeenCalledTimes(2);
+    expect(processingService.process).toHaveBeenCalledTimes(1);
+    expect(importService.confirmar).not.toHaveBeenCalled();
+    expect(component.treatmentStartFailed).toBe(true);
+    expect(component.isImported).toBe(true);
+  });
+
+  it('recovers a treatment created despite a failed HTTP response', () => {
+    processingService.process.mockReturnValue(throwError(() => new Error('response lost')));
+    processingService.findLatestTreatment
+      .mockReturnValueOnce(of(null))
+      .mockReturnValueOnce(of({ id: 'recovered-T' }));
+
+    component.importacao = imported;
+    component.startTreatment();
+
+    expect(processingService.process).toHaveBeenCalledTimes(1);
+    expect(router.navigate).toHaveBeenCalledWith([
+      '/importacoes', 'file-id', 'tratamento', 'execucoes', 'recovered-T',
+    ]);
+  });
+
+  it('verifies the import state after an uncertain confirmation and does not confirm twice', () => {
+    importService.confirmar.mockReturnValue(throwError(() => new Error('response lost')));
+    component.confirmImportAndStartTreatment();
+
+    expect(importService.confirmar).toHaveBeenCalledTimes(1);
+    expect(importService.getImportacao).toHaveBeenCalledTimes(2);
+    expect(component.isImported).toBe(true);
+    expect(processingService.process).toHaveBeenCalledTimes(1);
+    expect(importService.confirmar).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps confirmation uncertain when state lookup fails and sends no second POST', () => {
+    importService.confirmar.mockReturnValue(throwError(() => new Error('response lost')));
+    importService.getImportacao
+      .mockReturnValueOnce(throwError(() => new Error('lookup offline')));
+
+    component.confirmImportAndStartTreatment();
+
+    expect(importService.confirmar).toHaveBeenCalledTimes(1);
+    expect(component.confirmationUncertain).toBe(true);
+    expect(processingService.process).not.toHaveBeenCalled();
+  });
+});

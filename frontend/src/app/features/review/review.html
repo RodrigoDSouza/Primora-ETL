@@ -1,7 +1,8 @@
 <section class="site-container workspace-section processing-workspace">
   <a
     class="text-link back-link"
-    [routerLink]="['/importacoes', importId, 'tratamento']"
+    [routerLink]="['/importacoes', importId, 'tratamento', 'execucoes', executionId]"
+    [queryParams]="{ resultadoPagina: resultPage }"
   >
     <span aria-hidden="true">←</span>
     Voltar ao tratamento

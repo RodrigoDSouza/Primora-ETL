@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, of, switchMap } from 'rxjs';
 
 export interface ProcessingError {
   codigo: string;
@@ -69,6 +69,24 @@ export interface ProcessingResultsPage {
   results: ProcessingResult[];
 }
 
+export interface ProcessingExecutionReference {
+  id: string;
+  arquivo: { id: string; nome_original: string };
+  tipo: string;
+  status: string;
+  iniciado_em: string;
+  finalizado_em: string | null;
+  total_linhas: number;
+  versao_regras: string;
+}
+
+export interface ProcessingExecutionsPage {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: ProcessingExecutionReference[];
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -79,6 +97,24 @@ export class ProcessingService {
     return this.http.post<ProcessingExecution>(
       `/api/v1/importacoes/${arquivoId}/processar/`,
       {},
+    );
+  }
+
+  getExecutions(page = 1): Observable<ProcessingExecutionsPage> {
+    return this.http.get<ProcessingExecutionsPage>('/api/v1/execucoes/', {
+      params: { page },
+    });
+  }
+
+  findLatestTreatment(arquivoId: string, page = 1): Observable<ProcessingExecutionReference | null> {
+    return this.getExecutions(page).pipe(
+      switchMap((response) => {
+        const execution = response.results.find((item) =>
+          item.arquivo.id === arquivoId && item.tipo === 'tratamento',
+        );
+        if (execution) return of(execution);
+        return response.next ? this.findLatestTreatment(arquivoId, page + 1) : of(null);
+      }),
     );
   }
 

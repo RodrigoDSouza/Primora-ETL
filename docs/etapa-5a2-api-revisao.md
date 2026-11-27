@@ -343,3 +343,23 @@ Não houve commit, push, merge ou criação de branch. Os contratos HTTP da Etap
 - Alinhar com Valter os cookies/proxy, nomes dos campos, IDs, tratamento de 409 e
   o futuro endpoint de descoberta de registros/validações. Nenhum arquivo em
   `frontend/` foi alterado.
+
+## Atualizacao do contrato — propostas de correcoes existentes
+
+O payload e os endpoints permanecem os mesmos. Alem dos oito codigos de ausencia
+descritos acima, `POST /api/v1/validacoes/{id}/propostas/` admite somente estas
+combinacoes: `cnpj` (`CNPJ_ESTRUTURA_INVALIDA`, `CNPJ_EXCEDE_LIMITE`,
+`CNPJ_SEQUENCIA_REPETIDA`, `CNPJ_VERIFICADOR_INVALIDO`), `telefone`
+(`TELEFONE_FORMATO_INVALIDO`, `TELEFONE_DDD_OU_TAMANHO`, `TELEFONE_INVALIDO`),
+`email` (`EMAIL_SINTAXE_INVALIDA`), `cep` (`CEP_FORMATO_INVALIDO`), `uf`
+(`UF_INVALIDA`) e `data_cadastro` (`DATA_INVALIDA`, `DATA_AMBIGUA`,
+`DATA_FORMATO_NAO_SUPORTADO`). O servidor valida o codigo, campo, evidencia,
+snapshot e valor pela normalizacao existente. `DATA_AMBIGUA` aceita somente um
+valor explicito que passe pelo parser sem inferir formato.
+
+`CEP_ZERADO`, duplicidades, `TIPO_INVALIDO`,
+`BAIRRO_CONTEXTO_NAO_CONFIRMADO` e validacoes informativas/postais nao podem ser
+propostas pelo endpoint manual. Validacao tecnica nao confirma verdade
+cadastral. Autor e instante ficam persistidos na pendencia. A criacao de
+proposta nao produz evento em `EventoAuditoria`; aprovacao/rejeicao continuam
+produzindo os eventos publicos existentes, sem expor valores cadastrais.

@@ -37,6 +37,7 @@ export class Review implements OnDestroy {
 
   readonly importId: string;
   readonly executionId: string;
+  readonly resultPage: number;
   readonly pageSize = 25;
   readonly fields = [
     'id_cliente',
@@ -53,8 +54,8 @@ export class Review implements OnDestroy {
     'vendedor_responsavel',
   ];
 
-  filters: ReviewFilterForm = { ...this.emptyFilters(), situacao: 'aberta' };
-  private appliedFilters: ReviewFilters = { situacao: 'aberta' };
+  filters: ReviewFilterForm = this.emptyFilters();
+  private appliedFilters: ReviewFilters = {};
   pendings: ReviewPending[] = [];
   selectedPending: ReviewPending | null = null;
   count = 0;
@@ -74,6 +75,10 @@ export class Review implements OnDestroy {
   constructor() {
     this.importId = this.route.snapshot.paramMap.get('id') ?? '';
     this.executionId = this.route.snapshot.paramMap.get('executionId') ?? '';
+    const requestedResultPage = Number(this.route.snapshot.queryParamMap?.get('resultadoPagina') ?? 1);
+    this.resultPage = Number.isSafeInteger(requestedResultPage) && requestedResultPage > 0
+      ? requestedResultPage
+      : 1;
 
     const state = this.router.getCurrentNavigation()?.extras.state as ReviewNavigationState | undefined;
     this.feedback = state?.feedback ?? '';
@@ -220,7 +225,7 @@ export class Review implements OnDestroy {
     return Object.entries(value);
   }
 
-  private loadPendings(page = this.currentPage): void {
+  private loadPendings(page = this.currentPage, fallbackToPreviousOn404 = false): void {
     this.listRequest?.unsubscribe();
     this.currentPage = page;
     this.isLoadingList = true;
@@ -238,6 +243,15 @@ export class Review implements OnDestroy {
           this.cdr.markForCheck();
         },
         error: (error: unknown) => {
+          if (
+            fallbackToPreviousOn404 &&
+            page > 1 &&
+            error instanceof HttpErrorResponse &&
+            error.status === 404
+          ) {
+            this.loadPendings(page - 1, true);
+            return;
+          }
           this.pendings = [];
           this.count = 0;
           this.hasNextPage = false;
@@ -273,7 +287,7 @@ export class Review implements OnDestroy {
 
   private refreshAfterDecision(pendingId: string): void {
     this.loadPendingDetail(pendingId);
-    this.loadPendings(this.currentPage);
+    this.loadPendings(this.currentPage, true);
   }
 
   private decisionFeedback(decision: ReviewDecision): string {

@@ -39,10 +39,12 @@ export class AuthService {
   private readonly http = inject(HttpClient);
   private readonly currentUserSubject = new BehaviorSubject<AuthenticatedUser | null>(null);
   private readonly sessionStateSubject = new BehaviorSubject<SessionState>('loading');
+  private readonly sessionErrorSubject = new BehaviorSubject<string>('');
   private sessionCheck$: Observable<boolean> | null = null;
 
   readonly currentUser$ = this.currentUserSubject.asObservable();
   readonly sessionState$ = this.sessionStateSubject.asObservable();
+  readonly sessionError$ = this.sessionErrorSubject.asObservable();
 
   login(username: string, password: string): Observable<void> {
     return this.getCsrfToken().pipe(
@@ -94,6 +96,7 @@ export class AuthService {
         }
 
         this.sessionStateSubject.next('unavailable');
+        this.sessionErrorSubject.next(this.getSessionErrorMessage(error));
         return throwError(() => error);
       }),
       finalize(() => (this.sessionCheck$ = null)),
@@ -123,13 +126,23 @@ export class AuthService {
   }
 
   private setAuthenticated(user: AuthenticatedUser): void {
+    this.sessionErrorSubject.next('');
     this.currentUserSubject.next(user);
     this.sessionStateSubject.next('authenticated');
   }
 
   private setAnonymous(): void {
+    this.sessionErrorSubject.next('');
     this.currentUserSubject.next(null);
     this.sessionStateSubject.next('anonymous');
+  }
+
+  private getSessionErrorMessage(error: HttpErrorResponse): string {
+    if (error.status === 0) return 'Não foi possível conectar ao Django. Verifique se o servidor está disponível.';
+    if (error.status === 503 || error.status >= 500) return 'O serviço está temporariamente indisponível.';
+    const body = error.error as { detail?: unknown } | null;
+    if (typeof body?.detail === 'string') return body.detail;
+    return 'Não foi possível confirmar a sessão. Tente novamente.';
   }
 
   private getCsrfToken(): Observable<string> {

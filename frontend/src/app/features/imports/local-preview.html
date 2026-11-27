@@ -1,0 +1,119 @@
+<section class="site-container workspace-section local-preview-workspace">
+  @if (preview && selection) {
+    <div class="page-heading">
+      <span class="eyebrow">ENTRADA DE DADOS · ETAPA 02</span>
+      <h1>Prévia local do arquivo</h1>
+      <p>Confira a estrutura identificada antes de iniciar o tratamento oficial.</p>
+    </div>
+
+    <div class="notice notice-info local-preview-banner" role="status">
+      Esta é uma prévia local. O arquivo ainda não foi enviado ao Django e estas verificações não substituem a validação oficial.
+    </div>
+
+    <section class="panel local-preview-panel" aria-labelledby="preview-summary-title">
+      <div class="preview-heading">
+        <div>
+          <span class="mini-label">ARQUIVO SELECIONADO</span>
+          <h2 id="preview-summary-title" class="local-preview-filename">{{ selection.file.name }}</h2>
+          @if (selection.sheetName) {
+            <p class="muted">Aba selecionada: {{ selection.sheetName }}</p>
+          }
+        </div>
+        <span class="tag">Prévia local</span>
+      </div>
+
+      <div class="summary-grid local-preview-summary">
+        <div class="summary-card">
+          <span>Registros identificados</span>
+          <strong>{{ preview.recordCount }}</strong>
+        </div>
+        <div class="summary-card">
+          <span>Colunas</span>
+          <strong>{{ preview.columns.length }}</strong>
+        </div>
+        <div class="summary-card">
+          <span>Tamanho do arquivo</span>
+          <strong class="size-value">{{ selectedFileSize }}</strong>
+        </div>
+      </div>
+
+      <section class="local-required-section" aria-labelledby="required-columns-title">
+        <div class="local-section-heading">
+          <div>
+            <h3 id="required-columns-title">11 colunas obrigatórias</h3>
+            <p class="muted">Identificação preliminar feita no navegador.</p>
+          </div>
+          <span class="tag">{{ requiredColumns.length - preview.missingRequiredColumns.length }}/{{ requiredColumns.length }} encontradas</span>
+        </div>
+        <div class="column-tags required-column-tags">
+          @for (column of requiredColumns; track column) {
+            <span [class.column-present]="!isMissing(column)" [class.column-missing]="isMissing(column)">
+              {{ column }}
+              @if (isMissing(column)) { <span aria-label="ausente"> · ausente</span> }
+              @else { <span aria-label="encontrada"> · encontrada</span> }
+            </span>
+          }
+        </div>
+      </section>
+
+      @if (preview.missingRequiredColumns.length > 0) {
+        <div class="notice notice-info local-validation-notice" role="status">
+          A verificação local não encontrou: <strong>{{ preview.missingRequiredColumns.join(', ') }}</strong>.
+          A validação oficial será feita pelo Django após o envio.
+        </div>
+      } @else {
+        <div class="notice notice-info local-validation-notice" role="status">
+          As 11 colunas obrigatórias foram identificadas localmente. Isso não garante aprovação na validação oficial.
+        </div>
+      }
+      @if (preview.emptyFieldCount > 0) {
+        <p class="field-help local-empty-warning" role="note">A leitura local encontrou {{ preview.emptyFieldCount }} campo(s) vazio(s) nos dados identificados.</p>
+      }
+
+      <section class="local-sample-section" aria-labelledby="sample-title">
+        <div class="local-section-heading">
+          <div>
+            <h3 id="sample-title">Amostra dos registros</h3>
+            <p class="muted">Mostrando {{ preview.sampleRows.length }} de {{ preview.recordCount }} registros.</p>
+          </div>
+        </div>
+        <div class="table-scroll local-sample-table">
+          <table class="data-table" aria-label="Amostra local dos registros">
+            <thead>
+              <tr>
+                @for (column of preview.columns; track $index) {
+                  <th scope="col">
+                    {{ column || '(coluna sem nome)' }}
+                    @if (isRequired(column)) { <span class="required-indicator">Obrigatória</span> }
+                  </th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of preview.sampleRows; track $index) {
+                <tr>
+                  @for (value of row; track $index) { <td>{{ formatCell(value) }}</td> }
+                </tr>
+              } @empty {
+                <tr><td [attr.colspan]="preview.columns.length || 1">Nenhum registro encontrado na prévia local.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="local-preview-actions">
+        <button type="button" class="button button-outline" (click)="backToSelection()">Voltar e trocar arquivo</button>
+        <button type="button" class="button button-primary" [disabled]="isStarting" (click)="startOfficialTreatment()">
+          @if (isStarting) { Preparando envio… }
+          @else { Iniciar tratamento oficial <span aria-hidden="true">→</span> }
+        </button>
+      </div>
+      @if (actionError) {
+        <p class="field-error" role="alert">{{ actionError }}</p>
+      }
+    </section>
+  } @else {
+    <div class="notice notice-info" role="status">Abrindo seleção de arquivo…</div>
+  }
+</section>

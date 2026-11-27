@@ -39,32 +39,13 @@
     </div>
   }
 
-  @if (!execution) {
-    <div class="panel confirmation-panel processing-action">
-      <div>
-        <span class="eyebrow">PRESERVAÇÃO DO ORIGINAL</span>
-
-        <h2>Iniciar o tratamento dos dados</h2>
-
-        <p class="muted">
-          O Django executará o ETL sobre os registros brutos já importados.
-          As alterações e validações serão vinculadas a uma execução
-          identificada pelo servidor.
-        </p>
-      </div>
-
-      <button
-        type="button"
-        class="button button-primary"
-        (click)="startProcessing()"
-        [disabled]="isProcessing || !importId"
-      >
-        @if (isProcessing) {
-          Processando...
-        } @else {
-          Iniciar tratamento <span aria-hidden="true">→</span>
-        }
-      </button>
+  @if (isLoadingExecution) {
+    <div class="panel processing-empty" role="status"><p>Recuperando a execução e os resultados…</p></div>
+  } @else if (!execution) {
+    <div class="panel processing-empty">
+      <h2>Nenhuma execução encontrada</h2>
+      <p class="muted">O processamento não foi iniciado por esta tela. Volte ao resumo da importação para conferir o estado e iniciar o tratamento.</p>
+      <a class="button button-outline" [routerLink]="['/importacoes', importId]">Voltar ao resumo</a>
     </div>
   } @else {
     <div class="execution-summary processing-execution">
@@ -101,6 +82,7 @@
         <a
           class="button button-outline"
           [routerLink]="['/importacoes', importId, 'tratamento', 'execucoes', execution.id, 'revisao']"
+          [queryParams]="{ resultadoPagina: currentPage }"
         >
           Abrir pendências <span aria-hidden="true">→</span>
         </a>
@@ -320,7 +302,7 @@
                                 (ngSubmit)="submitCorrection(issue.validation, field.currentValue, proposalValues[issue.validation.id] || '')"
                               >
                                 <label [for]="'proposal-' + issue.validation.id">
-                                  Propor valor para o campo ausente
+                                  Propor valor corrigido
                                 </label>
                                 <div class="input-group">
                                   <input

@@ -49,6 +49,7 @@ describe('Review', () => {
   let reviewService: {
     getPendings: ReturnType<typeof vi.fn>;
     getPending: ReturnType<typeof vi.fn>;
+    createProposal: ReturnType<typeof vi.fn>;
     createDecision: ReturnType<typeof vi.fn>;
   };
 
@@ -56,6 +57,7 @@ describe('Review', () => {
     reviewService = {
       getPendings: vi.fn().mockReturnValue(of({ count: 1, next: null, previous: null, results: [pending] })),
       getPending: vi.fn().mockReturnValue(of(pending)),
+      createProposal: vi.fn(),
       createDecision: vi.fn(),
     };
     await TestBed.configureTestingModule({
@@ -69,6 +71,7 @@ describe('Review', () => {
                 id: 'file-id',
                 executionId: pending.execucao_id,
               }),
+            queryParamMap: convertToParamMap({ resultadoPagina: '3' }),
             },
           },
         },
@@ -84,13 +87,30 @@ describe('Review', () => {
     component = fixture.componentInstance;
   });
 
-  it('loads the open queue for the route execution', () => {
+  it('loads every status for the treatment execution from the route', () => {
     expect(reviewService.getPendings).toHaveBeenCalledWith(pending.execucao_id, {
-      situacao: 'aberta',
       page: 1,
     });
     expect(component.pendings).toEqual([pending]);
     expect(component.count).toBe(1);
+    expect(component.filters.situacao).toBe('');
+    expect(component.resultPage).toBe(3);
+  });
+
+  it('applies status only when the user selects a filter and requests the next page', () => {
+    reviewService.getPendings
+      .mockReturnValueOnce(of({ count: 26, next: '?page=2', previous: null, results: [pending] }))
+      .mockReturnValueOnce(of({ count: 26, next: null, previous: '?page=1', results: [] }));
+    component.filters.situacao = 'aberta';
+    component.applyFilters();
+    expect(reviewService.getPendings).toHaveBeenLastCalledWith(pending.execucao_id, {
+      situacao: 'aberta', page: 1,
+    });
+
+    component.nextPage();
+    expect(reviewService.getPendings).toHaveBeenLastCalledWith(pending.execucao_id, {
+      situacao: 'aberta', page: 2,
+    });
   });
 
   it('refreshes the pending after HTTP 409 and does not repeat the decision', () => {
@@ -141,6 +161,26 @@ describe('Review', () => {
     expect(reviewService.getPendings).toHaveBeenCalledTimes(2);
     expect(component.selectedPending).toEqual(pending);
     expect(component.feedback).toContain('aprovada');
+  });
+
+  it('moves to the previous list page when a decision empties the last filtered page', () => {
+    reviewService.createDecision.mockReturnValue(of(decision));
+    reviewService.getPendings
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 404 })))
+      .mockReturnValueOnce(of({ count: 25, next: null, previous: null, results: [pending] }));
+    component.currentPage = 2;
+    component.selectedPending = pending;
+    component.decisionResult = 'aprovada';
+    component.justification = 'Cadastro conferido.';
+
+    component.submitDecision();
+
+    expect(reviewService.createDecision).toHaveBeenCalledTimes(1);
+    expect(reviewService.getPendings).toHaveBeenLastCalledWith(pending.execucao_id, {
+      page: 1,
+    });
+    expect(component.currentPage).toBe(1);
+    expect(component.pendings).toEqual([pending]);
   });
 
   it('shows useful messages for the documented HTTP errors', () => {

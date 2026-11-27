@@ -18,7 +18,7 @@
   @if (!isLoading && importacao) {
     <div class="page-heading detail-heading">
       <div>
-        <span class="eyebrow">RESUMO DA IMPORTAÇÃO</span>
+        <span class="eyebrow">VALIDAÇÃO OFICIAL</span>
 
         <h1 class="filename-heading">
           {{ importacao.nome_original }}
@@ -60,10 +60,6 @@
         <strong class="format-value">{{ fileFormat }}</strong>
       </div>
 
-      <div class="summary-card">
-        <span>Registros na prévia</span>
-        <strong>{{ previa?.registros?.length ?? 0 }}</strong>
-      </div>
     </div>
 
     @if (canPrevalidate && importacao.abas.length > 0) {
@@ -140,55 +136,55 @@
         <div>
           <span class="eyebrow">PRÓXIMA ETAPA</span>
 
-          <h2>Confirmar importação?</h2>
+          <h2>Confirmar e iniciar tratamento</h2>
 
           <p class="muted">
-            Ao confirmar, o Django registrará os dados brutos da importação.
-            O tratamento dos dados será uma etapa separada.
+            Após a confirmação dos dados brutos, o sistema iniciará o tratamento
+            ETL e abrirá o acompanhamento da execução.
           </p>
         </div>
 
         <button
           type="button"
           class="button button-primary"
-          (click)="confirmImport()"
-          [disabled]="isConfirming"
+          (click)="confirmImportAndStartTreatment()"
+          [disabled]="isConfirming || isStartingTreatment || confirmationUncertain"
         >
-          @if (isConfirming) {
-            Confirmando...
+          @if (isConfirming || isStartingTreatment) {
+            {{ isConfirming ? 'Confirmando importação...' : 'Iniciando tratamento...' }}
           } @else {
-            Confirmar importação <span aria-hidden="true">→</span>
+            Confirmar importação e iniciar tratamento <span aria-hidden="true">→</span>
           }
         </button>
       </div>
     }
 
     @if (isImported) {
-      <div class="notice notice-info" role="status">
-        A importação foi concluída. Os registros brutos estão preservados
-        e podem seguir para a etapa de tratamento.
+      <div class="notice notice-info" role="status" aria-live="polite">
+        A importação já foi confirmada. Os dados brutos estão preservados.
       </div>
 
       <div class="panel confirmation-panel">
         <div>
-          <span class="eyebrow">PRÓXIMA ETAPA</span>
-
-          <h2>Importação concluída</h2>
-
+          <span class="eyebrow">CARGA</span>
+          <h2>{{ treatmentStartFailed ? 'Retomar início do tratamento' : 'Acompanhar tratamento ETL' }}</h2>
           <p class="muted">
-            Agora você pode iniciar o tratamento ETL dos registros importados.
+            A confirmação não será repetida. Antes de enviar outro pedido,
+            o sistema consultará se já existe uma execução para esta importação.
           </p>
         </div>
-
         <button
           type="button"
           class="button button-primary"
-          (click)="goToProcessing()"
+          (click)="startTreatment()"
+          [disabled]="isStartingTreatment"
         >
-          Ir para tratamento <span aria-hidden="true">→</span>
+          @if (isStartingTreatment) { Consultando execuções... }
+          @else { Abrir ou retomar tratamento <span aria-hidden="true">→</span> }
         </button>
       </div>
 
+      @if (previa?.registros?.length) {
       <section class="preview-section" aria-labelledby="preview-title">
         <div class="preview-heading">
           <div>
@@ -200,9 +196,7 @@
             </p>
           </div>
 
-          <span class="tag">
-            {{ previa?.registros?.length ?? 0 }} registros
-          </span>
+          <span class="tag">{{ previa.registros.length }} registros</span>
         </div>
 
         @if (previa && previa.registros.length > 0) {
@@ -232,12 +226,22 @@
               </tbody>
             </table>
           </div>
-        } @else {
-          <p class="muted">
-            A API não retornou registros para a prévia.
-          </p>
         }
       </section>
+      } @else {
+        <p class="muted">
+          A API ainda não disponibilizou uma amostra de registros para esta etapa.
+        </p>
+      }
+    }
+
+    @if (confirmationUncertain && !isLoading && !isConfirming) {
+      <div class="panel">
+        <p class="muted">O estado da confirmação ainda não foi verificado.</p>
+        <button type="button" class="button button-outline" (click)="verifyConfirmationState()">
+          Verificar estado da confirmação
+        </button>
+      </div>
     }
 
     @if (feedback) {

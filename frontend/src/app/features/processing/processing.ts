@@ -14,8 +14,7 @@ import {
   ProcessingValidation,
 } from '../../core/services/processing.service';
 import {
-  REVIEW_MISSING_FIELDS,
-  ReviewMissingCode,
+  isReviewCorrectionEligible,
   ReviewProposalField,
   ReviewService,
 } from '../../core/services/review.service';
@@ -67,6 +66,8 @@ interface MetricItem {
 })
 export class Processing {
   readonly importId: string;
+  executionId = '';
+  private initialResultsPage = 1;
 
   fileName = 'Importação';
 
@@ -80,6 +81,7 @@ export class Processing {
   hasPreviousPage = false;
 
   isProcessing = false;
+  isLoadingExecution = true;
   isLoadingResults = false;
 
   feedback = '';
@@ -126,6 +128,9 @@ export class Processing {
   private readonly cdr: ChangeDetectorRef,
 ) {
   this.importId = this.route.snapshot.paramMap.get('id') ?? '';
+  this.executionId = this.route.snapshot.paramMap.get('executionId') ?? '';
+  const requestedPage = Number(this.route.snapshot.queryParamMap?.get('resultadoPagina') ?? 1);
+  this.initialResultsPage = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
 
   if (!this.importId) {
     this.apiError = 'Identificador da importação não informado.';
@@ -146,6 +151,8 @@ export class Processing {
       this.cdr.markForCheck();
     },
   });
+
+  this.restoreExecution();
 }
 
   get statusLabel(): string {
@@ -162,10 +169,7 @@ export class Processing {
   }
 
   get canReprocess(): boolean {
-    return (
-      this.execution?.status === 'falhou' &&
-      this.execution.erro?.codigo === 'reprocessamento_exigido'
-    );
+    return this.execution?.status === 'falhou';
   }
 
   get canCheckRetry(): boolean {
@@ -228,12 +232,8 @@ export class Processing {
     return this.hasPreviousPage && !this.isLoadingResults;
   }
 
-  startProcessing(): void {
-    this.executeProcessing();
-  }
-
   reprocess(): void {
-    if (!this.execution || !this.canReprocess) {
+    if (!this.execution || !this.canReprocess || this.isProcessing) {
       return;
     }
 
@@ -241,11 +241,11 @@ export class Processing {
   }
 
   checkRetryStatus(): void {
-    if (!this.canCheckRetry) {
+    if (!this.canCheckRetry || !this.executionId || this.isLoadingResults) {
       return;
     }
 
-    this.executeProcessing();
+    this.loadResults(this.initialResultsPage, this.executionId);
   }
 
   refreshResults(): void {
@@ -268,16 +268,10 @@ export class Processing {
     validation: ProcessingValidation,
     currentValue: unknown,
   ): boolean {
-    const code = validation.codigo_regra;
-    const allowedField = REVIEW_MISSING_FIELDS[code as ReviewMissingCode];
     return (
       !!this.execution &&
       ['concluido', 'concluido_com_alertas'].includes(this.execution.status) &&
-      Number.isSafeInteger(validation.id) &&
-      validation.id > 0 &&
-      !!allowedField &&
-      allowedField === validation.campo &&
-      (currentValue === null || currentValue === undefined || currentValue === '')
+      isReviewCorrectionEligible(validation, currentValue)
     );
   }
 
@@ -326,7 +320,10 @@ export class Processing {
               this.execution?.id,
               'revisao',
             ],
-            { state: { focusPendingId: pending.id, feedback: 'Proposta registrada.' } },
+            {
+              queryParams: { resultadoPagina: this.currentPage },
+              state: { focusPendingId: pending.id, feedback: 'Proposta registrada.' },
+            },
           );
         },
         error: (error: unknown) => {
@@ -352,7 +349,10 @@ export class Processing {
                         this.execution?.id,
                         'revisao',
                       ],
-                      { state: { focusPendingId: pending.id, conflictMessage } },
+                      {
+                        queryParams: { resultadoPagina: this.currentPage },
+                        state: { focusPendingId: pending.id, conflictMessage },
+                      },
                     );
                   } else {
                     this.cdr.markForCheck();
@@ -375,30 +375,28 @@ export class Processing {
       });
   }
 
-  private executeProcessing(previousExecutionId?: string): void {
+  private executeProcessing(previousExecutionId: string): void {
+  if (this.isProcessing) return;
   this.isProcessing = true;
   this.apiError = '';
   this.feedback = '';
 
   this.cdr.markForCheck();
 
-  const request$ = previousExecutionId
-    ? this.processingService.reprocess(
-        this.importId,
-        previousExecutionId,
-      )
-    : this.processingService.process(this.importId);
+  const request$ = this.processingService.reprocess(this.importId, previousExecutionId);
 
   request$.subscribe({
     next: (execution) => {
       this.isProcessing = false;
       this.execution = execution;
+      this.executionId = execution.id;
 
       this.feedback = this.getExecutionFeedback(execution.status);
 
       this.cdr.markForCheck();
 
-      this.loadResults(1);
+      this.navigateToExecution(execution.id);
+      this.loadResults(1, execution.id);
     },
 
     error: (error: unknown) => {
@@ -411,6 +409,7 @@ export class Processing {
 
       if (this.isExecutionPayload(body)) {
         this.execution = body;
+        this.executionId = body.id;
 
         this.apiError =
           body.erro?.mensagem ??
@@ -418,7 +417,8 @@ export class Processing {
 
         this.cdr.markForCheck();
 
-        this.loadResults(1);
+        this.navigateToExecution(body.id);
+        this.loadResults(1, body.id);
         return;
       }
 
@@ -432,20 +432,68 @@ export class Processing {
   });
 }
 
-  private loadResults(page: number): void {
-  if (!this.execution) {
+  private restoreExecution(): void {
+  if (this.executionId) {
+    this.loadResults(1, this.executionId);
+    return;
+  }
+  this.findExistingExecution(1);
+}
+
+  private findExistingExecution(page: number): void {
+  this.processingService.findLatestTreatment(this.importId, page).subscribe({
+    next: (response) => {
+      if (response) {
+        this.executionId = response.id;
+        this.navigateToExecution(response.id);
+        this.loadResults(1, response.id);
+        return;
+      }
+      this.isLoadingExecution = false;
+      this.feedback = 'Ainda não existe uma execução de tratamento para esta importação. Inicie-a no resumo da importação.';
+      this.cdr.markForCheck();
+    },
+    error: (error: unknown) => {
+      this.isLoadingExecution = false;
+      this.apiError = this.getErrorMessage(error, 'Não foi possível recuperar a execução desta importação.');
+      this.cdr.markForCheck();
+    },
+  });
+}
+
+  private navigateToExecution(executionId: string): void {
+  void this.router.navigate([
+    '/importacoes', this.importId, 'tratamento', 'execucoes', executionId,
+  ]);
+}
+
+  private loadResults(page: number, executionId = this.executionId || this.execution?.id || ''): void {
+  if (!executionId) {
     return;
   }
 
+  this.executionId = executionId;
+  this.isLoadingExecution = true;
   this.isLoadingResults = true;
   this.apiError = '';
 
   this.cdr.markForCheck();
 
   this.processingService
-    .getResults(this.execution.id, page)
+    .getResults(executionId, page)
     .subscribe({
       next: (response) => {
+        if (
+          response.execucao.id !== executionId ||
+          response.execucao.arquivo_id !== this.importId ||
+          response.execucao.tipo !== 'tratamento'
+        ) {
+          this.isLoadingExecution = false;
+          this.isLoadingResults = false;
+          this.apiError = 'A execução retornada não corresponde a esta importação.';
+          this.cdr.markForCheck();
+          return;
+        }
         this.execution = response.execucao;
         this.results = response.results;
         this.resultCount = response.count;
@@ -459,12 +507,14 @@ export class Processing {
         );
 
         this.isLoadingResults = false;
+        this.isLoadingExecution = false;
 
         this.cdr.markForCheck();
       },
 
       error: (error: unknown) => {
         this.isLoadingResults = false;
+        this.isLoadingExecution = false;
 
         this.apiError = this.getErrorMessage(
           error,

@@ -94,6 +94,26 @@ vendedor ausentes não têm esses contratos de validação atuais e ficam fora d
 primeiro serviço. Correção arbitrária de campos preenchidos/inválidos também
 fica fora do escopo.
 
+### Evolucao aprovada — correcoes de valores existentes
+
+O contrato foi ampliado para aceitar, alem das ausencias acima, somente estas
+combinacoes de campo e validacao: `cnpj` com `CNPJ_ESTRUTURA_INVALIDA`,
+`CNPJ_EXCEDE_LIMITE`, `CNPJ_SEQUENCIA_REPETIDA` ou `CNPJ_VERIFICADOR_INVALIDO`;
+`telefone` com `TELEFONE_FORMATO_INVALIDO`, `TELEFONE_DDD_OU_TAMANHO` ou
+`TELEFONE_INVALIDO`; `email` com `EMAIL_SINTAXE_INVALIDA`; `cep` com
+`CEP_FORMATO_INVALIDO`; `uf` com `UF_INVALIDA`; e `data_cadastro` com
+`DATA_INVALIDA`, `DATA_AMBIGUA` ou `DATA_FORMATO_NAO_SUPORTADO`.
+
+Cada proposta continua limitada a um unico campo, validacao persistida e
+execucao/snapshot coerentes. O valor explicito e validado pelas regras locais
+existentes; `DATA_AMBIGUA` exige formato explicito que o parser interprete sem
+inferencias. `CEP_ZERADO`, duplicidades, `TIPO_INVALIDO`,
+`BAIRRO_CONTEXTO_NAO_CONFIRMADO` e codigos de evidencia postal/informativos
+continuam inelegiveis para proposta manual. Validacao tecnica nao comprova a
+verdade cadastral. A proposta permanece imutavel, exige decisao humana e nao
+escreve no bruto ou no snapshot tratado. O autor e instante permanecem na
+pendencia; esta evolucao nao cria um evento publico de auditoria para proposta.
+
 A mesma evidência/proposta retorna a pendência existente; outra proposta para
 ela resulta em conflito. Não há edição de propostas ou reabertura de decisões.
 

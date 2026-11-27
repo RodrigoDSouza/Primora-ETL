@@ -389,6 +389,86 @@ def test_manual_missing_field_proposal_uses_local_rules_and_is_idempotent(
 
 
 @pytest.mark.parametrize(
+    ("field", "invalid_value", "code", "correction"),
+    [
+        ("cnpj", "bad", "CNPJ_ESTRUTURA_INVALIDA", "12ABC34501DE35"),
+        ("cnpj", "1234567890123456", "CNPJ_EXCEDE_LIMITE", "12ABC34501DE35"),
+        ("cnpj", "11111111111111", "CNPJ_SEQUENCIA_REPETIDA", "12ABC34501DE35"),
+        ("cnpj", "12ABC34501DE36", "CNPJ_VERIFICADOR_INVALIDO", "12ABC34501DE35"),
+        ("telefone", "ramal 2", "TELEFONE_FORMATO_INVALIDO", "+5511987654321"),
+        ("email", "sem-arroba", "EMAIL_SINTAXE_INVALIDA", "correto@example.org"),
+        ("cep", "7192675", "CEP_FORMATO_INVALIDO", "01001000"),
+        ("uf", "XX", "UF_INVALIDA", "SP"),
+        ("data_cadastro", "31/02/2026", "DATA_INVALIDA", "2026-03-01"),
+        ("data_cadastro", "02/03/04", "DATA_AMBIGUA", "2004-03-02"),
+        (
+            "data_cadastro",
+            "2026/02/01",
+            "DATA_FORMATO_NAO_SUPORTADO",
+            "2026-02-01",
+        ),
+    ],
+)
+def test_allowlisted_existing_invalid_values_can_be_proposed_and_approved(
+    enabled_cep, postal_import, postal_row, user, field, invalid_value, code, correction
+):
+    document, _ = postal_import([{**postal_row, field: invalid_value}])
+    execution = process_import(arquivo_id=document.pk, user=user)
+    validation = execution.validacoes.get(campo=field, codigo_regra=code)
+    client = validation.cliente
+    before_field = getattr(client, field)
+    before_snapshot = snapshot()
+
+    pending = propose_correction(
+        validacao_id=validation.pk,
+        user=user,
+        valores_propostos={field: correction},
+    )
+    assert pending.valores_anteriores[field] == before_field
+    assert pending.validacao_origem_id == validation.pk
+    assert pending.proposta_por_id == user.pk
+    decision = decide(pending, user)
+    assert decision.valores_aprovados[field] is not None
+    assert snapshot() == before_snapshot
+
+
+def test_correction_allowlist_rejects_zero_cep_and_does_not_create_pending(
+    enabled_cep, postal_import, postal_row, user
+):
+    document, _ = postal_import([{**postal_row, "cep": "00000000"}])
+    execution = process_import(arquivo_id=document.pk, user=user)
+    validation = execution.validacoes.get(campo="cep", codigo_regra="CEP_ZERADO")
+    with pytest.raises(ValidationError):
+        propose_correction(
+            validacao_id=validation.pk,
+            user=user,
+            valores_propostos={"cep": "01001000"},
+        )
+    assert not PendenciaRevisao.objects.exists()
+
+
+def test_second_validation_for_same_field_conflicts_with_existing_proposal(
+    enabled_cep, postal_import, postal_row, user
+):
+    document, _ = postal_import([{**postal_row, "cnpj": "1234567890123456"}])
+    execution = process_import(arquivo_id=document.pk, user=user)
+    structure = execution.validacoes.get(campo="cnpj", codigo_regra="CNPJ_ESTRUTURA_INVALIDA")
+    limit = execution.validacoes.get(campo="cnpj", codigo_regra="CNPJ_EXCEDE_LIMITE")
+    propose_correction(
+        validacao_id=structure.pk,
+        user=user,
+        valores_propostos={"cnpj": "12ABC34501DE35"},
+    )
+    with pytest.raises(ReviewConflict):
+        propose_correction(
+            validacao_id=limit.pk,
+            user=user,
+            valores_propostos={"cnpj": "12ABC34501DE35"},
+        )
+    assert PendenciaRevisao.objects.count() == 1
+
+
+@pytest.mark.parametrize(
     "field,value",
     [
         ("cnpj", "11111111111111"),

@@ -16,7 +16,9 @@ export class Header {
 
   readonly sessionState$ = this.authService.sessionState$;
   readonly currentUser$ = this.authService.currentUser$;
+  readonly sessionError$ = this.authService.sessionError$;
   isLoggingOut = false;
+  isRetryingSession = false;
   feedback = '';
 
   logout(): void {
@@ -35,6 +37,21 @@ export class Header {
         this.feedback = error instanceof Error
           ? error.message
           : 'Não foi possível encerrar a sessão.';
+        this.changeDetector.markForCheck();
+      },
+    });
+  }
+
+  retrySession(): void {
+    if (this.isRetryingSession) return;
+    this.isRetryingSession = true;
+    this.authService.refreshSession().subscribe({
+      next: () => {
+        this.isRetryingSession = false;
+        this.changeDetector.markForCheck();
+      },
+      error: () => {
+        this.isRetryingSession = false;
         this.changeDetector.markForCheck();
       },
     });
