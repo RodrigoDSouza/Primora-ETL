@@ -18,6 +18,7 @@ export class Upload implements OnInit {
   isPreparingUpload = false;
   isPendingUpload = false;
   isReadingFile = false;
+  isDragOver = false;
   apiError = '';
   fileError = '';
   feedback = '';
@@ -77,8 +78,46 @@ export class Upload implements OnInit {
 
   onFileChange(event: Event): void {
     const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    // Permite selecionar novamente o mesmo arquivo e continua exibindo o nome
+    // controlado pelo estado Angular, sem depender do texto nativo do input.
+    input.value = '';
+    this.selectFile(file);
+  }
+
+  onDragOver(event: DragEvent): void {
+    event.preventDefault();
+    if (this.isPendingUpload || this.isUploading || this.isPreparingUpload) return;
+    this.isDragOver = true;
+    this.cdr.markForCheck();
+  }
+
+  onDragLeave(event: DragEvent): void {
+    const zone = event.currentTarget as HTMLElement | null;
+    const nextTarget = event.relatedTarget as Node | null;
+    if (zone && nextTarget && zone.contains(nextTarget)) return;
+    this.isDragOver = false;
+    this.cdr.markForCheck();
+  }
+
+  onDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.isDragOver = false;
+    if (this.isPendingUpload || this.isUploading || this.isPreparingUpload) return;
+    const files = event.dataTransfer?.files;
+    if (!files?.length) return;
+    if (files.length > 1) {
+      this.selectFile(null);
+      this.fileError = 'Selecione um arquivo por vez.';
+      this.cdr.markForCheck();
+      return;
+    }
+    this.selectFile(files[0]);
+  }
+
+  private selectFile(file: File | null): void {
     if (!this.isPendingUpload) this.pendingUpload.clearSelection();
-    this.selectedFile = input.files?.[0] ?? null;
+    this.selectedFile = file;
     this.fileError = '';
     this.feedback = '';
     this.apiError = '';
@@ -86,27 +125,32 @@ export class Upload implements OnInit {
     this.sheetName = '';
     this.readRevision += 1;
 
-    if (!this.selectedFile) {
+    if (!file) {
       this.pendingUpload.clearSelection();
+      this.cdr.markForCheck();
       return;
     }
 
-    const extension = this.selectedFile.name.split('.').pop()?.toLowerCase();
+    const extension = file.name.split('.').pop()?.toLowerCase();
     if (!extension || !['csv', 'xls', 'xlsx', 'json'].includes(extension)) {
       this.fileError = 'Formato nÃ£o permitido. Envie CSV, XLS, XLSX ou JSON.';
+      this.cdr.markForCheck();
       return;
     }
-    if (this.selectedFile.size === 0) {
+    if (file.size === 0) {
       this.fileError = 'O arquivo estÃ¡ vazio.';
+      this.cdr.markForCheck();
       return;
     }
-    if (this.selectedFile.size > this.maxFileSize) {
+    if (file.size > this.maxFileSize) {
       this.fileError = 'O arquivo excede o limite de 10 MiB.';
+      this.cdr.markForCheck();
       return;
     }
 
     this.persistSelection();
-    if (['xls', 'xlsx'].includes(extension)) this.inspectSheets(this.selectedFile);
+    if (['xls', 'xlsx'].includes(extension)) this.inspectSheets(file);
+    this.cdr.markForCheck();
   }
 
   onDelimiterChange(): void {

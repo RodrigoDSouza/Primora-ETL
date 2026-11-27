@@ -1,47 +1,87 @@
-<section class="site-container workspace-section">
-  <div class="page-heading">
-    <span class="eyebrow">ENTRADA DE DADOS</span>
-    <h1>Nova importação</h1>
-    <p>Selecione um arquivo para gerar uma prévia local antes de iniciar o tratamento oficial.</p>
-  </div>
+<section class="site-container workspace-section extraction-workspace">
+  <header class="extraction-heading">
+    <div>
+      <span class="eyebrow">ETL FLOW STUDIO · ETAPA 01</span>
+      <h1>Extração</h1>
+      <p>Escolha um arquivo e confira sua estrutura local antes de enviá-lo.</p>
+    </div>
+    <span class="extraction-stage-badge"><span aria-hidden="true">1</span> Extração</span>
+  </header>
 
-  <div class="upload-grid import-selection-grid">
-    <div class="panel import-selection-panel">
-    <div class="panel-heading">
-      <span class="step-chip">01</span>
+  <section class="extraction-card" aria-labelledby="extraction-file-title">
+    <div class="extraction-card-heading">
+      <div class="extraction-icon-small" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5" />
+          <path d="M5 14.5v4A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-4" />
+        </svg>
+      </div>
       <div>
-        <h2>Selecione seu arquivo</h2>
-        <p class="muted">CSV, XLS, XLSX ou JSON · até 10 MiB</p>
+        <h2 id="extraction-file-title">Arquivo de origem</h2>
+        <p>CSV, XLS, XLSX ou JSON · até 10 MB</p>
       </div>
     </div>
 
-    <form class="primora-form" (submit)="$event.preventDefault()">
-      <div class="form-field file-field">
-        <label for="arquivo">Arquivo de clientes</label>
+    <form class="extraction-form" (submit)="$event.preventDefault()">
+      <div
+        class="extraction-dropzone"
+        [class.extraction-dropzone-active]="isDragOver"
+        [class.extraction-dropzone-disabled]="isPendingUpload || isUploading || isPreparingUpload"
+        role="region"
+        aria-label="Área para selecionar ou arrastar um arquivo"
+        (dragover)="onDragOver($event)"
+        (dragleave)="onDragLeave($event)"
+        (drop)="onDrop($event)"
+      >
         <input
           id="arquivo"
           #fileInput
           name="arquivo"
           type="file"
-          class="form-control"
+          class="extraction-file-input"
           accept=".csv,.xls,.xlsx,.json"
           [disabled]="isPendingUpload || isUploading || isPreparingUpload"
           (change)="onFileChange($event)"
           aria-describedby="arquivo-ajuda"
         />
-        <p class="field-help" id="arquivo-ajuda">O arquivo permanece neste navegador até você iniciar o tratamento oficial.</p>
+
         @if (selectedFile) {
-          <p class="field-help selected-file" aria-live="polite">
-            Selecionado: <strong>{{ selectedFile.name }}</strong> · {{ selectedFileSize }}
-          </p>
+          <div class="extraction-selected-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M7 3.75h7l4 4v12.5H7a2 2 0 0 1-2-2v-12.5a2 2 0 0 1 2-2Z" />
+              <path d="M14 3.75v4h4M8.5 13h7M8.5 16.5h7" />
+            </svg>
+          </div>
+          <p class="extraction-file-label">Arquivo selecionado</p>
+          <p class="extraction-file-name" aria-live="polite">{{ selectedFile.name }}</p>
+          <p class="extraction-file-size">{{ selectedFileSize }}</p>
+          <button type="button" class="button button-outline extraction-select-button" (click)="fileInput.click()" [disabled]="isPendingUpload || isUploading || isPreparingUpload">
+            Trocar arquivo
+          </button>
+        } @else {
+          <div class="extraction-upload-icon" aria-hidden="true">
+            <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M24 31V9m0 0-8 8m8-8 8 8" />
+              <path d="M11 28v9a3 3 0 0 0 3 3h20a3 3 0 0 0 3-3v-9" />
+              <path d="M8 24a7 7 0 0 1 6.5-7 10 10 0 0 1 19 0A7 7 0 0 1 40 24" />
+            </svg>
+          </div>
+          <p class="extraction-drop-title">Arraste seu arquivo para cá</p>
+          <p class="extraction-drop-divider"><span>ou</span></p>
+          <button type="button" class="button button-primary extraction-select-button" (click)="fileInput.click()" [disabled]="isPendingUpload || isUploading || isPreparingUpload">
+            Selecionar arquivo
+          </button>
         }
-        @if (fileError) {
-          <p class="field-error" role="alert">{{ fileError }}</p>
-        }
+
+        <p class="extraction-file-help" id="arquivo-ajuda">Formatos CSV, XLS, XLSX e JSON · máximo 10 MB</p>
       </div>
 
+      @if (fileError) {
+        <p class="field-error extraction-feedback" id="arquivo-erro" role="alert">{{ fileError }}</p>
+      }
+
       @if (selectedFile?.name?.toLowerCase()?.endsWith('.csv')) {
-        <div class="form-field">
+        <div class="form-field extraction-option">
           <label for="delimitador">Separador do CSV</label>
           <select
             id="delimitador"
@@ -49,6 +89,7 @@
             class="form-select"
             [(ngModel)]="delimiter"
             (ngModelChange)="onDelimiterChange()"
+            [disabled]="isPendingUpload || isUploading || isPreparingUpload"
           >
             <option value=";">Ponto e vírgula (;)</option>
             <option value=",">Vírgula (,)</option>
@@ -57,7 +98,7 @@
       }
 
       @if (sheetNames.length > 1) {
-        <div class="form-field">
+        <div class="form-field extraction-option">
           <label for="aba">Aba da planilha</label>
           <select
             id="aba"
@@ -65,7 +106,7 @@
             class="form-select"
             [(ngModel)]="sheetName"
             (ngModelChange)="onSheetChange($event)"
-            [disabled]="isReadingFile || isPendingUpload"
+            [disabled]="isReadingFile || isPendingUpload || isUploading || isPreparingUpload"
           >
             @for (sheet of sheetNames; track sheet) {
               <option [value]="sheet">{{ sheet }}</option>
@@ -75,56 +116,45 @@
       }
 
       @if (isReadingFile) {
-        <div class="notice notice-info" role="status" aria-live="polite">Lendo informações do arquivo localmente…</div>
+        <div class="notice notice-info extraction-state" role="status" aria-live="polite">Lendo informações do arquivo neste navegador…</div>
       }
 
       @if (isPendingUpload) {
-        <div class="notice notice-info" role="status">O envio oficial está pendente. O arquivo e as opções foram preservados.</div>
+        <div class="notice notice-info extraction-state" role="status">O envio oficial está pendente. O arquivo e as opções foram preservados.</div>
       }
 
       @if (isPendingUpload) {
-        <div class="import-selection-actions">
+        <div class="extraction-actions">
           <button type="button" class="button button-primary" [disabled]="isUploading || isPreparingUpload" (click)="retryOfficialUpload()">
             @if (isPreparingUpload) { Verificando sessão… }
             @else if (isUploading) { Enviando… }
             @else { Tentar envio pendente <span aria-hidden="true">→</span> }
           </button>
-          <button type="button" class="button button-outline button-small" [disabled]="isUploading || isPreparingUpload" (click)="cancelPendingUpload(fileInput)">
+          <button type="button" class="button button-outline" [disabled]="isUploading || isPreparingUpload" (click)="cancelPendingUpload(fileInput)">
             Cancelar envio pendente
           </button>
         </div>
       } @else {
-        <button type="button" class="button button-primary" [disabled]="!selectedFile || !!fileError || isReadingFile" (click)="viewPreview()">
-          Visualizar prévia <span aria-hidden="true">→</span>
-        </button>
+        <div class="extraction-actions">
+          <p class="extraction-security-note">
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="8" width="13" height="9" rx="2"/><path d="M6.5 8V5.5a3.5 3.5 0 0 1 7 0V8"/></svg>
+            A prévia é local. O login será solicitado antes do envio ao Django.
+          </p>
+          <button type="button" class="button button-primary extraction-preview-button" [disabled]="!selectedFile || !!fileError || isReadingFile" (click)="viewPreview()">
+            @if (isReadingFile) { Lendo arquivo… }
+            @else { Visualizar prévia <span aria-hidden="true">→</span> }
+          </button>
+        </div>
       }
     </form>
 
     @if (apiError) {
-      <p class="field-error" role="alert">{{ apiError }}</p>
+      <p class="field-error extraction-feedback" role="alert">{{ apiError }}</p>
     }
     @if (feedback) {
-      <div class="notice notice-info" role="status">{{ feedback }}</div>
+      <div class="notice notice-info extraction-state" role="status">{{ feedback }}</div>
     }
-    </div>
+  </section>
 
-    <aside class="upload-aside" aria-label="Orientações para preparar a importação">
-      <div class="aside-card">
-        <span class="mini-label">ESTRUTURA DO ARQUIVO</span>
-        <h2>Onze colunas obrigatórias.</h2>
-        <p>O arquivo deve conter as 11 colunas obrigatórias, em qualquer ordem. Colunas adicionais são preservadas.</p>
-        <details>
-          <summary>Ver colunas obrigatórias</summary>
-          <div class="column-tags">
-            @for (column of requiredColumns; track column) { <span>{{ column }}</span> }
-          </div>
-        </details>
-      </div>
-
-      <div class="aside-note">
-        <strong>Cuidados com os identificadores.</strong>
-        <p>Use células de texto para preservar zeros à esquerda em identificadores, CNPJs e CEPs.</p>
-      </div>
-    </aside>
-  </div>
+  <p class="extraction-footnote">O nome exibido e persistido será o nome original do arquivo.</p>
 </section>

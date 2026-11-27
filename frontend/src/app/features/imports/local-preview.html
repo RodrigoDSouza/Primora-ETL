@@ -1,16 +1,19 @@
-<section class="site-container workspace-section local-preview-workspace">
+<section class="site-container workspace-section extraction-workspace local-preview-workspace">
   @if (preview && selection) {
-    <div class="page-heading">
-      <span class="eyebrow">ENTRADA DE DADOS · ETAPA 02</span>
-      <h1>Prévia local do arquivo</h1>
-      <p>Confira a estrutura identificada antes de iniciar o tratamento oficial.</p>
-    </div>
+    <header class="extraction-heading">
+      <div>
+        <span class="eyebrow">ETL FLOW STUDIO · ETAPA 01</span>
+        <h1>Extração</h1>
+        <p>Confira a leitura local antes de avançar para a validação oficial.</p>
+      </div>
+      <span class="extraction-stage-badge extraction-stage-badge-current"><span aria-hidden="true">1</span> Prévia local</span>
+    </header>
 
     <div class="notice notice-info local-preview-banner" role="status">
       Esta é uma prévia local. O arquivo ainda não foi enviado ao Django e estas verificações não substituem a validação oficial.
     </div>
 
-    <section class="panel local-preview-panel" aria-labelledby="preview-summary-title">
+    <section class="extraction-card local-preview-panel" aria-labelledby="preview-summary-title">
       <div class="preview-heading">
         <div>
           <span class="mini-label">ARQUIVO SELECIONADO</span>
@@ -19,7 +22,7 @@
             <p class="muted">Aba selecionada: {{ selection.sheetName }}</p>
           }
         </div>
-        <span class="tag">Prévia local</span>
+        <span class="extraction-local-tag"><span aria-hidden="true"></span> Prévia local</span>
       </div>
 
       <div class="summary-grid local-preview-summary">
@@ -113,6 +116,7 @@
         <p class="field-error" role="alert">{{ actionError }}</p>
       }
     </section>
+    <p class="extraction-footnote">O nome exibido e persistido será o nome original do arquivo.</p>
   } @else {
     <div class="notice notice-info" role="status">Abrindo seleção de arquivo…</div>
   }
