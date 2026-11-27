@@ -1,148 +1,181 @@
 <section class="site-container workspace-section extraction-workspace">
-  <div class="page-heading">
-    <span class="eyebrow">ENTRADA DE DADOS</span>
-    <h1>Extração de dados</h1>
-    <p>Selecione o arquivo de clientes e confira os dados localmente antes do envio oficial.</p>
+  <div class="page-heading extraction-page-heading">
+    <span class="eyebrow">IMPORTAÇÕES / NOVA</span>
+    <h1>Nova importação</h1>
+    <p>Envie um arquivo e confira os dados antes de confirmar a entrada no sistema.</p>
   </div>
 
   <ol class="etl-stepper" aria-label="Etapas do fluxo ETL">
-    <li class="etl-step etl-step-active" aria-current="step"><span>01</span><div><strong>Extração</strong><small>Selecionar e conferir arquivo</small></div></li>
-    <li class="etl-step"><span>02</span><div><strong>Validação</strong><small>Verificar estrutura e registros</small></div></li>
-    <li class="etl-step"><span>03</span><div><strong>Carga</strong><small>Consultar resultados e revisão</small></div></li>
+    <li class="etl-step etl-step-active" aria-current="step">
+      <span>1</span><strong>Extração</strong>
+    </li>
+    <li class="etl-step">
+      <span>2</span><strong>Validação</strong>
+    </li>
+    <li class="etl-step">
+      <span>3</span><strong>Carga</strong>
+    </li>
   </ol>
 
   <div class="upload-grid import-selection-grid">
-    <div class="panel import-selection-panel">
-    <div class="panel-heading">
-      <span class="step-chip">01</span>
-      <div>
-        <h2>Selecione seu arquivo</h2>
-        <p class="muted">CSV, XLS, XLSX ou JSON · até 10 MiB</p>
+    <section class="panel import-selection-panel" aria-labelledby="arquivo-origem-titulo">
+      <div class="extraction-section-heading">
+        <h2 id="arquivo-origem-titulo">Arquivo de origem</h2>
+        <p class="muted">Arraste o arquivo para a área abaixo ou selecione no computador.</p>
       </div>
-    </div>
 
-    <form class="primora-form" (submit)="$event.preventDefault()">
-      <div class="form-field file-field">
-        <label for="arquivo">Arquivo de clientes</label>
-        <div
-          class="file-dropzone"
-          [class.file-dropzone-active]="isDragOver"
-          (dragover)="onDragOver($event)"
-          (dragleave)="onDragLeave($event)"
-          (drop)="onDrop($event)"
-        >
-          <div class="file-dropzone-copy">
-            <span class="file-dropzone-icon" aria-hidden="true">↑</span>
-            <strong>Arraste seu arquivo até aqui</strong>
-            <span>ou selecione pelo botão abaixo</span>
-          </div>
+      <form class="primora-form extraction-form" (submit)="$event.preventDefault()">
+        <div class="form-field file-field">
+          <label class="visually-hidden" for="arquivo">Arquivo de clientes</label>
           <input
             id="arquivo"
             #fileInput
             name="arquivo"
             type="file"
-            class="form-control"
+            class="file-input-hidden"
             accept=".csv,.xls,.xlsx,.json"
             [disabled]="isPendingUpload || isUploading || isPreparingUpload"
             (change)="onFileChange($event)"
             aria-describedby="arquivo-ajuda"
           />
-        </div>
-        <p class="field-help" id="arquivo-ajuda">O arquivo permanece neste navegador até você iniciar o tratamento oficial.</p>
-        @if (selectedFile) {
-          <p class="field-help selected-file" aria-live="polite">
-            Selecionado: <strong>{{ selectedFile.name }}</strong> · {{ selectedFileSize }}
-          </p>
-        }
-        @if (fileError) {
-          <p class="field-error" role="alert">{{ fileError }}</p>
-        }
-      </div>
-
-      @if (selectedFile?.name?.toLowerCase()?.endsWith('.csv')) {
-        <div class="form-field">
-          <label for="delimitador">Separador do CSV</label>
-          <select
-            id="delimitador"
-            name="delimitador"
-            class="form-select"
-            [(ngModel)]="delimiter"
-            (ngModelChange)="onDelimiterChange()"
+          <label
+            for="arquivo"
+            class="file-dropzone extraction-dropzone"
+            [class.file-dropzone-active]="isDragOver"
+            [class.file-dropzone-disabled]="isPendingUpload || isUploading || isPreparingUpload"
+            (dragover)="onDragOver($event)"
+            (dragleave)="onDragLeave($event)"
+            (drop)="onDrop($event)"
           >
-            <option value=";">Ponto e vírgula (;)</option>
-            <option value=",">Vírgula (,)</option>
-          </select>
+            <span class="file-dropzone-icon extraction-dropzone-icon" aria-hidden="true">↑</span>
+            <strong class="extraction-dropzone-title">Solte o arquivo aqui</strong>
+            <span class="extraction-dropzone-subtitle">ou escolha um arquivo do dispositivo</span>
+            <span class="file-picker-button" aria-hidden="true">Selecionar arquivo</span>
+            <span class="extraction-dropzone-formats">CSV, XLS, XLSX ou JSON · até 10 MiB</span>
+          </label>
+          <p class="field-help" id="arquivo-ajuda">O arquivo original será preservado. Você poderá conferir os dados antes de confirmar a importação.</p>
+          @if (selectedFile) {
+            <p class="field-help selected-file" aria-live="polite">
+              Arquivo selecionado: <strong>{{ selectedFile.name }}</strong> · {{ selectedFileSize }}
+            </p>
+          }
+          @if (fileError) {
+            <p class="field-error" role="alert">{{ fileError }}</p>
+          }
         </div>
-      }
 
-      @if (sheetNames.length > 1) {
-        <div class="form-field">
-          <label for="aba">Aba da planilha</label>
-          <select
-            id="aba"
-            name="aba"
-            class="form-select"
-            [(ngModel)]="sheetName"
-            (ngModelChange)="onSheetChange($event)"
-            [disabled]="isReadingFile || isPendingUpload"
-          >
-            @for (sheet of sheetNames; track sheet) {
-              <option [value]="sheet">{{ sheet }}</option>
-            }
-          </select>
+        <div class="extraction-fields-grid">
+          <div class="form-field extraction-name-field">
+            <label for="nome-importacao">Nome da importação</label>
+            <input
+              id="nome-importacao"
+              name="nome-importacao"
+              class="form-control"
+              type="text"
+              [value]="selectedFile?.name ?? ''"
+              placeholder="O nome do arquivo aparecerá aqui"
+              readonly
+              aria-describedby="nome-importacao-ajuda"
+            />
+            <small class="field-help" id="nome-importacao-ajuda">Identificação baseada no nome original do arquivo.</small>
+          </div>
+
+          @if (selectedFile?.name?.toLowerCase()?.endsWith('.csv')) {
+            <div class="form-field">
+              <label for="delimitador">Separador do CSV</label>
+              <select
+                id="delimitador"
+                name="delimitador"
+                class="form-select"
+                [(ngModel)]="delimiter"
+                (ngModelChange)="onDelimiterChange()"
+              >
+                <option value=";">Ponto e vírgula (;)</option>
+                <option value=",">Vírgula (,)</option>
+              </select>
+            </div>
+          }
+
+          @if (sheetNames.length > 1) {
+            <div class="form-field extraction-sheet-field">
+              <label for="aba">Aba da planilha</label>
+              <select
+                id="aba"
+                name="aba"
+                class="form-select"
+                [(ngModel)]="sheetName"
+                (ngModelChange)="onSheetChange($event)"
+                [disabled]="isReadingFile || isPendingUpload"
+              >
+                @for (sheet of sheetNames; track sheet) {
+                  <option [value]="sheet">{{ sheet }}</option>
+                }
+              </select>
+            </div>
+          }
         </div>
-      }
 
-      @if (isReadingFile) {
-        <div class="notice notice-info" role="status" aria-live="polite">Lendo informações do arquivo localmente…</div>
-      }
+        @if (isReadingFile) {
+          <div class="notice notice-info" role="status" aria-live="polite">Lendo informações do arquivo localmente…</div>
+        }
 
-      @if (isPendingUpload) {
-        <div class="notice notice-info" role="status">O envio oficial está pendente. O arquivo e as opções foram preservados.</div>
-      }
+        @if (isPendingUpload) {
+          <div class="notice notice-info" role="status">O envio oficial está pendente. O arquivo e as opções foram preservados.</div>
+        }
 
-      @if (isPendingUpload) {
-        <div class="import-selection-actions">
-          <button type="button" class="button button-primary" [disabled]="isUploading || isPreparingUpload" (click)="retryOfficialUpload()">
-            @if (isPreparingUpload) { Verificando sessão… }
-            @else if (isUploading) { Enviando… }
-            @else { Tentar envio pendente <span aria-hidden="true">→</span> }
-          </button>
-          <button type="button" class="button button-outline button-small" [disabled]="isUploading || isPreparingUpload" (click)="cancelPendingUpload(fileInput)">
-            Cancelar envio pendente
-          </button>
+        <div class="extraction-form-footer">
+          @if (isPendingUpload) {
+            <div class="import-selection-actions">
+              <button type="button" class="button button-primary" [disabled]="isUploading || isPreparingUpload" (click)="retryOfficialUpload()">
+                @if (isPreparingUpload) { Verificando sessão… }
+                @else if (isUploading) { Enviando… }
+                @else { Tentar envio pendente <span aria-hidden="true">→</span> }
+              </button>
+              <button type="button" class="button button-outline button-small" [disabled]="isUploading || isPreparingUpload" (click)="cancelPendingUpload(fileInput)">
+                Cancelar envio pendente
+              </button>
+            </div>
+          } @else {
+            <button type="button" class="button button-primary" [disabled]="!selectedFile || !!fileError || isReadingFile" (click)="viewPreview()">
+              Enviar e validar arquivo <span aria-hidden="true">→</span>
+            </button>
+          }
+          <span class="extraction-confirmation-note">Nada é gravado antes da sua confirmação.</span>
         </div>
-      } @else {
-        <button type="button" class="button button-primary" [disabled]="!selectedFile || !!fileError || isReadingFile" (click)="viewPreview()">
-          Visualizar prévia <span aria-hidden="true">→</span>
-        </button>
+      </form>
+
+      @if (apiError) {
+        <p class="field-error" role="alert">{{ apiError }}</p>
       }
-    </form>
+      @if (feedback) {
+        <div class="notice notice-info" role="status">{{ feedback }}</div>
+      }
+    </section>
 
-    @if (apiError) {
-      <p class="field-error" role="alert">{{ apiError }}</p>
-    }
-    @if (feedback) {
-      <div class="notice notice-info" role="status">{{ feedback }}</div>
-    }
-    </div>
-
-    <aside class="upload-aside" aria-label="Orientações para preparar a importação">
-      <div class="aside-card">
-        <span class="mini-label">ESTRUTURA DO ARQUIVO</span>
-        <h2>Onze colunas obrigatórias.</h2>
-        <p>O arquivo deve conter as 11 colunas obrigatórias, em qualquer ordem. Colunas adicionais são preservadas.</p>
-        <details>
+    <aside class="upload-aside extraction-aside" aria-label="Orientações para preparar a importação">
+      <section class="aside-card extraction-checklist-card">
+        <h2>O que será conferido</h2>
+        <ul class="extraction-checklist">
+          <li>Presença das 11 colunas obrigatórias</li>
+          <li>Cabeçalhos ausentes ou duplicados</li>
+          <li>Formato e integridade do arquivo</li>
+          <li>Quantidade de registros identificados</li>
+        </ul>
+        <div class="extraction-aside-important">
+          <strong>Importante</strong>
+          <p>O arquivo original será preservado. Nenhum registro será confirmado sem sua ação.</p>
+        </div>
+        <details class="extraction-columns-details">
           <summary>Ver colunas obrigatórias</summary>
           <div class="column-tags">
             @for (column of requiredColumns; track column) { <span>{{ column }}</span> }
           </div>
         </details>
-      </div>
+      </section>
 
-      <div class="aside-note">
-        <strong>Cuidados com os identificadores.</strong>
-        <p>Use células de texto para preservar zeros à esquerda em identificadores, CNPJs e CEPs.</p>
+      <div class="aside-note extraction-tip">
+        <strong>Dica</strong>
+        <p>Formate CPF, CNPJ e CEP como texto para manter os zeros à esquerda.</p>
       </div>
     </aside>
   </div>
