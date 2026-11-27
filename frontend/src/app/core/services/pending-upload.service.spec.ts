@@ -23,7 +23,7 @@ describe('PendingUploadService', () => {
   });
 
   it('clears the upload ticket while preserving the selected file and local preview for the next stage', () => {
-    const file = new File(['id_cliente\\n10'], 'clients.csv', { type: 'text/csv' });
+    const file = new File(['10'], 'clients.csv', { type: 'text/csv' });
     const preview = {
       columns: ['id_cliente'],
       rows: [['10']],

@@ -83,7 +83,7 @@ export class Upload implements OnInit {
 
   onDragOver(event: DragEvent): void {
     event.preventDefault();
-    this.isDragOver = true;
+    this.isDragOver = !this.isPendingUpload && !this.isUploading && !this.isPreparingUpload;
   }
 
   onDragLeave(event: DragEvent): void {
@@ -94,6 +94,7 @@ export class Upload implements OnInit {
   onDrop(event: DragEvent): void {
     event.preventDefault();
     this.isDragOver = false;
+    if (this.isPendingUpload || this.isUploading || this.isPreparingUpload) return;
     this.selectFile(event.dataTransfer?.files?.[0] ?? null);
   }
 

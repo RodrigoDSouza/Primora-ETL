@@ -100,7 +100,7 @@ describe('Local import selection and preview routes', () => {
 
   it('accepts a dropped file and stores its selection for the local preview', async () => {
     const upload = await openSelection();
-    const file = new File(['id_cliente;cidade\\n10;Brasília'], 'clientes.csv', { type: 'text/csv' });
+    const file = new File(['conteudo'], 'clientes.csv', { type: 'text/csv' });
     const event = {
       preventDefault: jasmine.createSpy('preventDefault'),
       dataTransfer: { files: [file] },
@@ -115,6 +115,24 @@ describe('Local import selection and preview routes', () => {
     expect(upload.selectedFile).toBe(file);
     expect(pending.getSelection()?.file).toBe(file);
     http.expectNone((request) => request.url.startsWith('/api/'));
+  });
+
+  it('does not replace a file while an official upload is pending', async () => {
+    const upload = await openSelection();
+    const original = new File(['original'], 'original.csv', { type: 'text/csv' });
+    const replacement = new File(['replacement'], 'replacement.csv', { type: 'text/csv' });
+    pending.save({ file: original, delimiter: ';', sheetName: '' });
+    upload.isPendingUpload = true;
+    const event = {
+      preventDefault: jasmine.createSpy('preventDefault'),
+      dataTransfer: { files: [replacement] },
+    } as unknown as DragEvent;
+
+    upload.onDrop(event);
+
+    expect(upload.selectedFile).toBeNull();
+    expect(pending.get()?.file).toBe(original);
+    expect(pending.getSelection()?.file).toBe(original);
   });
 
   it('keeps selection controls short and returns to the same file/options to change them', async () => {
