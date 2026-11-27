@@ -117,6 +117,21 @@ describe('Local import selection and preview routes', () => {
     http.expectNone((request) => request.url.startsWith('/api/'));
   });
 
+  it('removes the selected file and clears the saved local selection', async () => {
+    const upload = await openSelection();
+    const file = new File(['id_cliente\n1'], 'clientes.csv', { type: 'text/csv' });
+    upload.selectedFile = file;
+    pending.saveSelection({ file, delimiter: ';', sheetName: '' });
+    const input = document.createElement('input');
+    input.type = 'file';
+
+    upload.removeSelectedFile(input);
+
+    expect(upload.selectedFile).toBeNull();
+    expect(pending.getSelection()).toBeNull();
+    expect(input.value).toBe('');
+  });
+
   it('does not replace a file while an official upload is pending', async () => {
     const upload = await openSelection();
     const original = new File(['original'], 'original.csv', { type: 'text/csv' });
