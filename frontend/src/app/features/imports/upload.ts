@@ -26,6 +26,7 @@ export class Upload implements OnInit {
   delimiter = ';';
   sheetName = '';
   selectedFile: File | null = null;
+  importName = '';
   private readRevision = 0;
 
   readonly maxFileSize = 10 * 1024 * 1024;
@@ -76,6 +77,16 @@ export class Upload implements OnInit {
     if (selection) this.restoreSelection(selection, false);
   }
 
+  removeSelectedFile(fileInput: HTMLInputElement): void {
+    if (this.isPendingUpload || this.isUploading || this.isPreparingUpload) return;
+    this.selectFile(null);
+    this.delimiter = ';';
+    this.sheetName = '';
+    this.importName = '';
+    fileInput.value = '';
+    this.cdr.markForCheck();
+  }
+
   onFileChange(event: Event): void {
     const input = event.target as HTMLInputElement;
     this.selectFile(input.files?.[0] ?? null);
@@ -102,6 +113,7 @@ export class Upload implements OnInit {
     if (!this.isPendingUpload) this.pendingUpload.clearSelection();
     this.selectedFile = file;
     this.fileError = '';
+    if (!file) this.importName = '';
     this.feedback = '';
     this.apiError = '';
     this.sheetNames = [];
