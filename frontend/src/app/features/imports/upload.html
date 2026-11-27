@@ -38,21 +38,44 @@
             (change)="onFileChange($event)"
             aria-describedby="arquivo-ajuda"
           />
-          <label
-            for="arquivo"
-            class="file-dropzone extraction-dropzone"
-            [class.file-dropzone-active]="isDragOver"
-            [class.file-dropzone-disabled]="isPendingUpload || isUploading || isPreparingUpload"
-            (dragover)="onDragOver($event)"
-            (dragleave)="onDragLeave($event)"
-            (drop)="onDrop($event)"
-          >
-            <span class="file-dropzone-icon extraction-dropzone-icon" aria-hidden="true">↑</span>
-            <strong class="extraction-dropzone-title">Solte o arquivo aqui</strong>
-            <span class="extraction-dropzone-subtitle">ou escolha um arquivo do dispositivo</span>
-            <span class="file-picker-button" aria-hidden="true">Selecionar arquivo</span>
-            <span class="extraction-dropzone-formats">CSV, XLS, XLSX ou JSON · até 10 MiB</span>
-          </label>
+          @if (selectedFile) {
+            <div
+              class="file-dropzone extraction-dropzone extraction-dropzone-selected"
+              [class.file-dropzone-active]="isDragOver"
+              [class.file-dropzone-disabled]="isPendingUpload || isUploading || isPreparingUpload"
+              (dragover)="onDragOver($event)"
+              (dragleave)="onDragLeave($event)"
+              (drop)="onDrop($event)"
+            >
+              <span class="file-dropzone-icon extraction-dropzone-icon" aria-hidden="true">↑</span>
+              <strong class="extraction-selected-filename">{{ selectedFile.name }}</strong>
+              <span class="extraction-dropzone-subtitle">{{ selectedFileSize }} · pronto para validação</span>
+              <div class="extraction-file-actions">
+                <button type="button" class="button extraction-file-change"
+                  [disabled]="isPendingUpload || isUploading || isPreparingUpload"
+                  (click)="$event.stopPropagation(); fileInput.click()">Trocar arquivo</button>
+                <button type="button" class="button extraction-file-remove"
+                  [disabled]="isPendingUpload || isUploading || isPreparingUpload"
+                  (click)="removeSelectedFile(fileInput)">Remover</button>
+              </div>
+            </div>
+          } @else {
+            <label
+              for="arquivo"
+              class="file-dropzone extraction-dropzone"
+              [class.file-dropzone-active]="isDragOver"
+              [class.file-dropzone-disabled]="isPendingUpload || isUploading || isPreparingUpload"
+              (dragover)="onDragOver($event)"
+              (dragleave)="onDragLeave($event)"
+              (drop)="onDrop($event)"
+            >
+              <span class="file-dropzone-icon extraction-dropzone-icon" aria-hidden="true">↑</span>
+              <strong class="extraction-dropzone-title">Solte o arquivo aqui</strong>
+              <span class="extraction-dropzone-subtitle">ou escolha um arquivo do dispositivo</span>
+              <span class="file-picker-button" aria-hidden="true">Selecionar arquivo</span>
+              <span class="extraction-dropzone-formats">CSV, XLS, XLSX ou JSON · até 10 MiB</span>
+            </label>
+          }
           <p class="field-help" id="arquivo-ajuda">O arquivo original será preservado. Você poderá conferir os dados antes de confirmar a importação.</p>
           @if (selectedFile) {
             <p class="field-help selected-file" aria-live="polite">
@@ -72,9 +95,8 @@
               name="nome-importacao"
               class="form-control"
               type="text"
-              [value]="selectedFile?.name ?? ''"
-              placeholder="O nome do arquivo aparecerá aqui"
-              readonly
+              [(ngModel)]="importName"
+              placeholder="Ex.: Cadastros de novembro"
               aria-describedby="nome-importacao-ajuda"
             />
             <small class="field-help" id="nome-importacao-ajuda">Identificação baseada no nome original do arquivo.</small>
