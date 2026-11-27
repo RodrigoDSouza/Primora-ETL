@@ -98,6 +98,25 @@ describe('Local import selection and preview routes', () => {
     http.expectNone((request) => request.url.startsWith('/api/'));
   });
 
+  it('accepts a dropped file and stores its selection for the local preview', async () => {
+    const upload = await openSelection();
+    const file = new File(['id_cliente;cidade\\n10;Brasília'], 'clientes.csv', { type: 'text/csv' });
+    const event = {
+      preventDefault: jasmine.createSpy('preventDefault'),
+      dataTransfer: { files: [file] },
+    } as unknown as DragEvent;
+
+    upload.onDragOver(event);
+    expect(upload.isDragOver).toBe(true);
+    upload.onDrop(event);
+
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(upload.isDragOver).toBe(false);
+    expect(upload.selectedFile).toBe(file);
+    expect(pending.getSelection()?.file).toBe(file);
+    http.expectNone((request) => request.url.startsWith('/api/'));
+  });
+
   it('keeps selection controls short and returns to the same file/options to change them', async () => {
     const upload = await openSelection();
     const file = new File(['a,b\n1,2'], 'clientes.csv', { type: 'text/csv' });
@@ -163,6 +182,8 @@ describe('Local import selection and preview routes', () => {
     await fixture.whenStable();
     expect(router.url).toBe('/importacoes/import-id');
     expect(pending.hasPendingUpload()).toBe(false);
+    expect(pending.getSelection()?.file).toBe(file);
+    expect(pending.getLocalPreview()?.recordCount).toBe(1);
     http.expectNone('/api/v1/importacoes/upload/');
   });
 
@@ -188,6 +209,8 @@ describe('Local import selection and preview routes', () => {
     });
     await fixture.whenStable();
     expect(router.url).toBe('/importacoes/auth-import');
+    expect(pending.getSelection()?.file).toBe(file);
+    expect(pending.getLocalPreview()?.recordCount).toBe(1);
     http.expectNone('/api/v1/importacoes/upload/');
   });
 });

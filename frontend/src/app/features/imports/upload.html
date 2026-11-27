@@ -1,9 +1,15 @@
-<section class="site-container workspace-section">
+<section class="site-container workspace-section extraction-workspace">
   <div class="page-heading">
     <span class="eyebrow">ENTRADA DE DADOS</span>
-    <h1>Nova importação</h1>
-    <p>Selecione um arquivo para gerar uma prévia local antes de iniciar o tratamento oficial.</p>
+    <h1>Extração de dados</h1>
+    <p>Selecione o arquivo de clientes e confira os dados localmente antes do envio oficial.</p>
   </div>
+
+  <ol class="etl-stepper" aria-label="Etapas do fluxo ETL">
+    <li class="etl-step etl-step-active" aria-current="step"><span>01</span><div><strong>Extração</strong><small>Selecionar e conferir arquivo</small></div></li>
+    <li class="etl-step"><span>02</span><div><strong>Validação</strong><small>Verificar estrutura e registros</small></div></li>
+    <li class="etl-step"><span>03</span><div><strong>Carga</strong><small>Consultar resultados e revisão</small></div></li>
+  </ol>
 
   <div class="upload-grid import-selection-grid">
     <div class="panel import-selection-panel">
@@ -18,17 +24,30 @@
     <form class="primora-form" (submit)="$event.preventDefault()">
       <div class="form-field file-field">
         <label for="arquivo">Arquivo de clientes</label>
-        <input
-          id="arquivo"
-          #fileInput
-          name="arquivo"
-          type="file"
-          class="form-control"
-          accept=".csv,.xls,.xlsx,.json"
-          [disabled]="isPendingUpload || isUploading || isPreparingUpload"
-          (change)="onFileChange($event)"
-          aria-describedby="arquivo-ajuda"
-        />
+        <div
+          class="file-dropzone"
+          [class.file-dropzone-active]="isDragOver"
+          (dragover)="onDragOver($event)"
+          (dragleave)="onDragLeave($event)"
+          (drop)="onDrop($event)"
+        >
+          <div class="file-dropzone-copy">
+            <span class="file-dropzone-icon" aria-hidden="true">↑</span>
+            <strong>Arraste seu arquivo até aqui</strong>
+            <span>ou selecione pelo botão abaixo</span>
+          </div>
+          <input
+            id="arquivo"
+            #fileInput
+            name="arquivo"
+            type="file"
+            class="form-control"
+            accept=".csv,.xls,.xlsx,.json"
+            [disabled]="isPendingUpload || isUploading || isPreparingUpload"
+            (change)="onFileChange($event)"
+            aria-describedby="arquivo-ajuda"
+          />
+        </div>
         <p class="field-help" id="arquivo-ajuda">O arquivo permanece neste navegador até você iniciar o tratamento oficial.</p>
         @if (selectedFile) {
           <p class="field-help selected-file" aria-live="polite">

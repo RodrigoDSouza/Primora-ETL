@@ -1,10 +1,16 @@
-<section class="site-container workspace-section local-preview-workspace">
+<section class="site-container workspace-section local-preview-workspace extraction-workspace">
   @if (preview && selection) {
     <div class="page-heading">
-      <span class="eyebrow">ENTRADA DE DADOS · ETAPA 02</span>
-      <h1>Prévia local do arquivo</h1>
-      <p>Confira a estrutura identificada antes de iniciar o tratamento oficial.</p>
+      <span class="eyebrow">FLUXO ETL · ETAPA 01</span>
+      <h1>Confira seu arquivo</h1>
+      <p>Esta conferência ainda faz parte da Extração. A validação oficial acontece depois do envio.</p>
     </div>
+
+    <ol class="etl-stepper" aria-label="Etapas do fluxo ETL">
+      <li class="etl-step etl-step-active" aria-current="step"><span>01</span><div><strong>Extração</strong><small>Selecionar e conferir arquivo</small></div></li>
+      <li class="etl-step"><span>02</span><div><strong>Validação</strong><small>Verificar estrutura e registros</small></div></li>
+      <li class="etl-step"><span>03</span><div><strong>Carga</strong><small>Consultar resultados e revisão</small></div></li>
+    </ol>
 
     <div class="notice notice-info local-preview-banner" role="status">
       Esta é uma prévia local. O arquivo ainda não foi enviado ao Django e estas verificações não substituem a validação oficial.
@@ -106,7 +112,7 @@
         <button type="button" class="button button-outline" (click)="backToSelection()">Voltar e trocar arquivo</button>
         <button type="button" class="button button-primary" [disabled]="isStarting" (click)="startOfficialTreatment()">
           @if (isStarting) { Preparando envio… }
-          @else { Iniciar tratamento oficial <span aria-hidden="true">→</span> }
+          @else { Enviar arquivo para validação oficial <span aria-hidden="true">→</span> }
         </button>
       </div>
       @if (actionError) {

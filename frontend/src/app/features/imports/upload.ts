@@ -18,6 +18,7 @@ export class Upload implements OnInit {
   isPreparingUpload = false;
   isPendingUpload = false;
   isReadingFile = false;
+  isDragOver = false;
   apiError = '';
   fileError = '';
   feedback = '';
@@ -77,8 +78,28 @@ export class Upload implements OnInit {
 
   onFileChange(event: Event): void {
     const input = event.target as HTMLInputElement;
+    this.selectFile(input.files?.[0] ?? null);
+  }
+
+  onDragOver(event: DragEvent): void {
+    event.preventDefault();
+    this.isDragOver = true;
+  }
+
+  onDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    this.isDragOver = false;
+  }
+
+  onDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.isDragOver = false;
+    this.selectFile(event.dataTransfer?.files?.[0] ?? null);
+  }
+
+  private selectFile(file: File | null): void {
     if (!this.isPendingUpload) this.pendingUpload.clearSelection();
-    this.selectedFile = input.files?.[0] ?? null;
+    this.selectedFile = file;
     this.fileError = '';
     this.feedback = '';
     this.apiError = '';
@@ -93,11 +114,11 @@ export class Upload implements OnInit {
 
     const extension = this.selectedFile.name.split('.').pop()?.toLowerCase();
     if (!extension || !['csv', 'xls', 'xlsx', 'json'].includes(extension)) {
-      this.fileError = 'Formato nÃ£o permitido. Envie CSV, XLS, XLSX ou JSON.';
+      this.fileError = 'Formato não permitido. Envie CSV, XLS, XLSX ou JSON.';
       return;
     }
     if (this.selectedFile.size === 0) {
-      this.fileError = 'O arquivo estÃ¡ vazio.';
+      this.fileError = 'O arquivo está vazio.';
       return;
     }
     if (this.selectedFile.size > this.maxFileSize) {
@@ -229,7 +250,7 @@ export class Upload implements OnInit {
 
     this.importService.upload(draft.file, draft.delimiter, draft.sheetName).subscribe({
       next: (response) => {
-        this.pendingUpload.clear();
+        this.pendingUpload.complete();
         this.isUploading = false;
         this.isPendingUpload = false;
         this.cdr.markForCheck();

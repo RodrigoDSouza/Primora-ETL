@@ -63,6 +63,11 @@ export class PendingUploadService {
     this.uploadInFlight = false;
   }
 
+  complete(): void {
+    this.pending = null;
+    this.uploadInFlight = false;
+  }
+
   cancel(): boolean {
     if (this.uploadInFlight) return false;
     this.clear();
