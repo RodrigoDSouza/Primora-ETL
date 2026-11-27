@@ -300,3 +300,64 @@ body{background:var(--flow-bg);color:var(--flow-fg);font-family:"Plus Jakarta Sa
   .extraction-form-footer .import-selection-actions{display:flex;flex-direction:column}
   .extraction-form-footer .import-selection-actions .button{width:100%}
 }
+
+
+/* Ajuste fino: impedir que estilos globais do label/input alterem a pilha do dropzone. */
+.extraction-workspace .extraction-form .extraction-dropzone{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  grid-template-rows:auto auto auto auto auto!important;
+  justify-items:center!important;
+  align-content:center!important;
+  align-items:center!important;
+  justify-content:center!important;
+  width:100%!important;
+  min-height:225px;
+  gap:7px!important;
+  padding:26px 22px!important;
+  text-align:center!important;
+}
+.extraction-workspace .extraction-form .extraction-dropzone>*{
+  min-width:0;
+  max-width:100%;
+  margin-inline:auto;
+  text-align:center;
+}
+.extraction-workspace .extraction-form .extraction-dropzone-icon{
+  display:grid!important;
+  place-items:center!important;
+  width:44px;
+  height:44px;
+  margin:0 auto 4px!important;
+}
+.extraction-workspace .extraction-form .extraction-dropzone-title,
+.extraction-workspace .extraction-form .extraction-dropzone-subtitle,
+.extraction-workspace .extraction-form .extraction-dropzone-formats{
+  display:block!important;
+  width:100%;
+}
+.extraction-workspace .extraction-form .extraction-dropzone-title{margin:0!important;font-size:.95rem;line-height:1.35}
+.extraction-workspace .extraction-form .extraction-dropzone-subtitle{margin:0!important;line-height:1.4}
+.extraction-workspace .extraction-form .file-picker-button{
+  display:inline-flex!important;
+  width:max-content;
+  max-width:100%;
+  margin:7px auto 0!important;
+  white-space:nowrap;
+}
+.extraction-workspace .extraction-form .extraction-dropzone-formats{
+  margin:7px 0 0!important;
+  font-size:.7rem;
+  line-height:1.45;
+  overflow-wrap:anywhere;
+}
+.extraction-workspace .extraction-form .file-field{margin-bottom:23px}
+.extraction-workspace .extraction-form .field-help{margin-top:9px;line-height:1.55}
+.extraction-workspace .extraction-fields-grid{column-gap:14px;row-gap:16px}
+.extraction-workspace .extraction-fields-grid .form-field>label{margin-bottom:8px}
+.extraction-workspace .extraction-fields-grid .form-control,
+.extraction-workspace .extraction-fields-grid .form-select{min-height:44px}
+.extraction-workspace .extraction-form-footer{margin-top:24px;padding-top:21px}
+@media(max-width:700px){
+  .extraction-workspace .extraction-form .extraction-dropzone{min-height:205px;padding:22px 15px!important}
+}
