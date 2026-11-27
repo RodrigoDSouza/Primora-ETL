@@ -102,7 +102,7 @@ describe('Local import selection and preview routes', () => {
     const upload = await openSelection();
     const file = new File(['conteudo'], 'clientes.csv', { type: 'text/csv' });
     const event = {
-      preventDefault: jasmine.createSpy('preventDefault'),
+      preventDefault: vi.fn(),
       dataTransfer: { files: [file] },
     } as unknown as DragEvent;
 
@@ -124,7 +124,7 @@ describe('Local import selection and preview routes', () => {
     pending.save({ file: original, delimiter: ';', sheetName: '' });
     upload.isPendingUpload = true;
     const event = {
-      preventDefault: jasmine.createSpy('preventDefault'),
+      preventDefault: vi.fn(),
       dataTransfer: { files: [replacement] },
     } as unknown as DragEvent;
 
