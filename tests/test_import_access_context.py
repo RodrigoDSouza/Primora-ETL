@@ -1,7 +1,7 @@
 import pytest
 from django.core.exceptions import PermissionDenied
 
-from apps.etl.models import AcessoTemporarioImportacao, ArquivoImportado
+from apps.etl.models import ArquivoImportado
 from apps.etl.services.import_access import ImportAccessContext
 from apps.etl.services.temporary_import_access import issue_temporary_access
 
