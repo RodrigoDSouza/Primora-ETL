@@ -1,0 +1,95 @@
+"""Contratos REST da etapa Carga: resumo, escopo e paginação dos resultados."""
+
+import pytest
+from django.urls import reverse
+
+from apps.etl.models import ResultadoValidacao
+from apps.etl.services.processing import process_import
+
+from . import test_processing as processing_fixtures
+from . import test_review as review_fixtures
+
+imported_factory = processing_fixtures.imported_factory
+treatment_row = processing_fixtures.treatment_row
+pending_factory = review_fixtures.pending_factory
+
+pytestmark = pytest.mark.django_db
+
+
+def api_url(name, execution_id):
+    return reverse(f"api:{name}", kwargs={"pk": str(execution_id)})
+
+
+def test_load_summary_separates_treated_alerts_errors_and_review_pending(
+    authenticated_client, imported_factory, user, pending_factory
+):
+    pending = pending_factory()
+    execution = pending.execucao
+    client = execution.clientes_tratados.get()
+    ResultadoValidacao.objects.create(
+        cliente=client,
+        execucao=execution,
+        campo="email",
+        codigo_regra="SINTETICO_ALERTA",
+        resultado="registrado",
+        severidade="alerta",
+        mensagem="Alerta sintético",
+    )
+    ResultadoValidacao.objects.create(
+        cliente=client,
+        execucao=execution,
+        campo="cnpj",
+        codigo_regra="SINTETICO_ERRO",
+        resultado="registrado",
+        severidade="erro",
+        mensagem="Erro sintético",
+    )
+
+    response = authenticated_client.get(api_url("execucao-carga-resumo", execution.pk))
+    assert response.status_code == 200, response.content
+    body = response.json()
+    assert body["execucao_id"] == str(execution.pk)
+    assert body["dados_tratados"] == {"total": 1}
+    assert body["alertas"] == {
+        "ocorrencias": 1,
+        "registros_afetados": 1,
+        "erros": {"ocorrencias": 1, "registros_afetados": 1},
+    }
+    assert body["pendencias"] == {
+        "total": 1,
+        "abertas": 1,
+        "aprovadas": 0,
+        "rejeitadas": 0,
+    }
+
+
+def test_load_summary_hides_another_owners_execution(
+    authenticated_client, imported_factory, other_user
+):
+    document, _ = imported_factory(owner=other_user)
+    from apps.etl.services.processing import process_import
+
+    execution = process_import(arquivo_id=document.pk, user=other_user)
+    response = authenticated_client.get(api_url("execucao-carga-resumo", execution.pk))
+    assert response.status_code == 404
+
+
+def test_load_results_api_returns_five_rows_per_page(
+    authenticated_client, imported_factory, treatment_row, user
+):
+    rows = [{**treatment_row, "id_cliente": f"{index:05d}"} for index in range(7)]
+    document, _ = imported_factory(rows=rows)
+    execution = process_import(arquivo_id=document.pk, user=user)
+
+    first = authenticated_client.get(api_url("execucao-resultados", execution.pk))
+    assert first.status_code == 200, first.content
+    assert first.json()["count"] == 7
+    assert len(first.json()["results"]) == 5
+    assert first.json()["next"]
+
+    second = authenticated_client.get(
+        api_url("execucao-resultados", execution.pk) + "?page=2"
+    )
+    assert second.status_code == 200, second.content
+    assert len(second.json()["results"]) == 2
+    assert second.json()["previous"]
