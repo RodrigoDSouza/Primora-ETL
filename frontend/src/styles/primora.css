@@ -428,3 +428,101 @@ body{background:var(--flow-bg);color:var(--flow-fg);font-family:"Plus Jakarta Sa
   .extraction-workspace .extraction-file-actions{width:100%}
   .extraction-workspace .extraction-file-actions .button{flex:1 1 auto}
 }
+
+
+/* Fase 2 — primeira entrega: estrutura visual da Validação. */
+.validation-workspace{max-width:1360px}
+.validation-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin:0 0 22px}
+.validation-heading .eyebrow{color:var(--teal-dark);font-size:.68rem;font-weight:750;letter-spacing:.1em}
+.validation-heading h1{margin:5px 0 4px;color:var(--flow-brand);font-size:clamp(1.8rem,3vw,2.35rem)}
+.validation-heading p{margin:0;color:var(--muted);font-size:.84rem}
+.validation-status{display:inline-flex;align-items:center;white-space:nowrap;padding:6px 11px;border-radius:999px;background:#ddf3ec;color:#075f58;font-size:.7rem;font-weight:700}
+.validation-stepper{display:flex;align-items:center;gap:0;margin:0 0 22px;padding:0;list-style:none}
+.validation-step{display:flex;align-items:center;gap:9px;padding-right:clamp(16px,3vw,34px);color:var(--muted)}
+.validation-step:not(:last-child)::after{content:"";width:clamp(25px,5vw,65px);height:1px;margin-left:4px;background:var(--flow-border)}
+.validation-step>span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#edf2f3;color:var(--flow-brand);font-size:.7rem;font-weight:750}
+.validation-step strong{font-size:.78rem;font-weight:550}
+.validation-step-complete>span,.validation-step-active>span{background:var(--flow-primary);color:#fff}
+.validation-step-active strong{color:var(--flow-brand);font-weight:750}
+.validation-feedback{margin-bottom:14px}
+.validation-summary,.validation-records{padding:23px;border:1px solid var(--flow-border);border-radius:18px;background:#fff;box-shadow:0 7px 22px #183c3708}
+.validation-file-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding-bottom:17px;border-bottom:1px solid var(--flow-border)}
+.validation-file-heading h2{margin:4px 0;font-size:1.05rem;color:var(--flow-brand);overflow-wrap:anywhere}
+.validation-file-heading p{margin:0;color:var(--muted);font-size:.7rem;overflow-wrap:anywhere}
+.validation-file-heading .eyebrow{font-size:.62rem}
+.validation-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding-top:17px}
+.validation-metric{display:flex;flex-direction:column;gap:5px;min-width:0;padding:17px 18px;border:1px solid var(--flow-border);border-radius:14px;background:#fff}
+.validation-metric>span{font-size:.75rem;color:var(--muted)}
+.validation-metric>strong{font-size:1.75rem;line-height:1.2;color:var(--flow-brand)}
+.validation-metric>small{font-size:.68rem;color:var(--muted)}
+.validation-metric-attention>strong{color:#b85c08}
+.validation-records{margin-top:22px}
+.validation-records-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;margin-bottom:16px}
+.validation-records-heading h2{margin:0 0 4px;font-size:1.08rem;color:var(--flow-brand)}
+.validation-records-heading p{margin:0;color:var(--muted);font-size:.75rem}
+.validation-count{padding:5px 9px;border-radius:999px;background:var(--flow-bg);color:var(--muted);font-size:.68rem;white-space:nowrap}
+.validation-tabs{display:flex;gap:4px;width:max-content;margin-bottom:5px;padding:4px;border-radius:11px;background:#edf3f2}
+.validation-tab{min-width:76px;padding:8px 14px;border:0;border-radius:8px;background:transparent;color:var(--flow-fg);font-size:.75rem;font-weight:600;cursor:pointer}
+.validation-tab-active{background:#fff;color:var(--flow-brand);box-shadow:0 1px 4px #183c3712}
+.validation-tab:disabled{color:#89979d;cursor:not-allowed;opacity:.65}
+.validation-tab-hint{margin:0 0 14px;color:var(--muted);font-size:.66rem}
+.validation-record-list{display:grid;gap:9px}
+.validation-record{overflow:hidden;border:1px solid var(--flow-border);border-radius:12px;background:#fff}
+.validation-record-attention{border-left:3px solid #d69a42}
+.validation-record-trigger{display:flex;align-items:center;justify-content:space-between;gap:15px;width:100%;padding:15px 17px;border:0;background:#fff;text-align:left;cursor:pointer}
+.validation-record-trigger:hover{background:#f8fbfa}
+.validation-record-main{display:flex;flex-direction:column;gap:4px;min-width:0}
+.validation-record-main .eyebrow{font-size:.6rem;color:var(--muted)}
+.validation-record-main strong{font-size:.85rem;color:var(--flow-brand);overflow-wrap:anywhere}
+.validation-record-main small{font-size:.68rem;color:var(--muted)}
+.validation-record-state{display:flex;align-items:center;gap:12px;flex-shrink:0}
+.validation-pill{display:inline-flex;align-items:center;padding:5px 9px;border-radius:999px;font-size:.65rem;font-weight:700}
+.validation-pill-warning{background:#fff2df;color:#92500b}
+.validation-pill-success{background:#e6f4ec;color:#216a45}
+.validation-chevron{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--flow-bg);color:var(--teal-dark);font-size:1rem}
+.validation-record-detail{padding:0 17px 17px;border-top:1px solid var(--flow-border)}
+.validation-fields-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding-top:15px}
+.validation-field{min-width:0;padding:12px;border:1px solid var(--flow-border);border-radius:10px;background:#fff}
+.validation-field-missing,.validation-field-issue{background:#fffdfa}
+.validation-field-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:9px}
+.validation-field-heading>strong{font-size:.73rem;color:var(--flow-brand)}
+.validation-field-changed,.validation-field-missing-label{font-size:.6rem;font-weight:700}
+.validation-field-changed{color:#087f79}
+.validation-field-missing-label{color:#a35b0b}
+.validation-field-values{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.validation-field-values>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.validation-field-values small{font-size:.62rem;color:var(--muted)}
+.validation-field-values span{font-size:.72rem;color:var(--flow-fg);overflow-wrap:anywhere;white-space:pre-wrap}
+.validation-field-issue-message{display:flex;flex-direction:column;gap:3px;margin-top:9px;padding:8px 9px;border-left:3px solid #d69a42;border-radius:0 7px 7px 0;background:#fff5e8;color:#80500f}
+.validation-field-issue-message strong{font-size:.66rem}
+.validation-field-issue-message span{font-size:.68rem;line-height:1.45}
+.validation-field-issue-message code{font-size:.59rem;color:var(--muted)}
+.validation-field-issue-message.validation-issue-error{border-color:#c85c69;background:#fff0f1;color:#922736}
+.validation-audit{margin-top:15px;padding-top:12px;border-top:1px solid var(--flow-border)}
+.validation-audit summary{color:var(--teal-dark);font-size:.73rem;font-weight:650;cursor:pointer}
+.validation-audit .table-scroll{margin-top:10px}
+.validation-audit p{margin:9px 0 0;color:var(--muted);font-size:.7rem}
+.validation-loading,.validation-empty-inline{padding:22px;text-align:center;color:var(--muted);font-size:.78rem}
+.validation-empty-inline strong{color:var(--flow-brand)}
+.validation-empty-inline p{margin:5px 0 0}
+.validation-empty{padding:24px}
+.validation-running{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:15px}
+.validation-running strong{color:var(--flow-brand);font-size:.85rem}
+.validation-running p{margin:4px 0 0;color:var(--muted);font-size:.72rem}
+.validation-pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:17px;padding-top:15px;border-top:1px solid var(--flow-border)}
+.validation-pagination>span{color:var(--muted);font-size:.7rem}
+@media(max-width:760px){
+ .validation-heading,.validation-file-heading{flex-direction:column;align-items:flex-start}
+ .validation-step{gap:6px;padding-right:9px}
+ .validation-step:not(:last-child)::after{width:clamp(10px,3vw,22px);margin-left:0}
+ .validation-step strong{font-size:.68rem}
+ .validation-summary,.validation-records{padding:17px}
+ .validation-metrics{grid-template-columns:1fr}
+ .validation-records-heading{flex-direction:column}
+ .validation-record-trigger{align-items:flex-start;flex-direction:column}
+ .validation-record-state{width:100%;justify-content:space-between}
+ .validation-fields-grid{grid-template-columns:1fr}
+ .validation-running{align-items:stretch;flex-direction:column}
+ .validation-pagination{flex-wrap:wrap}
+ .validation-pagination .button{flex:1}
+}
