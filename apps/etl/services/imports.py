@@ -13,8 +13,9 @@ from django.utils import timezone
 
 from apps.etl.models import ArquivoImportado, EventoAuditoria, ExecucaoETL, RegistroBruto
 
-from .audit import operation_context, record_event
+from .audit import AuditContext, operation_context, record_event
 from .import_access import ImportAccessContext
+from .temporary_import_access import issue_temporary_access
 from .readers import ImportValidationError, SheetSelectionRequired, inspect_file
 
 logger = logging.getLogger(__name__)
@@ -33,8 +34,25 @@ def _digest(file_obj):
     return digest.hexdigest(), size
 
 
-def receive_upload(*, user, uploaded_file, delimiter=";", sheet_name=None, audit_context=None):
-    context = operation_context(user, audit_context)
+def receive_upload(
+    *,
+    user=None,
+    uploaded_file,
+    delimiter=";",
+    sheet_name=None,
+    audit_context=None,
+    return_temporary_secret=False,
+):
+    if user is None:
+        if not return_temporary_secret:
+            raise PermissionDenied
+        context = audit_context if audit_context is not None else AuditContext.temporary()
+        if not isinstance(context, AuditContext) or context.canal != "temporario":
+            raise PermissionDenied
+    else:
+        if return_temporary_secret:
+            raise PermissionDenied
+        context = operation_context(user, audit_context)
     digest, size = _digest(uploaded_file)
     # Nome original serve apenas para exibição e Content-Disposition, nunca como caminho.
     original_name = uploaded_file.name.replace("\\", "/").rsplit("/", 1)[-1]
@@ -67,8 +85,22 @@ def receive_upload(*, user, uploaded_file, delimiter=";", sheet_name=None, audit
         if arquivo.arquivo.name:
             arquivo.arquivo.delete(save=False)
         raise
-    prevalidate(arquivo_id=arquivo.pk, user=user, sheet_name=sheet_name)
+    if user is None:
+        secret = issue_temporary_access(arquivo)
+        access_context = ImportAccessContext.for_temporary_secret(
+            arquivo_id=arquivo.pk,
+            secret=secret,
+        )
+        prevalidate(
+            arquivo_id=arquivo.pk,
+            access_context=access_context,
+            sheet_name=sheet_name,
+        )
+    else:
+        prevalidate(arquivo_id=arquivo.pk, user=user, sheet_name=sheet_name)
     arquivo.refresh_from_db()
+    if user is None:
+        return arquivo, secret
     return arquivo
 
 
