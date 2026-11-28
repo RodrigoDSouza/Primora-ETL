@@ -10,6 +10,7 @@ import {
   ImportacaoDetalhe,
   ImportacaoPrevia,
 } from '../../core/services/import.service';
+import { PendingUploadService } from '../../core/services/pending-upload.service';
 import {
   ProcessingExecution,
   ProcessingService,
@@ -27,6 +28,7 @@ export class ImportDetail {
   previa: ImportacaoPrevia | null = null;
 
   selectedSheet = '';
+  alertFilter: 'all' | 'alerts' = 'all';
 
   isLoading = true;
   isValidating = false;
@@ -44,6 +46,7 @@ export class ImportDetail {
     private readonly router: Router,
     private readonly importService: ImportService,
     private readonly processingService: ProcessingService,
+    private readonly pendingUpload: PendingUploadService,
     private readonly cdr: ChangeDetectorRef,
   ) {
     this.importId = this.route.snapshot.paramMap.get('id') ?? '';
@@ -54,6 +57,35 @@ export class ImportDetail {
     } else {
       this.loadData();
     }
+  }
+
+  get temporarySession() {
+    return this.pendingUpload.getTemporaryImport(this.importId);
+  }
+
+  get isTemporaryImport(): boolean {
+    return this.temporarySession !== null;
+  }
+
+  get visibleTemporaryRecords(): Array<{
+    numeroLinha: number;
+    registro: Record<string, string | number | boolean | null>;
+    alertas: Array<{ campo: string; mensagem: string; tipo: 'alerta' | 'erro'; codigo: string }>;
+  }> {
+    const records = this.previa?.registros ?? [];
+    const alertsByLine = new Map(
+      (this.previa?.validacao?.alertas_por_linha ?? []).map((item) => [
+        item.numero_linha,
+        item.alertas,
+      ]),
+    );
+    return records
+      .map((registro, index) => ({
+        numeroLinha: index + 1,
+        registro,
+        alertas: alertsByLine.get(index + 1) ?? [],
+      }))
+      .filter((item) => this.alertFilter === 'all' || item.alertas.length > 0);
   }
 
   get fileFormat(): string {
@@ -91,10 +123,44 @@ export class ImportDetail {
     this.isLoading = true;
     this.apiError = '';
     this.previa = null;
-
     this.cdr.markForCheck();
 
-    // Primeiro, carrega os detalhes da importação.
+    const temporary = this.temporarySession;
+    if (temporary) {
+      this.importacao = {
+        id: temporary.id,
+        nome_original: temporary.nome_original,
+        formato: temporary.formato,
+        status_validacao: temporary.status_validacao,
+        enviado_em: '',
+        responsavel: null,
+        total_linhas: temporary.total_linhas,
+        abas: temporary.abas,
+        aba_selecionada: temporary.aba_selecionada,
+        mensagem_validacao: temporary.mensagem_validacao,
+      };
+      this.selectedSheet = temporary.aba_selecionada;
+      this.importService.getPreviaTemporaria(this.importId, temporary.accessToken).subscribe({
+        next: (previa) => {
+          this.previa = previa;
+          this.isLoading = false;
+          this.cdr.markForCheck();
+          afterLoad?.();
+        },
+        error: (error: unknown) => {
+          this.isLoading = false;
+          this.apiError = this.getErrorMessage(
+            error,
+            'Não foi possível consultar a prévia temporária desta importação.',
+          );
+          this.cdr.markForCheck();
+          afterLoad?.();
+        },
+      });
+      return;
+    }
+
+    // Fluxo autenticado legado: carrega os detalhes da importação.
     this.importService.getImportacao(this.importId).subscribe({
       next: (importacao) => {
         this.importacao = importacao;
@@ -152,14 +218,32 @@ export class ImportDetail {
 
     this.cdr.markForCheck();
 
-    this.importService
-      .prevalidar(this.importId, this.selectedSheet.trim())
-      .subscribe({
+    const temporary = this.temporarySession;
+    const request = temporary
+      ? this.importService.prevalidarTemporaria(
+          this.importId,
+          this.selectedSheet.trim(),
+          temporary.accessToken,
+        )
+      : this.importService.prevalidar(this.importId, this.selectedSheet.trim());
+
+    request.subscribe({
         next: (response) => {
           this.isValidating = false;
 
           this.feedback =
             `Pré-validação concluída. Estado retornado: ${response.status_validacao}.`;
+          if (temporary) {
+            this.pendingUpload.saveTemporaryImport({
+              ...temporary,
+              status_validacao: response.status_validacao,
+              mensagem_validacao: response.mensagem_validacao,
+              colunas: response.colunas,
+              total_linhas: response.total_linhas,
+              abas: response.abas,
+              aba_selecionada: response.aba_selecionada,
+            });
+          }
 
           this.cdr.markForCheck();
 
