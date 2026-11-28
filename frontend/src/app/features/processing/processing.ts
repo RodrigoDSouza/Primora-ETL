@@ -15,6 +15,7 @@ import {
 } from '../../core/services/processing.service';
 import {
   isReviewCorrectionEligible,
+  ReviewPending,
   ReviewProposalField,
   ReviewService,
 } from '../../core/services/review.service';
@@ -55,6 +56,7 @@ interface DisplayRecord {
   changes: DisplayChange[];
   hasAttention: boolean;
   attentionCount: number;
+  reviewItems: ReviewPending[];
 }
 
 interface MetricItem {
@@ -81,6 +83,7 @@ export class Processing {
   loadSummaryError = '';
   results: ProcessingResult[] = [];
   records: DisplayRecord[] = [];
+  activeTab: 'todos' | 'revisao' = 'todos';
   expandedRecordLine: number | null = null;
   get requiredColumnCount(): number {
     return this.requiredFields.length;
@@ -174,6 +177,21 @@ export class Processing {
 
   get alertRecordsOnCurrentPage(): number {
     return this.records.filter((record) => record.hasAttention).length;
+  }
+
+  get visibleRecords(): DisplayRecord[] {
+    return this.activeTab === 'revisao'
+      ? this.records.filter((record) => record.reviewItems.length > 0)
+      : this.records;
+  }
+
+  get reviewRecordsCount(): number {
+    return this.records.filter((record) => record.reviewItems.length > 0).length;
+  }
+
+  setActiveTab(tab: 'todos' | 'revisao'): void {
+    this.activeTab = tab;
+    this.expandedRecordLine = null;
   }
 
   get statusLabel(): string {
@@ -663,6 +681,7 @@ export class Processing {
       ),
       hasAttention,
       attentionCount,
+      reviewItems: treated?.pendencias_revisao ?? [],
     };
   }
 
