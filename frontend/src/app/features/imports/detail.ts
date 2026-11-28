@@ -140,6 +140,12 @@ export class ImportDetail {
         mensagem_validacao: temporary.mensagem_validacao,
       };
       this.selectedSheet = temporary.aba_selecionada;
+      if (temporary.status_validacao !== 'valido') {
+        this.isLoading = false;
+        this.cdr.markForCheck();
+        afterLoad?.();
+        return;
+      }
       this.importService.getPreviaTemporaria(this.importId, temporary.accessToken).subscribe({
         next: (previa) => {
           this.previa = previa;
