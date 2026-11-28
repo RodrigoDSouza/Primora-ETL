@@ -3,21 +3,24 @@ import logging
 from uuid import UUID
 
 from django.conf import settings
+from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.db import DatabaseError
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 
 from rest_framework import serializers, status
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, MultiPartParser
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.etl.forms import UploadForm
 from apps.etl.models import ArquivoImportado, ExecucaoETL
 from apps.etl.services.audit import AuditContext
+from apps.etl.services.import_access import ImportAccessContext
 from apps.etl.services.imports import (
     confirm_import,
     prevalidate as prevalidate_import,
@@ -110,6 +113,105 @@ class ImportacaoUploadView(ImportacaoCommandView):
             import_payload(arquivo),
             status=status.HTTP_201_CREATED,
         )
+
+
+class ImportacaoUploadTemporarioView(APIView):
+    """Recebe uma importação sem conta e devolve a credencial uma única vez."""
+
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "temporary_import"
+    parser_classes = [MultiPartParser, FormParser]
+
+    @method_decorator(never_cache)
+    def dispatch(self, *args, **kwargs):
+        return super().dispatch(*args, **kwargs)
+
+    def post(self, request):
+        request_data = request.data
+        if getattr(request._request, "upload_too_large", False):
+            return Response(
+                {"detail": "O arquivo excede o limite de tamanho permitido."},
+                status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            )
+
+        form = UploadForm(data=request_data, files=request._request.FILES)
+        if not form.is_valid():
+            errors = {
+                field: [str(error) for error in messages]
+                for field, messages in form.errors.items()
+            }
+            raise ValidationError(errors)
+
+        try:
+            arquivo, secret = receive_upload(
+                user=None,
+                uploaded_file=form.cleaned_data["arquivo"],
+                delimiter=form.cleaned_data["delimitador"],
+                sheet_name=form.cleaned_data["aba"] or None,
+                audit_context=AuditContext.temporary(),
+                return_temporary_secret=True,
+            )
+        except ImportValidationError as exc:
+            raise ValidationError({"arquivo": [str(exc)]}) from exc
+        except (OSError, DatabaseError) as exc:
+            logger.error(
+                "Falha ao receber importação temporária (%s).",
+                type(exc).__name__,
+            )
+            return Response(
+                {"detail": "Não foi possível receber o arquivo. Tente novamente."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        response = Response(
+            {**import_payload(arquivo), "access_token": secret},
+            status=status.HTTP_201_CREATED,
+        )
+        response["Cache-Control"] = "no-store, private"
+        response["Pragma"] = "no-cache"
+        return response
+
+
+class ImportacaoPrevalidarTemporariaView(APIView):
+    """Pré-valida somente o arquivo associado à credencial apresentada."""
+
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "temporary_import"
+
+    @method_decorator(never_cache)
+    def dispatch(self, *args, **kwargs):
+        return super().dispatch(*args, **kwargs)
+
+    def post(self, request, pk):
+        secret = request.headers.get("X-Import-Access", "")
+        try:
+            access_context = ImportAccessContext.for_temporary_secret(
+                arquivo_id=pk,
+                secret=secret,
+            )
+        except (DjangoPermissionDenied, ValueError, TypeError):
+            raise PermissionDenied("Credencial temporária inválida ou expirada.") from None
+
+        serializer = SheetSelectionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            arquivo = prevalidate_import(
+                arquivo_id=access_context.arquivo.pk,
+                access_context=access_context,
+                sheet_name=serializer.validated_data["aba"],
+            )
+        except DjangoPermissionDenied:
+            raise PermissionDenied("Credencial temporária inválida ou expirada.") from None
+        except ImportValidationError as exc:
+            raise ValidationError({"aba": [str(exc)]}) from exc
+
+        response = Response(import_payload(arquivo))
+        response["Cache-Control"] = "no-store, private"
+        response["Pragma"] = "no-cache"
+        return response
 
 
 class SheetSelectionSerializer(serializers.Serializer):
