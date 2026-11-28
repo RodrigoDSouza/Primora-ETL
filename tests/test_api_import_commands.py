@@ -4,6 +4,7 @@ import json
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from django.urls import reverse
 from openpyxl import Workbook
 
@@ -272,6 +273,36 @@ def test_authenticated_upload_endpoint_remains_protected(client, upload_file):
     assert response.status_code in (401, 403)
 
 
+
+
+@override_settings(ETL_PREVIEW_LIMIT=2)
+def test_temporary_validation_alert_details_match_the_returned_preview_sample(
+    client, upload_file, sample_row
+):
+    rows = [
+        sample_row,
+        {**sample_row, "id_cliente": "2"},
+        {**sample_row, "id_cliente": "3", "email": ""},
+    ]
+    upload = client.post(
+        reverse("api:importacao-upload-temporario"),
+        {"arquivo": upload_file(rows=rows), "delimitador": ";"},
+    )
+    assert upload.status_code == 201
+    payload = upload.json()
+
+    response = client.get(
+        reverse("api:importacao-previa-temporaria", kwargs={"pk": payload["id"]}),
+        HTTP_X_IMPORT_ACCESS=payload["access_token"],
+    )
+
+    assert response.status_code == 200
+    result = response.json()
+    assert len(result["registros"]) == 2
+    assert result["validacao"]["registros_com_alertas"] == 1
+    assert result["validacao"]["total_alertas"] == 1
+    assert result["validacao"]["alertas_por_linha"] == []
+    assert result["validacao"]["detalhes_limitados"] is True
 
 def test_temporary_preview_reports_empty_required_fields_without_changing_original(
     client, upload_file, sample_row
