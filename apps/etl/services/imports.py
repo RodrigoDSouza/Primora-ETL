@@ -172,7 +172,7 @@ def prevalidate(*, arquivo_id, user=None, access_context=None, sheet_name=None):
 @transaction.atomic
 def confirm_import(*, arquivo_id, user, audit_context=None):
     context = operation_context(user, audit_context)
-    arquivo = _locked_file(arquivo_id, user)
+    arquivo = _locked_file(arquivo_id, user=user)
     if arquivo.status_validacao == ArquivoImportado.Status.IMPORTADO:
         return arquivo.execucoes.get(
             tipo=ExecucaoETL.Tipo.IMPORTACAO, status=ExecucaoETL.Status.CONCLUIDO
