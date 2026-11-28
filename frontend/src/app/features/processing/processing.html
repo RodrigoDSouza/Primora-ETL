@@ -174,7 +174,7 @@
                         <table class="data-table">
                           <thead><tr><th>Campo</th><th>Original</th><th>Tratado</th><th>Regra / versão</th></tr></thead>
                           <tbody>
-                            @for (change of record.changes; track change.id ?? change.field) {
+                            @for (change of record.changes; track change.field) {
                               <tr><th>{{ change.field }}</th><td>{{ change.original }}</td><td>{{ change.treated }}</td><td><code>{{ change.rule }}</code><small>{{ change.version }}</small></td></tr>
                             }
                           </tbody>
