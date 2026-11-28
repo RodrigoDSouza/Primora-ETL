@@ -6,7 +6,7 @@ from apps.etl.models import AlteracaoAuditada, ClienteTratado, ExecucaoETL, Resu
 from apps.etl.services.failures import execution_failure_code
 from apps.etl.services.readers import REQUIRED_COLUMNS
 
-from .revisao import StrictSerializer
+from .revisao import PendenciaSerializer, StrictSerializer
 
 PUBLIC_ERRORS = {
     "falha_tecnica": "Não foi possível concluir o processamento.",
@@ -151,6 +151,12 @@ class ValidacaoSerializer(serializers.ModelSerializer):
 class ClienteResultadoSerializer(serializers.ModelSerializer):
     alteracoes = AlteracaoSerializer(many=True, read_only=True)
     validacoes = ValidacaoSerializer(many=True, read_only=True)
+    pendencias_revisao = serializers.SerializerMethodField()
+
+    def get_pendencias_revisao(self, client):
+        # O queryset é pré-carregado e validado pelo endpoint de resultados.
+        pendencies = getattr(client, "api_pendencias", [])
+        return PendenciaSerializer(pendencies, many=True).data
 
     class Meta:
         model = ClienteTratado
@@ -176,6 +182,7 @@ class ClienteResultadoSerializer(serializers.ModelSerializer):
             "processado_em",
             "alteracoes",
             "validacoes",
+            "pendencias_revisao",
         )
 
 
