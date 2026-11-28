@@ -80,13 +80,13 @@ def receive_upload(
                 resultado=EventoAuditoria.Resultado.SUCESSO,
                 arquivo=arquivo,
             )
+            secret = issue_temporary_access(arquivo) if user is None else None
     except Exception:
         # File storage não participa de transações do ORM: não deixar órfão se INSERT falhar.
         if arquivo.arquivo.name:
             arquivo.arquivo.delete(save=False)
         raise
     if user is None:
-        secret = issue_temporary_access(arquivo)
         access_context = ImportAccessContext.for_temporary_secret(
             arquivo_id=arquivo.pk,
             secret=secret,
