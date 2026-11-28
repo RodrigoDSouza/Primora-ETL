@@ -30,6 +30,7 @@ def _authenticated_user(user):
 @transaction.atomic
 def issue_temporary_access(arquivo, *, ttl=DEFAULT_ACCESS_TTL):
     """Emite ou substitui a credencial de um arquivo ainda sem proprietário."""
+    arquivo = ArquivoImportado.objects.select_for_update().get(pk=arquivo.pk)
     if arquivo.usuario_id is not None:
         raise PermissionDenied
     if not isinstance(ttl, timedelta) or ttl <= timedelta(0) or ttl > timedelta(days=7):
