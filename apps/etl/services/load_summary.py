@@ -24,7 +24,18 @@ def build_load_summary(*, execucao_id, user):
 
     execution = (
         ExecucaoETL.objects.filter(pk=identifier, arquivo__usuario=user)
-        .values("id", "tipo", "status", "arquivo_id", "execucao_origem_id")
+        .values(
+            "id",
+            "tipo",
+            "status",
+            "arquivo_id",
+            "usuario_id",
+            "execucao_origem_id",
+            "execucao_origem__arquivo_id",
+            "execucao_origem__usuario_id",
+            "execucao_origem__tipo",
+            "execucao_origem__status",
+        )
         .first()
     )
     if execution is None:
@@ -36,6 +47,11 @@ def build_load_summary(*, execucao_id, user):
             ExecucaoETL.Status.CONCLUIDO_COM_ALERTAS,
         )
         or execution["execucao_origem_id"] is None
+        or execution["usuario_id"] != user.pk
+        or execution["execucao_origem__arquivo_id"] != execution["arquivo_id"]
+        or execution["execucao_origem__usuario_id"] != user.pk
+        or execution["execucao_origem__tipo"] != ExecucaoETL.Tipo.IMPORTACAO
+        or execution["execucao_origem__status"] != ExecucaoETL.Status.CONCLUIDO
     ):
         raise ValidationError(ERRORS["estado_incompativel"], code="estado_incompativel")
 
