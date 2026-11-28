@@ -134,3 +134,98 @@ def test_api_commands_do_not_allow_access_to_another_users_file(
 
     assert preview_response.status_code == 404
     assert confirm_response.status_code == 404
+
+
+
+def test_anonymous_temporary_upload_returns_one_time_secret_and_audits_origin(
+    client, upload_file
+):
+    from apps.etl.models import AcessoTemporarioImportacao, ArquivoImportado, EventoAuditoria
+
+    response = client.post(
+        reverse("api:importacao-upload-temporario"),
+        {"arquivo": upload_file(), "delimitador": ";"},
+    )
+
+    assert response.status_code == 201
+    payload = response.json()
+    secret = payload["access_token"]
+    arquivo = ArquivoImportado.objects.get(pk=payload["id"])
+    access = AcessoTemporarioImportacao.objects.get(arquivo=arquivo)
+    event = EventoAuditoria.objects.get(arquivo=arquivo)
+
+    assert arquivo.usuario_id is None
+    assert arquivo.status_validacao == "valido"
+    assert secret
+    assert access.segredo_hash != secret
+    assert event.origem == EventoAuditoria.Origem.SISTEMA
+    assert event.usuario_iniciador_id is None
+    assert event.metadados["canal"] == "temporario"
+    assert response["Cache-Control"] == "no-store, private"
+    assert response["Pragma"] == "no-cache"
+
+
+def test_anonymous_temporary_prevalidation_requires_matching_secret(
+    client, upload_file
+):
+    from apps.etl.models import ArquivoImportado
+
+    upload = client.post(
+        reverse("api:importacao-upload-temporario"),
+        {"arquivo": upload_file(), "delimitador": ";"},
+    )
+    assert upload.status_code == 201
+    payload = upload.json()
+    arquivo = ArquivoImportado.objects.get(pk=payload["id"])
+    url = reverse(
+        "api:importacao-prevalidar-temporaria",
+        kwargs={"pk": payload["id"]},
+    )
+    body = json.dumps({"aba": "Clientes"})
+
+    denied = client.post(url, data=body, content_type="application/json")
+    assert denied.status_code == 403
+
+    accepted = client.post(
+        url,
+        data=body,
+        content_type="application/json",
+        HTTP_X_IMPORT_ACCESS=payload["access_token"],
+    )
+    assert accepted.status_code == 200
+    assert accepted.json()["status_validacao"] == "valido"
+    assert arquivo.usuario_id is None
+    assert accepted["Cache-Control"] == "no-store, private"
+
+
+def test_temporary_secret_cannot_authorize_a_different_import(client, upload_file):
+    first = client.post(
+        reverse("api:importacao-upload-temporario"),
+        {"arquivo": upload_file(), "delimitador": ";"},
+    )
+    second = client.post(
+        reverse("api:importacao-upload-temporario"),
+        {"arquivo": upload_file(filename="outro.csv"), "delimitador": ";"},
+    )
+    assert first.status_code == 201
+    assert second.status_code == 201
+
+    response = client.post(
+        reverse(
+            "api:importacao-prevalidar-temporaria",
+            kwargs={"pk": second.json()["id"]},
+        ),
+        data=json.dumps({"aba": "Clientes"}),
+        content_type="application/json",
+        HTTP_X_IMPORT_ACCESS=first.json()["access_token"],
+    )
+
+    assert response.status_code == 403
+
+
+def test_authenticated_upload_endpoint_remains_protected(client, upload_file):
+    response = client.post(
+        reverse("api:importacao-upload"),
+        {"arquivo": upload_file(), "delimitador": ";"},
+    )
+    assert response.status_code in (401, 403)
