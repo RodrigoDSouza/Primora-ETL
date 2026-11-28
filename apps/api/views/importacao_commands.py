@@ -185,10 +185,15 @@ class ImportacaoPrevalidarTemporariaView(APIView):
         return super().dispatch(*args, **kwargs)
 
     def post(self, request, pk):
+        try:
+            identifier = UUID(str(pk))
+        except (ValueError, TypeError, AttributeError):
+            raise NotFound() from None
+
         secret = request.headers.get("X-Import-Access", "")
         try:
             access_context = ImportAccessContext.for_temporary_secret(
-                arquivo_id=pk,
+                arquivo_id=identifier,
                 secret=secret,
             )
         except (DjangoPermissionDenied, ValueError, TypeError):
