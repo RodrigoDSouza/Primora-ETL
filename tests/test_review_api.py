@@ -141,7 +141,7 @@ def test_api_accepts_allowlisted_existing_value_correction_without_changing_audi
     invalid = response_json(
         post(authenticated_client, path, {"valores_propostos": {"cnpj": "11111111111111"}}), 400
     )
-    assert "tecnicamente invÃ¡lido" in str(invalid).lower()
+    assert "tecnicamente inválido" in str(invalid).lower()
     assert not PendenciaRevisao.objects.exists()
 
     body = response_json(
