@@ -35,6 +35,7 @@ interface DisplayField {
   changed: boolean;
   currentValue: unknown;
   issues: DisplayIssue[];
+  missing: boolean;
 }
 
 interface DisplayChange {
@@ -52,6 +53,8 @@ interface DisplayRecord {
   statusClass: string;
   fields: DisplayField[];
   changes: DisplayChange[];
+  hasAttention: boolean;
+  attentionCount: number;
 }
 
 interface MetricItem {
@@ -74,6 +77,8 @@ export class Processing {
   execution: ProcessingExecution | null = null;
   results: ProcessingResult[] = [];
   records: DisplayRecord[] = [];
+  expandedRecordLine: number | null = null;
+  readonly requiredColumnCount = this.requiredFields.length;
 
   resultCount = 0;
   currentPage = 1;
@@ -154,6 +159,14 @@ export class Processing {
 
   this.restoreExecution();
 }
+
+  toggleRecord(line: number): void {
+    this.expandedRecordLine = this.expandedRecordLine === line ? null : line;
+  }
+
+  get alertRecordsOnCurrentPage(): number {
+    return this.records.filter((record) => record.hasAttention).length;
+  }
 
   get statusLabel(): string {
     const labels: Record<string, string> = {
@@ -561,6 +574,9 @@ export class Processing {
         issues: fieldValidations.map((validation) =>
           this.mapValidation(validation),
         ),
+        missing: !!treated &&
+          this.requiredFields.includes(name) &&
+          this.isMissingRequiredValue(treated[name]),
       };
     });
 
@@ -570,9 +586,23 @@ export class Processing {
       ),
     );
 
+    const hasAttention = validations.some((validation) =>
+      ['erro', 'error', 'critico', 'alerta', 'warning'].includes(
+        validation.severidade.toLowerCase(),
+      ),
+    ) || fields.some((field) => field.missing);
+
+    const attentionCount = fields.reduce(
+      (total, field) => total + (field.missing ? 1 : 0) +
+        field.issues.filter((issue) =>
+          ['erro', 'error', 'critico', 'alerta', 'warning'].includes(issue.severity),
+        ).length,
+      0,
+    );
+
     const statusClass = hasErrors
       ? 'tag-error'
-      : validations.length > 0
+      : hasAttention
         ? 'tag-warning'
         : '';
 
@@ -589,6 +619,8 @@ export class Processing {
       changes: changes.map((change) =>
         this.mapChange(change),
       ),
+      hasAttention,
+      attentionCount,
     };
   }
 
@@ -622,6 +654,12 @@ export class Processing {
       rule: change.codigo_regra,
       version: change.versao_regra,
     };
+  }
+
+  private isMissingRequiredValue(value: unknown): boolean {
+    return value === null ||
+      value === undefined ||
+      (typeof value === 'string' && value.trim().length === 0);
   }
 
   private formatValue(value: unknown): string {
