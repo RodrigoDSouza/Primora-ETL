@@ -7,6 +7,7 @@ import { ImportService } from '../../core/services/import.service';
 import { AuthService } from '../../core/services/auth.service';
 import { PendingUpload, PendingUploadService } from '../../core/services/pending-upload.service';
 import { LocalFilePreviewService } from '../../core/services/local-file-preview.service';
+import type { LocalFilePreview } from '../../core/services/local-file-preview.service';
 
 @Component({
   selector: 'app-upload',
@@ -26,6 +27,7 @@ export class Upload implements OnInit {
   delimiter = ';';
   sheetName = '';
   selectedFile: File | null = null;
+  localPreview: LocalFilePreview | null = null;
   importName = '';
   private readRevision = 0;
 
@@ -75,6 +77,7 @@ export class Upload implements OnInit {
 
     const selection = this.pendingUpload.getSelection();
     if (selection) this.restoreSelection(selection, false);
+    this.localPreview = this.pendingUpload.getLocalPreview();
   }
 
   removeSelectedFile(fileInput: HTMLInputElement): void {
@@ -118,6 +121,7 @@ export class Upload implements OnInit {
     this.apiError = '';
     this.sheetNames = [];
     this.sheetName = '';
+    this.localPreview = null;
     this.readRevision += 1;
 
     if (!this.selectedFile) {
@@ -163,13 +167,31 @@ export class Upload implements OnInit {
       const preview = await this.filePreviewService.read(file, this.delimiter, this.sheetName);
       this.pendingUpload.saveSelection({ file, delimiter: this.delimiter, sheetName: this.sheetName });
       this.pendingUpload.saveLocalPreview(preview);
-      await this.router.navigateByUrl('/importacoes/previa');
+      this.localPreview = preview;
     } catch (error: unknown) {
       this.fileError = error instanceof Error ? error.message : 'NÃ£o foi possÃ­vel ler o arquivo localmente.';
     } finally {
       this.isReadingFile = false;
       this.cdr.markForCheck();
     }
+  }
+
+  startOfficialUpload(): void {
+    if (!this.selectedFile || !this.localPreview || this.isUploading || this.isPreparingUpload) return;
+    const draft: PendingUpload = {
+      file: this.selectedFile,
+      delimiter: this.delimiter,
+      sheetName: this.sheetName,
+    };
+    if (!this.pendingUpload.save(draft)) {
+      this.apiError = 'Não foi possível preparar o envio. Tente novamente.';
+      return;
+    }
+    this.checkSessionAndUpload(draft);
+  }
+
+  formatPreviewCell(value: unknown): string {
+    return this.filePreviewService.formatCell(value);
   }
 
   retryOfficialUpload(): void {
