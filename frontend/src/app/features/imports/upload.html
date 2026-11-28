@@ -158,13 +158,59 @@
               </button>
             </div>
           } @else {
-            <button type="button" class="button button-primary" [disabled]="!selectedFile || !!fileError || isReadingFile" (click)="viewPreview()">
-              Enviar e validar arquivo <span aria-hidden="true">→</span>
-            </button>
+            @if (!localPreview) {
+              <button type="button" class="button button-primary" [disabled]="!selectedFile || !!fileError || isReadingFile" (click)="viewPreview()">
+                Conferir prévia do arquivo <span aria-hidden="true">→</span>
+              </button>
+            } @else {
+              <div class="import-selection-actions">
+                <button type="button" class="button button-outline" [disabled]="isUploading || isPreparingUpload" (click)="viewPreview()">
+                  Atualizar prévia
+                </button>
+                <button type="button" class="button button-primary" [disabled]="isUploading || isPreparingUpload" (click)="startOfficialUpload()">
+                  @if (isPreparingUpload) { Verificando sessão… }
+                  @else if (isUploading) { Enviando… }
+                  @else { Enviar para validação oficial <span aria-hidden="true">→</span> }
+                </button>
+              </div>
+            }
           }
           <span class="extraction-confirmation-note">Nada é gravado antes da sua confirmação.</span>
         </div>
       </form>
+
+      @if (localPreview) {
+        <section class="panel local-preview-inline" aria-labelledby="local-preview-title">
+          <div class="preview-heading">
+            <div>
+              <span class="eyebrow">CONFERÊNCIA LOCAL · EXTRAÇÃO</span>
+              <h2 id="local-preview-title">Prévia dos registros</h2>
+              <p class="muted">Amostra de {{ localPreview.sampleRows.length }} de {{ localPreview.recordCount }} registros. A validação oficial será realizada pelo Django após o envio.</p>
+            </div>
+            <span class="tag">{{ localPreview.recordCount }} registros</span>
+          </div>
+          <div class="summary-grid local-preview-summary">
+            <div class="summary-card"><span>Registros identificados</span><strong>{{ localPreview.recordCount }}</strong></div>
+            <div class="summary-card"><span>Colunas encontradas</span><strong>{{ localPreview.columns.length }}</strong></div>
+            <div class="summary-card"><span>Campos vazios na amostra completa</span><strong>{{ localPreview.emptyFieldCount }}</strong></div>
+          </div>
+          @if (localPreview.missingRequiredColumns.length > 0) {
+            <p class="field-help" role="status">Colunas obrigatórias não encontradas localmente: {{ localPreview.missingRequiredColumns.join(', ') }}. A confirmação depende da validação oficial.</p>
+          }
+          <div class="table-scroll local-sample-table" tabindex="0" role="region" aria-label="Prévia local dos registros">
+            <table class="data-table">
+              <thead><tr>@for (column of localPreview.columns; track $index) { <th scope="col">{{ column || '(sem nome)' }}</th> }</tr></thead>
+              <tbody>
+                @for (row of localPreview.sampleRows; track $index) {
+                  <tr>@for (value of row; track $index) { <td>{{ formatPreviewCell(value) }}</td> }</tr>
+                } @empty {
+                  <tr><td [attr.colspan]="localPreview.columns.length || 1">Nenhum registro encontrado.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
 
       @if (apiError) {
         <p class="field-error" role="alert">{{ apiError }}</p>
