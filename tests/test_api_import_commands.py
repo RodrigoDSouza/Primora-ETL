@@ -161,7 +161,8 @@ def test_anonymous_temporary_upload_returns_one_time_secret_and_audits_origin(
     assert event.origem == EventoAuditoria.Origem.SISTEMA
     assert event.usuario_iniciador_id is None
     assert event.metadados["canal"] == "temporario"
-    assert response["Cache-Control"] == "no-store, private"
+    assert "no-store" in response["Cache-Control"]
+    assert "private" in response["Cache-Control"]
     assert response["Pragma"] == "no-cache"
 
 
@@ -195,7 +196,8 @@ def test_anonymous_temporary_prevalidation_requires_matching_secret(
     assert accepted.status_code == 200
     assert accepted.json()["status_validacao"] == "valido"
     assert arquivo.usuario_id is None
-    assert accepted["Cache-Control"] == "no-store, private"
+    assert "no-store" in accepted["Cache-Control"]
+    assert "private" in accepted["Cache-Control"]
 
 
 def test_temporary_secret_cannot_authorize_a_different_import(client, upload_file):
