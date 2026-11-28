@@ -72,8 +72,8 @@ class Migration(migrations.Migration):
             model_name="acessotemporarioimportacao",
             constraint=models.CheckConstraint(
                 condition=(
-                    models.Q(("vinculado_por__isnull", True), ("vinculado_em__isnull", True))
-                    | models.Q(("vinculado_por__isnull", False), ("vinculado_em__isnull", False))
+                    models.Q(("vinculado_em__isnull", True), ("vinculado_por__isnull", True))
+                    | models.Q(("vinculado_em__isnull", False), ("vinculado_por__isnull", False))
                 ),
                 name="acesso_temporario_vinculo_coerente",
             ),
