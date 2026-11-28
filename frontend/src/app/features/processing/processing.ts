@@ -78,7 +78,10 @@ export class Processing {
   results: ProcessingResult[] = [];
   records: DisplayRecord[] = [];
   expandedRecordLine: number | null = null;
-  readonly requiredColumnCount = this.requiredFields.length;
+  get requiredColumnCount(): number {
+    return this.requiredFields.length;
+  }
+
 
   resultCount = 0;
   currentPage = 1;
