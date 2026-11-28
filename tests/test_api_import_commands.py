@@ -226,6 +226,15 @@ def test_anonymous_temporary_preview_requires_matching_secret(
     result = accepted.json()
     assert result["arquivo_id"] == payload["id"]
     assert result["registros"] == [sample_row]
+    assert result["validacao"] == {
+        "total_registros": 1,
+        "registros_com_alertas": 0,
+        "registros_sem_alertas": 1,
+        "total_alertas": 0,
+        "limite_detalhes": result["limite_previa"],
+        "detalhes_limitados": False,
+        "alertas_por_linha": [],
+    }
     assert "no-store" in accepted["Cache-Control"]
     assert "private" in accepted["Cache-Control"]
     assert accepted["Pragma"] == "no-cache"
@@ -261,3 +270,49 @@ def test_authenticated_upload_endpoint_remains_protected(client, upload_file):
         {"arquivo": upload_file(), "delimitador": ";"},
     )
     assert response.status_code in (401, 403)
+
+
+
+def test_temporary_preview_reports_empty_required_fields_without_changing_original(
+    client, upload_file, sample_row
+):
+    row = {**sample_row, "email": "   ", "telefone": ""}
+    upload = client.post(
+        reverse("api:importacao-upload-temporario"),
+        {"arquivo": upload_file(rows=[row]), "delimitador": ";"},
+    )
+    assert upload.status_code == 201
+    payload = upload.json()
+
+    response = client.get(
+        reverse("api:importacao-previa-temporaria", kwargs={"pk": payload["id"]}),
+        HTTP_X_IMPORT_ACCESS=payload["access_token"],
+    )
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["registros"] == [row]
+    assert result["validacao"]["total_registros"] == 1
+    assert result["validacao"]["registros_com_alertas"] == 1
+    assert result["validacao"]["registros_sem_alertas"] == 0
+    assert result["validacao"]["total_alertas"] == 2
+    assert result["validacao"]["alertas_por_linha"] == [{
+        "numero_linha": 1,
+        "status": "com_alerta",
+        "alertas": [
+            {
+                "codigo": "campo_obrigatorio_vazio",
+                "tipo": "alerta",
+                "campo": "telefone",
+                "mensagem": "O campo obrigatório telefone está vazio.",
+            },
+            {
+                "codigo": "campo_obrigatorio_vazio",
+                "tipo": "alerta",
+                "campo": "email",
+                "mensagem": "O campo obrigatório email está vazio.",
+            },
+        ],
+    }]
+    assert result["registros"][0]["telefone"] == ""
+    assert result["registros"][0]["email"] == "   "
