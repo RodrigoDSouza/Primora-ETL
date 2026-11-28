@@ -34,6 +34,8 @@ def test_load_summary_separates_treated_alerts_errors_and_review_pending(
     pending = pending_factory()
     execution = pending.execucao
     client = execution.clientes_tratados.get()
+    # A fixture postal já cria um alerta que origina a pendência; somamos
+    # outro alerta e um erro para verificar a contagem por severidade.
     ResultadoValidacao.objects.create(
         cliente=client,
         execucao=execution,
@@ -59,7 +61,7 @@ def test_load_summary_separates_treated_alerts_errors_and_review_pending(
     assert body["execucao_id"] == str(execution.pk)
     assert body["dados_tratados"] == {"total": 1}
     assert body["alertas"] == {
-        "ocorrencias": 1,
+        "ocorrencias": 2,
         "registros_afetados": 1,
         "erros": {"ocorrencias": 1, "registros_afetados": 1},
     }
