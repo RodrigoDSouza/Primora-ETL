@@ -94,6 +94,21 @@ describe('Processing review integration', () => {
     expect(component.loadSummary?.pendencias.abertas).toBe(1);
   });
 
+  it('filters the current results to records with human-review items', () => {
+    component.records = [
+      { line: 1, reviewItems: [], hasAttention: false } as never,
+      { line: 2, reviewItems: [{ id: 'pending-1' }] as never[], hasAttention: true } as never,
+    ];
+    expect(component.visibleRecords).toHaveLength(2);
+    expect(component.reviewRecordsCount).toBe(1);
+
+    component.expandedRecordLine = 2;
+    component.setActiveTab('revisao');
+    expect(component.visibleRecords).toHaveLength(1);
+    expect(component.visibleRecords[0].line).toBe(2);
+    expect(component.expandedRecordLine).toBeNull();
+  });
+
   it('expands and collapses one record at a time', () => {
     component.toggleRecord(12);
     expect(component.expandedRecordLine).toBe(12);
