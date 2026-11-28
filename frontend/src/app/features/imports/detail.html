@@ -16,146 +16,147 @@
   }
 
   @if (isTemporaryImport && !isLoading && importacao) {
-    <ol class="etl-stepper" aria-label="Etapas do fluxo ETL">
-      <li class="etl-step"><span>1</span><strong>Extração</strong></li>
-      <li class="etl-step etl-step-active" aria-current="step"><span>2</span><strong>Validação</strong></li>
-      <li class="etl-step"><span>3</span><strong>Carga</strong></li>
-    </ol>
+    <div class="validation-workspace">
+      <ol class="validation-stepper" aria-label="Etapas do fluxo ETL">
+        <li class="validation-step validation-step-complete"><span>1</span><strong>Extração</strong></li>
+        <li class="validation-step validation-step-active" aria-current="step"><span>2</span><strong>Validação</strong></li>
+        <li class="validation-step"><span>3</span><strong>Carga</strong></li>
+      </ol>
 
-    <div class="page-heading detail-heading">
-      <div>
-        <span class="eyebrow">VALIDAÇÃO OFICIAL</span>
-        <h1 class="filename-heading">{{ importacao.nome_original }}</h1>
-        <p>Identificador: {{ importId }}</p>
-        <p class="muted">Arquivo temporário · ainda não vinculado a uma conta</p>
-      </div>
-      <span class="tag">{{ statusLabel }}</span>
-    </div>
-
-    @if (importacao.mensagem_validacao) {
-      <div class="notice notice-info" role="status">{{ importacao.mensagem_validacao }}</div>
-    }
-
-    @if (canPrevalidate && importacao.abas.length > 0) {
-      <div class="panel column-panel">
-        <h2>Selecione a aba da planilha</h2>
-        <p class="muted">Escolha a aba que contém os dados que deseja validar.</p>
-        <div class="form-field">
-          <label for="aba-temporaria">Aba disponível</label>
-          <select id="aba-temporaria" name="aba-temporaria" class="form-select" [(ngModel)]="selectedSheet">
-            <option value="">Selecione uma aba</option>
-            @for (aba of importacao.abas; track aba) {
-              <option [value]="aba">{{ aba }}</option>
-            }
-          </select>
+      <div class="validation-heading">
+        <div>
+          <span class="eyebrow">VALIDAÇÃO OFICIAL</span>
+          <h1>{{ importacao.nome_original }}</h1>
+          <p>Identificador: {{ importId }} · Arquivo temporário, ainda não vinculado a uma conta</p>
         </div>
-        <button type="button" class="button button-primary" (click)="prevalidar()"
-          [disabled]="isValidating || !selectedSheet">
-          @if (isValidating) { Validando... } @else { Validar aba <span aria-hidden="true">→</span> }
-        </button>
-      </div>
-    }
-
-    @if (previa; as preview) {
-      <div class="summary-grid">
-        <div class="summary-card">
-          <span>Registros identificados</span>
-          <strong>{{ preview.validacao?.total_registros ?? preview.total_linhas }}</strong>
-        </div>
-        <div class="summary-card">
-          <span>Registros com alertas</span>
-          <strong>{{ preview.validacao?.registros_com_alertas ?? 0 }}</strong>
-        </div>
-        <div class="summary-card">
-          <span>Total de alertas</span>
-          <strong>{{ preview.validacao?.total_alertas ?? 0 }}</strong>
-        </div>
-        <div class="summary-card">
-          <span>Colunas identificadas</span>
-          <strong>{{ preview.colunas.length }}</strong>
-        </div>
+        <span class="validation-status">{{ statusLabel }}</span>
       </div>
 
-      <section class="panel preview-section" aria-labelledby="temporary-validation-title">
-        <div class="preview-heading">
-          <div>
-            <h2 id="temporary-validation-title">Registros originais</h2>
-            <p class="muted">A prévia preserva os valores recebidos. Os alertas indicam campos obrigatórios vazios.</p>
-          </div>
-          <span class="tag">{{ preview.registros.length }} linhas na amostra</span>
-        </div>
+      @if (importacao.mensagem_validacao) {
+        <div class="notice notice-info validation-feedback" role="status">{{ importacao.mensagem_validacao }}</div>
+      }
 
-        <div class="import-selection-actions" role="group" aria-label="Filtrar registros">
-          <button type="button" class="button"
-            [class.button-primary]="alertFilter === 'all'"
-            [class.button-outline]="alertFilter !== 'all'"
-            [attr.aria-pressed]="alertFilter === 'all'"
-            (click)="alertFilter = 'all'">
-            Todos ({{ preview.registros.length }})
-          </button>
-          <button type="button" class="button"
-            [class.button-primary]="alertFilter === 'alerts'"
-            [class.button-outline]="alertFilter !== 'alerts'"
-            [attr.aria-pressed]="alertFilter === 'alerts'"
-            (click)="alertFilter = 'alerts'">
-            Com alertas ({{ preview.validacao?.registros_com_alertas ?? 0 }})
-          </button>
-        </div>
-
-        <p class="field-help">
-          @if (preview.validacao?.detalhes_limitados) {
-            Os totais consideram todos os registros; os detalhes exibidos respeitam o limite de prévia da API.
-          } @else {
-            A tabela apresenta a amostra disponibilizada pelo servidor.
-          }
-        </p>
-
-        <div class="table-scroll" tabindex="0" role="region" aria-label="Registros originais e alertas">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th scope="col">Linha</th>
-                @for (column of preview.colunas; track column) {
-                  <th scope="col">{{ column }}</th>
-                }
-                <th scope="col">Alertas</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (item of visibleTemporaryRecords; track item.numeroLinha) {
-                <tr [class.row-with-alert]="item.alertas.length > 0">
-                  <td>{{ item.numeroLinha }}</td>
-                  @for (column of preview.colunas; track column) {
-                    <td>{{ item.registro[column] ?? '—' }}</td>
-                  }
-                  <td>
-                    @if (item.alertas.length > 0) {
-                      <ul class="validation-alert-list">
-                        @for (alerta of item.alertas; track alerta.campo) {
-                          <li><strong>{{ alerta.campo }}:</strong> {{ alerta.mensagem }}</li>
-                        }
-                      </ul>
-                    } @else {
-                      <span class="muted">—</span>
-                    }
-                  </td>
-                </tr>
-              } @empty {
-                <tr>
-                  <td [attr.colspan]="preview.colunas.length + 2">
-                    {{ alertFilter === 'alerts' ? 'Nenhum registro com alerta nesta amostra.' : 'Nenhum registro disponível.' }}
-                  </td>
-                </tr>
+      @if (canPrevalidate && importacao.abas.length > 0) {
+        <div class="panel column-panel">
+          <h2>Selecione a aba da planilha</h2>
+          <p class="muted">Escolha a aba que contém os dados que deseja validar.</p>
+          <div class="form-field">
+            <label for="aba-temporaria">Aba disponível</label>
+            <select id="aba-temporaria" name="aba-temporaria" class="form-select" [(ngModel)]="selectedSheet">
+              <option value="">Selecione uma aba</option>
+              @for (aba of importacao.abas; track aba) {
+                <option [value]="aba">{{ aba }}</option>
               }
-            </tbody>
-          </table>
+            </select>
+          </div>
+          <button type="button" class="button button-primary" (click)="prevalidar()"
+            [disabled]="isValidating || !selectedSheet">
+            @if (isValidating) { Validando... } @else { Validar aba <span aria-hidden="true">→</span> }
+          </button>
         </div>
-      </section>
-    }
+      }
 
-    @if (feedback) {
-      <div class="notice notice-info" role="status">{{ feedback }}</div>
-    }
+      @if (previa; as preview) {
+        <section class="validation-summary" aria-label="Resumo da validação">
+          <div class="validation-file-heading">
+            <div>
+              <span class="eyebrow">PRÉ-VALIDAÇÃO DOS DADOS ORIGINAIS</span>
+              <h2>Resumo da análise</h2>
+              <p>Os valores originais são preservados. Esta etapa não executa tratamento ETL.</p>
+            </div>
+            <span class="validation-count">{{ preview.registros.length }} linhas na amostra</span>
+          </div>
+          <div class="validation-metrics">
+            <div class="validation-metric">
+              <span>Registros identificados</span>
+              <strong>{{ preview.validacao?.total_registros ?? preview.total_linhas }}</strong>
+            </div>
+            <div class="validation-metric validation-metric-attention">
+              <span>Registros com alertas</span>
+              <strong>{{ preview.validacao?.registros_com_alertas ?? 0 }}</strong>
+            </div>
+            <div class="validation-metric">
+              <span>Total de alertas</span>
+              <strong>{{ preview.validacao?.total_alertas ?? 0 }}</strong>
+            </div>
+          </div>
+        </section>
+
+        <section class="validation-records" aria-labelledby="temporary-validation-title">
+          <div class="validation-records-heading">
+            <div>
+              <h2 id="temporary-validation-title">Registros originais</h2>
+              <p>Filtre a amostra para visualizar somente as linhas que possuem alertas.</p>
+            </div>
+            <span class="validation-count">{{ visibleTemporaryRecords.length }} exibidos</span>
+          </div>
+
+          <div class="validation-tabs" role="group" aria-label="Filtrar registros">
+            <button type="button" class="validation-tab"
+              [class.validation-tab-active]="alertFilter === 'all'"
+              [attr.aria-pressed]="alertFilter === 'all'"
+              (click)="alertFilter = 'all'">
+              Todos ({{ preview.registros.length }})
+            </button>
+            <button type="button" class="validation-tab"
+              [class.validation-tab-active]="alertFilter === 'alerts'"
+              [attr.aria-pressed]="alertFilter === 'alerts'"
+              (click)="alertFilter = 'alerts'">
+              Com alertas ({{ preview.validacao?.registros_com_alertas ?? 0 }})
+            </button>
+          </div>
+          <p class="validation-tab-hint">
+            @if (preview.validacao?.detalhes_limitados) {
+              Os totais consideram todos os registros; os detalhes apresentados respeitam o limite de prévia da API.
+            } @else {
+              A tabela apresenta a amostra disponibilizada pelo servidor.
+            }
+          </p>
+
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Registros originais e alertas">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Linha</th>
+                  @for (column of preview.colunas; track column) {
+                    <th scope="col">{{ column }}</th>
+                  }
+                  <th scope="col">Alertas</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of visibleTemporaryRecords; track item.numeroLinha) {
+                  <tr>
+                    <td>{{ item.numeroLinha }}</td>
+                    @for (column of preview.colunas; track column) {
+                      <td>{{ item.registro[column] ?? '—' }}</td>
+                    }
+                    <td>
+                      @if (item.alertas.length > 0) {
+                        @for (alerta of item.alertas; track alerta.campo) {
+                          <div class="validation-field-issue-message">
+                            <strong>{{ alerta.campo }}</strong>
+                            <span>{{ alerta.mensagem }}</span>
+                          </div>
+                        }
+                      } @else {
+                        <span class="muted">—</span>
+                      }
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td [attr.colspan]="preview.colunas.length + 2">
+                      {{ alertFilter === 'alerts' ? 'Nenhum registro com alerta nesta amostra.' : 'Nenhum registro disponível.' }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+    </div>
   } @else if (!isLoading && importacao) {
     <div class="page-heading detail-heading">
       <div>
