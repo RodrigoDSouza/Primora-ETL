@@ -35,6 +35,49 @@ describe('Extração com prévia local integrada', () => {
     pending.clear();
   });
 
+  it('envia o arquivo ao endpoint temporário e mantém a credencial somente no serviço em memória', () => {
+    const component = fixture.componentInstance;
+    const file = new File(['id_cliente;email\\n1;'], 'clientes.csv', { type: 'text/csv' });
+    component.selectedFile = file;
+    component.localPreview = {
+      columns: ['id_cliente', 'email'],
+      rows: [[1, null]],
+      recordCount: 1,
+      sampleRows: [[1, null]],
+      sheetNames: [],
+      selectedSheet: '',
+      missingRequiredColumns: [],
+      emptyFieldCount: 1,
+    };
+
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    component.startOfficialUpload();
+
+    const request = http.expectOne('/api/v1/importacoes/upload-temporario/');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toBeInstanceOf(FormData);
+    expect(request.request.body.get('arquivo')).toBe(file);
+    request.flush({
+      id: 'temporary-id',
+      nome_original: 'clientes.csv',
+      formato: 'csv',
+      tamanho_bytes: file.size,
+      status_validacao: 'valido',
+      mensagem_validacao: null,
+      colunas: ['id_cliente', 'email'],
+      total_linhas: 1,
+      abas: [],
+      aba_selecionada: '',
+      access_token: 'one-time-secret',
+    });
+
+    expect(pending.getTemporaryImport('temporary-id')?.accessToken).toBe('one-time-secret');
+    expect(router.navigate).toHaveBeenCalledWith(
+      ['/importacoes', 'temporary-id'],
+      expect.objectContaining({ state: expect.any(Object) }),
+    );
+  });
+
   it('não registra mais uma rota independente para a prévia local', () => {
     expect(appRoutes.find((route) => route.path === 'importacoes/previa')).toBeUndefined();
   });
