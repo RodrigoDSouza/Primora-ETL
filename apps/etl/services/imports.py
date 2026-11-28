@@ -293,6 +293,7 @@ def preview_rows(arquivo, execucao):
 
 
 
+@transaction.atomic
 def build_prevalidation_report(*, arquivo_id, access_context):
     """Classifica campos obrigatórios vazios sem modificar os registros originais.
 
