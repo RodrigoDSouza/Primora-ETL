@@ -200,6 +200,36 @@ def test_anonymous_temporary_prevalidation_requires_matching_secret(
     assert "private" in accepted["Cache-Control"]
 
 
+
+def test_anonymous_temporary_preview_requires_matching_secret(
+    client, upload_file, sample_row
+):
+    upload = client.post(
+        reverse("api:importacao-upload-temporario"),
+        {"arquivo": upload_file(), "delimitador": ";"},
+    )
+    assert upload.status_code == 201
+    payload = upload.json()
+    url = reverse(
+        "api:importacao-previa-temporaria",
+        kwargs={"pk": payload["id"]},
+    )
+
+    denied = client.get(url)
+    assert denied.status_code == 403
+
+    accepted = client.get(
+        url,
+        HTTP_X_IMPORT_ACCESS=payload["access_token"],
+    )
+    assert accepted.status_code == 200
+    result = accepted.json()
+    assert result["arquivo_id"] == payload["id"]
+    assert result["registros"] == [sample_row]
+    assert "no-store" in accepted["Cache-Control"]
+    assert "private" in accepted["Cache-Control"]
+    assert accepted["Pragma"] == "no-cache"
+
 def test_temporary_secret_cannot_authorize_a_different_import(client, upload_file):
     first = client.post(
         reverse("api:importacao-upload-temporario"),
