@@ -290,3 +290,56 @@ def preview_rows(arquivo, execucao):
         return value
 
     return [[display(row.get(column)) for column in arquivo.colunas] for row in rows]
+
+
+
+def build_prevalidation_report(*, arquivo_id, access_context):
+    """Classifica campos obrigatórios vazios sem modificar os registros originais.
+
+    A contagem considera todas as linhas; os detalhes retornados são limitados
+    ao mesmo limite de prévia utilizado pela API.
+    """
+    from apps.etl.services.readers import REQUIRED_COLUMNS
+
+    arquivo = _locked_file(arquivo_id, access_context=access_context)
+    if arquivo.status_validacao != ArquivoImportado.Status.VALIDO:
+        raise ImportValidationError(
+            "Conclua a pré-validação estrutural antes de consultar os alertas."
+        )
+
+    result = _read_original(arquivo, arquivo.aba_selecionada)
+    total_com_alertas = 0
+    total_alertas = 0
+    alertas_por_linha = []
+
+    for numero_linha, row in enumerate(result.rows, start=1):
+        alertas = []
+        for coluna in REQUIRED_COLUMNS:
+            valor = row.get(coluna)
+            vazio = valor is None or (isinstance(valor, str) and not valor.strip())
+            if vazio:
+                alertas.append({
+                    "codigo": "campo_obrigatorio_vazio",
+                    "tipo": "alerta",
+                    "campo": coluna,
+                    "mensagem": f"O campo obrigatório {coluna} está vazio.",
+                })
+        if alertas:
+            total_com_alertas += 1
+            total_alertas += len(alertas)
+            if len(alertas_por_linha) < settings.ETL_PREVIEW_LIMIT:
+                alertas_por_linha.append({
+                    "numero_linha": numero_linha,
+                    "status": "com_alerta",
+                    "alertas": alertas,
+                })
+
+    return {
+        "total_registros": result.total_linhas,
+        "registros_com_alertas": total_com_alertas,
+        "registros_sem_alertas": result.total_linhas - total_com_alertas,
+        "total_alertas": total_alertas,
+        "limite_detalhes": settings.ETL_PREVIEW_LIMIT,
+        "detalhes_limitados": total_com_alertas > len(alertas_por_linha),
+        "alertas_por_linha": alertas_por_linha,
+    }
