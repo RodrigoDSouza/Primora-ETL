@@ -4,7 +4,6 @@ import { Router } from '@angular/router';
 import { ActivatedRoute } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ImportService } from '../../core/services/import.service';
-import { AuthService } from '../../core/services/auth.service';
 import { PendingUpload, PendingUploadService } from '../../core/services/pending-upload.service';
 import { LocalFilePreviewService } from '../../core/services/local-file-preview.service';
 import type { LocalFilePreview } from '../../core/services/local-file-preview.service';
@@ -41,7 +40,6 @@ export class Upload implements OnInit {
     private readonly router: Router,
     private readonly route: ActivatedRoute,
     private readonly importService: ImportService,
-    private readonly authService: AuthService,
     private readonly pendingUpload: PendingUploadService,
     private readonly filePreviewService: LocalFilePreviewService,
     private readonly cdr: ChangeDetectorRef,
@@ -54,24 +52,7 @@ export class Upload implements OnInit {
     const pending = this.pendingUpload.get();
     if (pending) {
       this.restoreSelection(pending, true);
-      this.isPreparingUpload = true;
-      this.authService.checkSession().subscribe({
-        next: (authenticated) => {
-          this.isPreparingUpload = false;
-          if (authenticated) this.startUpload(pending);
-          else {
-            this.feedback = 'Entre para continuar o envio oficial do arquivo preservado.';
-            this.cdr.markForCheck();
-            this.navigateToLogin();
-          }
-          this.cdr.markForCheck();
-        },
-        error: () => {
-          this.isPreparingUpload = false;
-          this.apiError = 'NÃ£o foi possÃ­vel confirmar sua sessÃ£o. O arquivo foi preservado; tente novamente.';
-          this.cdr.markForCheck();
-        },
-      });
+      this.startUpload(pending);
       return;
     }
 
@@ -187,7 +168,7 @@ export class Upload implements OnInit {
       this.apiError = 'Não foi possível preparar o envio. Tente novamente.';
       return;
     }
-    this.checkSessionAndUpload(draft);
+    this.startUpload(draft);
   }
 
   formatPreviewCell(value: unknown): string {
@@ -196,7 +177,7 @@ export class Upload implements OnInit {
 
   retryOfficialUpload(): void {
     const pending = this.pendingUpload.get();
-    if (pending && !this.isUploading && !this.isPreparingUpload) this.checkSessionAndUpload(pending);
+    if (pending && !this.isUploading && !this.isPreparingUpload) this.startUpload(pending);
   }
 
   cancelPendingUpload(fileInput: HTMLInputElement): void {
@@ -211,25 +192,6 @@ export class Upload implements OnInit {
     this.feedback = 'Envio pendente cancelado. VocÃª pode selecionar outro arquivo.';
     fileInput.value = '';
     this.cdr.markForCheck();
-  }
-
-  private checkSessionAndUpload(draft: PendingUpload): void {
-    this.isPreparingUpload = true;
-    this.authService.checkSession().subscribe({
-      next: (authenticated) => {
-        this.isPreparingUpload = false;
-        if (authenticated) this.startUpload(draft);
-        else {
-          this.cdr.markForCheck();
-          this.navigateToLogin();
-        }
-      },
-      error: () => {
-        this.isPreparingUpload = false;
-        this.apiError = 'NÃ£o foi possÃ­vel confirmar sua sessÃ£o. O arquivo foi preservado; tente novamente.';
-        this.cdr.markForCheck();
-      },
-    });
   }
 
   private restoreSelection(draft: PendingUpload, pending: boolean): void {
@@ -283,8 +245,21 @@ export class Upload implements OnInit {
     this.apiError = '';
     this.cdr.markForCheck();
 
-    this.importService.upload(draft.file, draft.delimiter, draft.sheetName).subscribe({
+    this.importService.uploadTemporario(draft.file, draft.delimiter, draft.sheetName).subscribe({
       next: (response) => {
+        this.pendingUpload.saveTemporaryImport({
+          id: response.id,
+          accessToken: response.access_token,
+          nome_original: response.nome_original,
+          formato: response.formato,
+          tamanho_bytes: response.tamanho_bytes,
+          status_validacao: response.status_validacao,
+          mensagem_validacao: response.mensagem_validacao,
+          colunas: response.colunas,
+          total_linhas: response.total_linhas,
+          abas: response.abas,
+          aba_selecionada: response.aba_selecionada,
+        });
         this.pendingUpload.complete();
         this.isUploading = false;
         this.isPendingUpload = false;
@@ -303,44 +278,11 @@ export class Upload implements OnInit {
       },
       error: (error: unknown) => {
         this.isUploading = false;
-        if (error instanceof HttpErrorResponse && (error.status === 401 || error.status === 403)) {
-          this.confirmSessionAfterRejection(error);
-          return;
-        }
         this.pendingUpload.finishUpload();
         this.apiError = this.getUploadErrorMessage(error);
         this.cdr.markForCheck();
       },
     });
-  }
-
-  private confirmSessionAfterRejection(uploadError: unknown): void {
-    this.isPreparingUpload = true;
-    this.authService.refreshSession().subscribe({
-      next: (authenticated) => {
-        this.isPreparingUpload = false;
-        this.pendingUpload.finishUpload();
-        if (!authenticated) {
-          this.feedback = 'Sua sessÃ£o expirou. O arquivo foi preservado para continuar apÃ³s o login.';
-          this.cdr.markForCheck();
-          this.navigateToLogin();
-          return;
-        }
-        this.apiError = this.getUploadErrorMessage(uploadError);
-        this.feedback = 'A sessÃ£o continua ativa. A API recusou o envio; revise a mensagem antes de tentar novamente.';
-        this.cdr.markForCheck();
-      },
-      error: () => {
-        this.isPreparingUpload = false;
-        this.pendingUpload.finishUpload();
-        this.apiError = 'NÃ£o foi possÃ­vel confirmar sua sessÃ£o apÃ³s a recusa. O arquivo foi preservado; tente novamente.';
-        this.cdr.markForCheck();
-      },
-    });
-  }
-
-  private navigateToLogin(): void {
-    void this.router.navigate(['/entrar'], { queryParams: { returnUrl: '/importacoes/nova' } });
   }
 
   private getUploadErrorMessage(error: unknown): string {
