@@ -229,3 +229,113 @@
   .validation-pagination { flex-wrap: wrap; }
   .load-summary-heading { align-items: flex-start; flex-direction: column; }
 }
+
+
+/* Navegação entre a visão geral dos tratados e os itens com revisão humana */
+.validation-tabs {
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+}
+.validation-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 0 1 auto;
+  padding: 0 16px;
+}
+.validation-tab span {
+  display: inline-grid;
+  min-width: 22px;
+  height: 22px;
+  place-items: center;
+  padding: 0 6px;
+  border-radius: 12px;
+  background: #e1eae8;
+  color: #385b55;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.validation-tab-active span {
+  background: #d9eee8;
+  color: #087f70;
+}
+.record-review-items {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid #cbded8;
+  border-radius: 10px;
+  background: #f2f8f6;
+}
+.record-review-heading,
+.record-review-item-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.record-review-heading > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.record-review-heading strong { font-size: 0.9rem; }
+.record-review-heading span,
+.record-review-decision small { color: #64748b; font-size: 0.75rem; }
+.record-review-item {
+  padding: 14px;
+  border: 1px solid #d7e2e3;
+  border-radius: 8px;
+  background: white;
+}
+.record-review-item-heading strong { font-size: 0.82rem; }
+.review-status {
+  flex: 0 0 auto;
+  padding: 4px 9px;
+  border-radius: 20px;
+  background: #e8edf0;
+  color: #475569;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+.review-status-open {
+  background: #fff0d8;
+  color: #a85b00;
+}
+.record-review-values {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.record-review-values > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 7px;
+  background: #f7faf9;
+}
+.record-review-values small { color: #64748b; font-size: 0.7rem; }
+.record-review-values span { overflow-wrap: anywhere; font-size: 0.82rem; }
+.record-review-decision {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 12px;
+  padding: 10px;
+  border-left: 3px solid #087f70;
+  background: #f1f8f5;
+  font-size: 0.8rem;
+}
+@media (max-width: 700px) {
+  .record-review-heading,
+  .record-review-item-heading { align-items: flex-start; flex-direction: column; }
+  .record-review-values { grid-template-columns: 1fr; }
+}
