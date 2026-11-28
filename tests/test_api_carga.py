@@ -11,6 +11,14 @@ from . import test_review as review_fixtures
 
 imported_factory = processing_fixtures.imported_factory
 treatment_row = processing_fixtures.treatment_row
+
+# pending_factory foi definida em test_review.py e depende de fixtures
+# declaradas em test_cep_processing.py. Reexponha as dependências neste
+# módulo para que o pytest consiga resolvê-las ao preparar o teste.
+enabled_cep = review_fixtures.enabled_cep
+postal_import = review_fixtures.postal_import
+postal_row = review_fixtures.postal_row
+no_real_postal_queries = review_fixtures.no_real_postal_queries
 pending_factory = review_fixtures.pending_factory
 
 pytestmark = pytest.mark.django_db
