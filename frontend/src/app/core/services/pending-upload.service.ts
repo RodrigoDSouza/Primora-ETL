@@ -7,12 +7,39 @@ export interface PendingUpload {
   sheetName: string;
 }
 
+export interface TemporaryImportSession {
+  id: string;
+  accessToken: string;
+  nome_original: string;
+  formato: string;
+  tamanho_bytes: number;
+  status_validacao: string;
+  mensagem_validacao: string | null;
+  colunas: string[];
+  total_linhas: number;
+  abas: string[];
+  aba_selecionada: string;
+}
+
 @Injectable({ providedIn: 'root' })
 export class PendingUploadService {
   private pending: PendingUpload | null = null;
   private selection: PendingUpload | null = null;
   private localPreview: LocalFilePreview | null = null;
   private uploadInFlight = false;
+  private temporaryImport: TemporaryImportSession | null = null;
+
+  saveTemporaryImport(session: TemporaryImportSession): void {
+    this.temporaryImport = { ...session };
+  }
+
+  getTemporaryImport(id: string): TemporaryImportSession | null {
+    return this.temporaryImport?.id === id ? { ...this.temporaryImport } : null;
+  }
+
+  clearTemporaryImport(): void {
+    this.temporaryImport = null;
+  }
 
   saveSelection(selection: PendingUpload): void {
     this.selection = { ...selection };
@@ -77,6 +104,7 @@ export class PendingUploadService {
   clear(): void {
     this.pending = null;
     this.clearSelection();
+    this.clearTemporaryImport();
     this.uploadInFlight = false;
   }
 }
