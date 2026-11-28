@@ -5,7 +5,7 @@ from uuid import UUID
 
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.db import DatabaseError, transaction
-from django.db.models import F, Prefetch
+from django.db.models import F, Prefetch, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
@@ -26,6 +26,7 @@ from apps.etl.models import (
     ClienteTratado,
     EventoAuditoria,
     ExecucaoETL,
+    PendenciaRevisao,
     RegistroBruto,
     ResultadoValidacao,
 )
@@ -180,6 +181,23 @@ class ExecucaoResultadosView(ProcessingErrorsMixin, OwnedReadOnlyMixin, generics
         )
         # Conferir também os vínculos: escritas privilegiadas incoerentes não
         # podem expor registros de outro proprietário ou snapshot.
+        pending_items = PendenciaRevisao.objects.filter(
+            execucao=execution,
+            execucao__arquivo__usuario=request.user,
+            cliente__execucao_id=F("execucao_id"),
+            cliente__registro_bruto_id=F("registro_bruto_id"),
+            validacao_origem__cliente_id=F("cliente_id"),
+            validacao_origem__execucao_id=F("execucao_id"),
+            registro_bruto__execucao_id=F("execucao__execucao_origem_id"),
+            registro_bruto__execucao__arquivo_id=F("execucao__arquivo_id"),
+        ).filter(
+            Q(consulta_cep__isnull=True) | Q(consulta_cep__execucao_id=F("execucao_id"))
+        ).select_related(
+            "execucao__arquivo",
+            "validacao_origem",
+            "proposta_por",
+            "decisao__usuario",
+        )
         clients = ClienteTratado.objects.filter(
             execucao=execution,
             registro_bruto__execucao_id=source_id,
@@ -192,6 +210,7 @@ class ExecucaoResultadosView(ProcessingErrorsMixin, OwnedReadOnlyMixin, generics
                 ),
             ),
             Prefetch("validacoes", queryset=ResultadoValidacao.objects.filter(execucao=execution)),
+            Prefetch("pendencias_revisao", queryset=pending_items, to_attr="api_pendencias"),
         )
         records = (
             RegistroBruto.objects.filter(
