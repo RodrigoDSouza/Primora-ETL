@@ -13,6 +13,7 @@ from apps.api.views.importacao_commands import (
     ImportacaoConfirmarView,
     ImportacaoPrevalidarView,
     ImportacaoPrevalidarTemporariaView,
+    ImportacaoPreviewTemporariaView,
     ImportacaoPreviewView,
     ImportacaoUploadTemporarioView,
     ImportacaoUploadView,
@@ -69,6 +70,11 @@ urlpatterns = [
         "importacoes/<str:pk>/prevalidar-temporaria/",
         ImportacaoPrevalidarTemporariaView.as_view(),
         name="importacao-prevalidar-temporaria",
+    ),
+    path(
+        "importacoes/<str:pk>/previa-temporaria/",
+        ImportacaoPreviewTemporariaView.as_view(),
+        name="importacao-previa-temporaria",
     ),
     path(
         "importacoes/<str:pk>/prevalidar/",
