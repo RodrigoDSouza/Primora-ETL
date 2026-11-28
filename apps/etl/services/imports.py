@@ -328,7 +328,7 @@ def build_prevalidation_report(*, arquivo_id, access_context):
         if alertas:
             total_com_alertas += 1
             total_alertas += len(alertas)
-            if len(alertas_por_linha) < settings.ETL_PREVIEW_LIMIT:
+            if numero_linha <= settings.ETL_PREVIEW_LIMIT:
                 alertas_por_linha.append({
                     "numero_linha": numero_linha,
                     "status": "com_alerta",
