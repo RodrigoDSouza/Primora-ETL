@@ -23,7 +23,7 @@ def test_temporary_import_claim_requires_authentication(client, upload_file):
 
 
 def test_authenticated_owner_can_claim_temporary_import(
-    client, user, upload_file, sample_row
+    client, user, upload_file
 ):
     from apps.etl.models import AcessoTemporarioImportacao, ArquivoImportado
 
