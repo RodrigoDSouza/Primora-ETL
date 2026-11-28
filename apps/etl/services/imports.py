@@ -251,6 +251,32 @@ def confirm_import(*, arquivo_id, user, audit_context=None):
     return execucao
 
 
+
+@transaction.atomic
+def preview_original_rows(*, arquivo_id, access_context):
+    """Retorna uma amostra do original após validar a credencial temporária."""
+    arquivo = _locked_file(arquivo_id, access_context=access_context)
+    if arquivo.status_validacao != ArquivoImportado.Status.VALIDO:
+        raise ImportValidationError(
+            "Conclua a pré-validação antes de consultar a prévia do arquivo."
+        )
+
+    result = _read_original(arquivo, arquivo.aba_selecionada)
+
+    def display(value):
+        if isinstance(value, (dict, list)):
+            return json.dumps(value, ensure_ascii=False)
+        return value
+
+    return [
+        {
+            column: display(row.get(column))
+            for column in arquivo.colunas
+        }
+        for row in result.rows[: settings.ETL_PREVIEW_LIMIT]
+    ]
+
+
 def preview_rows(arquivo, execucao):
     if not execucao or execucao.status != ExecucaoETL.Status.CONCLUIDO:
         return []
