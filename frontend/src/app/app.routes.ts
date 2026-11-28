@@ -50,7 +50,6 @@ export const routes: Routes = [
   {
     path: 'importacoes/:id',
     component: ImportDetail,
-    canActivate: [authGuard],
   },
   {
     path: '**',
