@@ -63,11 +63,11 @@ urlpatterns = [
         name="importacao-upload",
     ),
     path(
-    path(
         "importacoes/<str:pk>/vincular-temporaria/",
         ImportacaoVincularTemporariaView.as_view(),
         name="importacao-vincular-temporaria",
     ),
+    path(
         "importacoes/upload-temporario/",
         ImportacaoUploadTemporarioView.as_view(),
         name="importacao-upload-temporario",
