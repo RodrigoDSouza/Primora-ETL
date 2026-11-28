@@ -114,17 +114,33 @@
 }
 
 .validation-tabs {
-  display: flex; gap: 4px; padding: 4px; margin-bottom: 20px;
-  border-radius: 10px; background: #edf3f3;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 4px;
+  margin-bottom: 20px;
+  border-radius: 10px;
+  background: #edf3f3;
 }
 
 .validation-tab {
-  flex: 1; min-height: 40px; border: 0; border-radius: 8px;
-  background: transparent; color: #334155; cursor: pointer; font-size: 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 1 auto;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #334155;
+  cursor: pointer;
+  font-size: 0.85rem;
   transition: background 160ms ease;
 }
 .validation-tab-active { background: white; color: #087f70; box-shadow: 0 1px 4px #10203312; }
-.validation-tab:disabled { cursor: not-allowed; opacity: 0.45; }
 
 .validation-record-list { display: flex; flex-direction: column; gap: 10px; }
 .validation-record {
@@ -231,20 +247,6 @@
 }
 
 
-/* Navegação entre a visão geral dos tratados e os itens com revisão humana */
-.validation-tabs {
-  align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
-}
-.validation-tab {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  flex: 0 1 auto;
-  padding: 0 16px;
-}
 .validation-tab span {
   display: inline-grid;
   min-width: 22px;
