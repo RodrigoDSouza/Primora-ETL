@@ -1,4 +1,5 @@
 import { ChangeDetectorRef } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -66,7 +67,7 @@ interface MetricItem {
 
 @Component({
   selector: 'app-processing',
-  imports: [RouterLink, FormsModule],
+  imports: [RouterLink, FormsModule, DatePipe],
   templateUrl: './processing.html',
   styleUrl: './processing.scss',
 })
