@@ -103,7 +103,9 @@ def test_load_results_include_review_items_and_their_decisions(
     assert review_item["origem"] == "postal"
     assert review_item["situacao"] == "aberta"
     assert review_item["campos"] == pending.campos
-    assert review_item["valores_anteriores"] == pending.valores_anteriores
+    assert review_item["valores_anteriores"] == {
+        field: pending.valores_anteriores.get(field) for field in pending.campos
+    }
     assert review_item["valores_propostos"] == pending.valores_propostos
     assert review_item["decisao"] is None
 
