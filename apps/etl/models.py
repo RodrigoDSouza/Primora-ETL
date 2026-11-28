@@ -14,7 +14,7 @@ class ArquivoImportado(models.Model):
         IMPORTADO = "importado", "Importado"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True)
     nome_original = models.CharField(max_length=255)
     formato = models.CharField(
         max_length=4, choices=[(ext, ext.upper()) for ext in ("csv", "xls", "xlsx", "json")]
@@ -63,7 +63,7 @@ class ExecucaoETL(models.Model):
     arquivo = models.ForeignKey(
         ArquivoImportado, on_delete=models.PROTECT, related_name="execucoes"
     )
-    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True)
     iniciado_em = models.DateTimeField(auto_now_add=True)
     finalizado_em = models.DateTimeField(null=True, blank=True)
     status = models.CharField(max_length=24, choices=Status.choices, default=Status.EXECUTANDO)
@@ -493,3 +493,39 @@ class DecisaoRevisao(models.Model):
                 name="rejeicao_sem_valores_aprovados",
             ),
         ]
+
+
+class AcessoTemporarioImportacao(models.Model):
+    """Credencial de curta duração para uma importação ainda sem proprietário."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    arquivo = models.OneToOneField(
+        ArquivoImportado, on_delete=models.PROTECT, related_name="acesso_temporario"
+    )
+    segredo_hash = models.CharField(max_length=64, unique=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    expira_em = models.DateTimeField()
+    revogado_em = models.DateTimeField(null=True, blank=True)
+    vinculado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="importacoes_temporarias_vinculadas",
+    )
+    vinculado_em = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-criado_em"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(vinculado_por__isnull=True, vinculado_em__isnull=True)
+                    | models.Q(vinculado_por__isnull=False, vinculado_em__isnull=False)
+                ),
+                name="acesso_temporario_vinculo_coerente",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Acesso temporário — {self.arquivo_id}"
