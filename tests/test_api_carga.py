@@ -5,6 +5,7 @@ from django.urls import reverse
 
 from apps.etl.models import ResultadoValidacao
 from apps.etl.services.processing import process_import
+from apps.etl.services.review import decide_pending
 
 from . import test_processing as processing_fixtures
 from . import test_review as review_fixtures
@@ -80,6 +81,45 @@ def test_load_summary_hides_another_owners_execution(
     execution = process_import(arquivo_id=document.pk, user=other_user)
     response = authenticated_client.get(api_url("execucao-carga-resumo", execution.pk))
     assert response.status_code == 404
+
+
+def test_load_results_include_review_items_and_their_decisions(
+    authenticated_client, pending_factory, user
+):
+    pending = pending_factory()
+    path = api_url("execucao-resultados", pending.execucao_id)
+
+    response = authenticated_client.get(path)
+    assert response.status_code == 200, response.content
+    record = response.json()["results"][0]
+    treated = record["tratado"]
+    assert treated["id"] == pending.cliente_id
+    assert len(treated["pendencias_revisao"]) == 1
+
+    review_item = treated["pendencias_revisao"][0]
+    assert review_item["id"] == str(pending.pk)
+    assert review_item["execucao_id"] == str(pending.execucao_id)
+    assert review_item["validacao_origem"]["id"] == pending.validacao_origem_id
+    assert review_item["origem"] == "postal"
+    assert review_item["situacao"] == "aberta"
+    assert review_item["campos"] == pending.campos
+    assert review_item["valores_anteriores"] == pending.valores_anteriores
+    assert review_item["valores_propostos"] == pending.valores_propostos
+    assert review_item["decisao"] is None
+
+    decision = decide_pending(
+        pendencia_id=pending.pk,
+        user=user,
+        resultado="aprovada",
+        justificativa="Conferido no cadastro.",
+    )
+    refreshed = authenticated_client.get(path)
+    assert refreshed.status_code == 200, refreshed.content
+    review_item = refreshed.json()["results"][0]["tratado"]["pendencias_revisao"][0]
+    assert review_item["situacao"] == "aprovada"
+    assert review_item["decisao"]["id"] == str(decision.pk)
+    assert review_item["decisao"]["resultado"] == "aprovada"
+    assert review_item["decisao"]["justificativa"] == "Conferido no cadastro."
 
 
 def test_load_results_api_returns_five_rows_per_page(
