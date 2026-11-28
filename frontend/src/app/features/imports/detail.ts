@@ -67,6 +67,10 @@ export class ImportDetail {
     return this.temporarySession !== null;
   }
 
+  get temporarySampleAlertCount(): number {
+    return this.previa?.validacao?.alertas_por_linha.length ?? 0;
+  }
+
   get visibleTemporaryRecords(): Array<{
     numeroLinha: number;
     registro: Record<string, string | number | boolean | null>;
