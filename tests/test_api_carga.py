@@ -21,7 +21,7 @@ def api_url(name, execution_id):
 
 
 def test_load_summary_separates_treated_alerts_errors_and_review_pending(
-    authenticated_client, user, pending_factory
+    authenticated_client, pending_factory
 ):
     pending = pending_factory()
     execution = pending.execucao
@@ -67,8 +67,6 @@ def test_load_summary_hides_another_owners_execution(
     authenticated_client, imported_factory, other_user
 ):
     document, _ = imported_factory(owner=other_user)
-    from apps.etl.services.processing import process_import
-
     execution = process_import(arquivo_id=document.pk, user=other_user)
     response = authenticated_client.get(api_url("execucao-carga-resumo", execution.pk))
     assert response.status_code == 404
