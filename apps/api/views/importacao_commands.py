@@ -24,6 +24,7 @@ from apps.etl.services.import_access import ImportAccessContext
 from apps.etl.services.imports import (
     confirm_import,
     prevalidate as prevalidate_import,
+    preview_original_rows,
     preview_rows,
     receive_upload,
 )
@@ -214,6 +215,54 @@ class ImportacaoPrevalidarTemporariaView(APIView):
             raise ValidationError({"aba": [str(exc)]}) from exc
 
         response = Response(import_payload(arquivo))
+        response["Cache-Control"] = "no-store, private"
+        response["Pragma"] = "no-cache"
+        return response
+
+
+class ImportacaoPreviewTemporariaView(APIView):
+    """Entrega a prévia do original somente mediante a credencial do arquivo."""
+
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "temporary_import"
+
+    @method_decorator(never_cache)
+    def dispatch(self, *args, **kwargs):
+        return super().dispatch(*args, **kwargs)
+
+    def get(self, request, pk):
+        try:
+            identifier = UUID(str(pk))
+        except (ValueError, TypeError, AttributeError):
+            raise NotFound() from None
+
+        secret = request.headers.get("X-Import-Access", "")
+        try:
+            access_context = ImportAccessContext.for_temporary_secret(
+                arquivo_id=identifier,
+                secret=secret,
+            )
+            records = preview_original_rows(
+                arquivo_id=identifier,
+                access_context=access_context,
+            )
+        except DjangoPermissionDenied:
+            raise PermissionDenied("Credencial temporária inválida ou expirada.") from None
+        except ImportValidationError as exc:
+            raise ValidationError({"detail": str(exc)}) from exc
+
+        arquivo = access_context.arquivo
+        response = Response(
+            {
+                "arquivo_id": str(arquivo.pk),
+                "status_validacao": arquivo.status_validacao,
+                "total_linhas": arquivo.total_linhas,
+                "limite_previa": settings.ETL_PREVIEW_LIMIT,
+                "colunas": arquivo.colunas,
+                "registros": records,
+            }
+        )
         response["Cache-Control"] = "no-store, private"
         response["Pragma"] = "no-cache"
         return response
