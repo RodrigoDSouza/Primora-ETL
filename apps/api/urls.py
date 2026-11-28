@@ -12,7 +12,9 @@ from apps.api.views.health import HealthView
 from apps.api.views.importacao_commands import (
     ImportacaoConfirmarView,
     ImportacaoPrevalidarView,
+    ImportacaoPrevalidarTemporariaView,
     ImportacaoPreviewView,
+    ImportacaoUploadTemporarioView,
     ImportacaoUploadView,
 )
 from apps.api.views.importacoes import ImportacaoDetailView, ImportacaoListView
@@ -57,6 +59,16 @@ urlpatterns = [
         "importacoes/upload/",
         ImportacaoUploadView.as_view(),
         name="importacao-upload",
+    ),
+    path(
+        "importacoes/upload-temporario/",
+        ImportacaoUploadTemporarioView.as_view(),
+        name="importacao-upload-temporario",
+    ),
+    path(
+        "importacoes/<str:pk>/prevalidar-temporaria/",
+        ImportacaoPrevalidarTemporariaView.as_view(),
+        name="importacao-prevalidar-temporaria",
     ),
     path(
         "importacoes/<str:pk>/prevalidar/",
