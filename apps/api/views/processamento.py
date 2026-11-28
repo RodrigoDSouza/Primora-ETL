@@ -151,8 +151,13 @@ class ImportacaoProcessarView(ProcessingErrorsMixin, ImportacaoCommandView):
         return execution_response(execution)
 
 
+class CargaResultadosPagination(ApiPagination):
+    page_size = 5
+
+
 class ExecucaoResultadosView(ProcessingErrorsMixin, OwnedReadOnlyMixin, generics.ListAPIView):
     serializer_class = RegistroResultadoSerializer
+    pagination_class = CargaResultadosPagination
 
     def list(self, request, *args, **kwargs):
         try:
