@@ -3,7 +3,6 @@ import { Home } from './features/home/home';
 import { Login } from './features/auth/login';
 import { ImportDetail } from './features/imports/detail';
 import { Upload } from './features/imports/upload';
-import { LocalPreview } from './features/imports/local-preview';
 import { Processing } from './features/processing/processing';
 import { AuditHistory } from './features/audit/history';
 import { Review } from './features/review/review';
@@ -22,10 +21,6 @@ export const routes: Routes = [
   {
     path: 'importacoes/nova',
     component: Upload,
-  },
-  {
-    path: 'importacoes/previa',
-    component: LocalPreview,
   },
   {
     path: 'auditoria',
