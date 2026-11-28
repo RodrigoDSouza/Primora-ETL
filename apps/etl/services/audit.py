@@ -20,7 +20,7 @@ class AuditContext:
     canal: str = "comando"
 
     def __post_init__(self):
-        if self.canal not in {"web", "comando", "sistema"}:
+        if self.canal not in {"web", "comando", "sistema", "temporario"}:
             raise ValidationError("Canal de auditoria inválido.")
         user = self.usuario_iniciador
         if user is not None and (not user.is_authenticated or user.pk is None):
@@ -38,6 +38,11 @@ class AuditContext:
     def system(cls):
         # O terminal não autentica uma identidade Django para seu operador.
         return cls()
+
+    @classmethod
+    def temporary(cls):
+        # A credencial temporária identifica o recurso, não uma pessoa autenticada.
+        return cls(canal="temporario")
 
     @property
     def origem(self):
