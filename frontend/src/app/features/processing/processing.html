@@ -1,446 +1,201 @@
-<section class="site-container workspace-section processing-workspace">
-  <a
-    class="text-link back-link"
-    [routerLink]="['/importacoes', importId]"
-  >
+<section class="site-container workspace-section validation-workspace">
+  <a class="text-link back-link" [routerLink]="['/importacoes', importId]">
     <span aria-hidden="true">←</span>
-    Importação e registros brutos
+    Importação
   </a>
 
-  <div class="page-heading detail-heading">
+  <header class="validation-heading">
     <div>
-      <span class="eyebrow">TRATAMENTO E QUALIDADE</span>
-      <h1 class="filename-heading">{{ fileName }}</h1>
-      <p>
-        Compare os valores recebidos, as normalizações aplicadas
-        e os alertas retornados pelo processamento.
-      </p>
+      <span class="eyebrow">IMPORTAÇÕES / VALIDAÇÃO</span>
+      <h1>Conferir importação</h1>
+      <p>Revise os dados após o pré-tratamento e identifique registros que precisam de atenção.</p>
     </div>
-
     @if (execution) {
-      <span class="tag">{{ statusLabel }}</span>
+      <span class="validation-status">{{ statusLabel }}</span>
     }
-  </div>
+  </header>
 
-  <div class="notice notice-info processing-scope" role="note">
-    O tratamento utiliza as regras locais do ETL. CNPJ matematicamente
-    válido não comprova existência ou situação cadastral da empresa.
-  </div>
+  <ol class="validation-stepper" aria-label="Etapas do fluxo ETL">
+    <li class="validation-step validation-step-complete"><span>1</span><strong>Extração</strong></li>
+    <li class="validation-step validation-step-active" aria-current="step"><span>2</span><strong>Validação</strong></li>
+    <li class="validation-step"><span>3</span><strong>Carga</strong></li>
+  </ol>
 
   @if (apiError) {
-    <div class="notice notice-info" role="alert">
-      {{ apiError }}
-    </div>
-  }
-
-  @if (feedback) {
-    <div class="notice notice-info" role="status">
-      {{ feedback }}
-    </div>
+    <div class="notice notice-error validation-feedback" role="alert">{{ apiError }}</div>
   }
 
   @if (isLoadingExecution) {
-    <div class="panel processing-empty" role="status"><p>Recuperando a execução e os resultados…</p></div>
+    <div class="panel validation-empty" role="status">Carregando a execução e os registros tratados…</div>
   } @else if (!execution) {
-    <div class="panel processing-empty">
+    <div class="panel validation-empty">
       <h2>Nenhuma execução encontrada</h2>
-      <p class="muted">O processamento não foi iniciado por esta tela. Volte ao resumo da importação para conferir o estado e iniciar o tratamento.</p>
-      <a class="button button-outline" [routerLink]="['/importacoes', importId]">Voltar ao resumo</a>
+      <p>O tratamento ainda não está disponível para esta importação.</p>
+      <a class="button button-outline" [routerLink]="['/importacoes', importId]">Voltar à importação</a>
     </div>
   } @else {
-    <div class="execution-summary processing-execution">
-      <strong>Execução: {{ statusLabel }}</strong>
-
-      <span>ID: {{ execution.id }}</span>
-
-      <span>
-        Regras: {{ execution.versao_regras }}
-      </span>
-
-      <span>
-        Iniciada em:
-        {{ execution.iniciado_em | date:'dd/MM/yyyy HH:mm:ss' }}
-      </span>
-
-      @if (execution.finalizado_em) {
-        <span>
-          Finalizada em:
-          {{ execution.finalizado_em | date:'dd/MM/yyyy HH:mm:ss' }}
-        </span>
-      }
-    </div>
-
-    @if (execution.status === 'concluido' || execution.status === 'concluido_com_alertas') {
-      <div class="panel confirmation-panel processing-action">
-        <div>
-          <span class="eyebrow">REVISÃO HUMANA</span>
-          <h2>Pendências desta execução</h2>
-          <p class="muted">
-            Consulte propostas e decisões vinculadas a este snapshot. A revisão não altera os registros brutos nem os valores tratados.
-          </p>
-        </div>
-        <a
-          class="button button-outline"
-          [routerLink]="['/importacoes', importId, 'tratamento', 'execucoes', execution.id, 'revisao']"
-          [queryParams]="{ resultadoPagina: currentPage }"
-        >
-          Abrir pendências <span aria-hidden="true">→</span>
-        </a>
-      </div>
-    }
-
     @if (execution.erro) {
-      <div class="notice notice-info" role="alert">
-        {{ execution.erro.mensagem }}
-      </div>
+      <div class="notice notice-error validation-feedback" role="alert">{{ execution.erro.mensagem }}</div>
     }
 
     @if (execution.status === 'executando') {
-      <div class="panel">
-        <h2>Processamento em andamento</h2>
-
-        <p class="muted">
-          O servidor informou que esta execução ainda está em andamento.
-          Atualize os resultados para consultar o estado mais recente.
-        </p>
-
-        <button
-          type="button"
-          class="button button-outline"
-          (click)="refreshResults()"
-          [disabled]="isLoadingResults"
-        >
-          Atualizar resultados
-        </button>
+      <div class="panel validation-running">
+        <div>
+          <strong>Tratamento em andamento</strong>
+          <p>Os resultados serão atualizados quando o processamento terminar.</p>
+        </div>
+        <button type="button" class="button button-outline" (click)="refreshResults()" [disabled]="isLoadingResults">Atualizar</button>
       </div>
     }
 
     @if (canReprocess) {
-      <div class="panel confirmation-panel processing-action">
+      <div class="panel validation-running">
         <div>
-          <span class="eyebrow">NOVA EXECUÇÃO</span>
-
-          <h2>Reprocessar esta importação?</h2>
-
-          <p class="muted">
-            A tentativa anterior falhou. O reprocessamento criará uma
-            nova execução, mantendo o histórico anterior.
-          </p>
+          <strong>A execução anterior falhou</strong>
+          <p>Uma nova tentativa preservará o histórico desta execução.</p>
         </div>
-
-        <button
-          type="button"
-          class="button button-primary"
-          (click)="reprocess()"
-          [disabled]="isProcessing"
-        >
-          @if (isProcessing) {
-            Reprocessando...
-          } @else {
-            Reprocessar <span aria-hidden="true">→</span>
-          }
+        <button type="button" class="button button-primary" (click)="reprocess()" [disabled]="isProcessing">
+          {{ isProcessing ? 'Reprocessando…' : 'Reprocessar' }}
         </button>
       </div>
     }
 
-    @if (canCheckRetry) {
-      <div class="panel">
-        <h2>Verificar possibilidade de reprocessamento</h2>
-
-        <p class="muted">
-          A execução falhou. Consulte novamente o servidor para verificar
-          se é necessário solicitar um reprocessamento explícito.
-        </p>
-
-        <button
-          type="button"
-          class="button button-outline"
-          (click)="checkRetryStatus()"
-          [disabled]="isProcessing"
-        >
-          Consultar estado
-        </button>
-      </div>
-    }
-
-    <section class="processing-metrics" aria-labelledby="metrics-title">
-      <div class="processing-section-heading">
+    <section class="validation-summary panel" aria-label="Resumo da importação">
+      <div class="validation-file-heading">
         <div>
-          <h2 id="metrics-title">Qualidade desta execução</h2>
-
-          <p class="muted">
-            Indicadores publicados pelo Django para esta execução.
-          </p>
+          <span class="eyebrow">ARQUIVO PROCESSADO</span>
+          <h2>{{ fileName }}</h2>
+          <p>Execução {{ execution.id }} · Regras {{ execution.versao_regras }}</p>
         </div>
+        <span class="validation-status">{{ statusLabel }}</span>
       </div>
-
-      @if (metrics.length > 0) {
-        <div class="quality-metric-grid">
-          @for (metric of metrics; track metric.label) {
-            <div class="summary-card">
-              <span>{{ metric.label }}</span>
-              <strong>{{ metric.value }}</strong>
-            </div>
-          }
-        </div>
-      } @else {
-        <div class="panel">
-          <p class="muted">
-            A API ainda não disponibilizou indicadores para esta execução.
-          </p>
-        </div>
-      }
+      <div class="validation-metrics">
+        <article class="validation-metric">
+          <span>Registros identificados</span>
+          <strong>{{ execution.total_linhas }}</strong>
+          <small>Linhas recebidas para tratamento</small>
+        </article>
+        <article class="validation-metric">
+          <span>Colunas obrigatórias</span>
+          <strong>{{ requiredColumnCount }} campos</strong>
+          <small>Estrutura esperada pelo Primora</small>
+        </article>
+        <article class="validation-metric validation-metric-attention">
+          <span>Com atenção nesta página</span>
+          <strong>{{ alertRecordsOnCurrentPage }}</strong>
+          <small>{{ results.length }} registros carregados nesta página</small>
+        </article>
+      </div>
     </section>
 
-    <section class="processing-records" aria-labelledby="records-title">
-      <div class="processing-section-heading">
+    <section class="validation-records panel" aria-labelledby="validation-records-title">
+      <div class="validation-records-heading">
         <div>
-          <h2 id="records-title">Bruto e tratado, lado a lado</h2>
-
-          <p class="muted">
-            Valores originais e tratados, com alterações e validações
-            retornadas pela API.
-          </p>
+          <h2 id="validation-records-title">Registros tratados</h2>
+          <p>Abra uma linha para conferir valores originais, tratados e validações.</p>
         </div>
-
-        <span class="tag">
-          {{ results.length }} nesta página · {{ resultCount }} no total
-        </span>
+        <span class="validation-count">{{ resultCount }} registros</span>
       </div>
 
+      <div class="validation-tabs" role="tablist" aria-label="Filtro de registros">
+        <button type="button" class="validation-tab validation-tab-active" role="tab" aria-selected="true">Todos</button>
+        <button type="button" class="validation-tab" role="tab" aria-selected="false" disabled title="Será habilitado após a integração do filtro no Django">Alertas</button>
+      </div>
+      <p class="validation-tab-hint">A aba Alertas será habilitada na próxima entrega, após o filtro no servidor incluir validações e campos obrigatórios pendentes.</p>
+
       @if (isLoadingResults) {
-        <div class="notice notice-info" role="status">
-          Carregando resultados...
+        <div class="validation-loading" role="status">Carregando registros…</div>
+      } @else if (records.length === 0) {
+        <div class="validation-empty-inline">
+          <strong>Nenhum registro encontrado</strong>
+          <p>Esta execução ainda não retornou resultados para esta página.</p>
         </div>
-      }
+      } @else {
+        <div class="validation-record-list">
+          @for (record of records; track record.line) {
+            <article class="validation-record" [class.validation-record-attention]="record.hasAttention">
+              <button
+                type="button"
+                class="validation-record-trigger"
+                [attr.aria-expanded]="expandedRecordLine === record.line"
+                [attr.aria-controls]="'validation-detail-' + record.line"
+                (click)="toggleRecord(record.line)"
+              >
+                <span class="validation-record-main">
+                  <span class="eyebrow">REGISTRO {{ record.line }}</span>
+                  <strong>Cliente {{ record.clientId }}</strong>
+                  <small>{{ record.fields.length }} campos · {{ record.changes.length }} alterações automáticas</small>
+                </span>
+                <span class="validation-record-state">
+                  @if (record.hasAttention) {
+                    <span class="validation-pill validation-pill-warning">{{ record.attentionCount }} pontos de atenção</span>
+                  } @else {
+                    <span class="validation-pill validation-pill-success">Sem pendências identificadas</span>
+                  }
+                  <span class="validation-chevron" aria-hidden="true">{{ expandedRecordLine === record.line ? '−' : '+' }}</span>
+                </span>
+              </button>
 
-      @if (!isLoadingResults && records.length === 0) {
-        <div class="panel">
-          <p class="muted">
-            Nenhum registro foi retornado nesta página.
-          </p>
-        </div>
-      }
-
-      @for (record of records; track record.line) {
-        <article
-          class="comparison-record panel"
-          [attr.aria-labelledby]="'record-' + record.line"
-        >
-          <div class="comparison-record-heading">
-            <div>
-              <span class="eyebrow">
-                REGISTRO {{ record.line }}
-              </span>
-
-              <h3 [id]="'record-' + record.line">
-                Cliente {{ record.clientId }}
-              </h3>
-            </div>
-
-            <span
-              class="tag"
-              [class.tag-error]="record.statusClass === 'tag-error'"
-              [class.tag-warning]="record.statusClass === 'tag-warning'"
-            >
-              {{ record.status }}
-            </span>
-          </div>
-
-          <div
-            class="table-scroll"
-            tabindex="0"
-            role="region"
-            [attr.aria-label]="'Comparação do registro ' + record.line"
-          >
-            <table class="data-table comparison-table">
-              <thead>
-                <tr>
-                  <th scope="col">Campo</th>
-                  <th scope="col">Bruto</th>
-                  <th scope="col">Tratado</th>
-                  <th scope="col">Alertas e validações</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                @for (field of record.fields; track field.name) {
-                  <tr [class.comparison-changed]="field.changed">
-                    <th scope="row">
-                      <span>{{ field.label }}</span>
-
-                      @if (field.changed) {
-                        <small class="normalization-mark">
-                          Normalizado
-                        </small>
-                      }
-                    </th>
-
-                    <td class="comparison-value">
-                      {{ field.original }}
-                    </td>
-
-                    <td class="comparison-value comparison-treated">
-                      {{ field.treated }}
-                    </td>
-
-                    <td>
-                      @if (field.issues.length > 0) {
-                        @for (issue of field.issues; track issue.code) {
-                          <div
-                            class="quality-issue"
-                            [class.quality-issue-erro]="issue.severity === 'erro'"
-                            [class.quality-issue-alerta]="issue.severity === 'alerta'"
-                            [class.quality-issue-info]="issue.severity === 'info'"
-                          >
+              @if (expandedRecordLine === record.line) {
+                <div class="validation-record-detail" [id]="'validation-detail-' + record.line">
+                  <div class="validation-fields-grid">
+                    @for (field of record.fields; track field.name) {
+                      <article class="validation-field" [class.validation-field-missing]="field.missing" [class.validation-field-issue]="field.issues.length > 0">
+                        <div class="validation-field-heading">
+                          <strong>{{ field.label }}</strong>
+                          @if (field.changed) { <span class="validation-field-changed">Normalizado</span> }
+                          @if (field.missing) { <span class="validation-field-missing-label">Obrigatório ausente</span> }
+                        </div>
+                        <div class="validation-field-values">
+                          <div><small>Original</small><span>{{ field.original }}</span></div>
+                          <div><small>Tratado</small><span>{{ field.treated }}</span></div>
+                        </div>
+                        @for (issue of field.issues; track issue.validation.id) {
+                          <div class="validation-field-issue-message" [class.validation-issue-error]="issue.severity === 'erro' || issue.severity === 'error' || issue.severity === 'critico'">
                             <strong>{{ issue.title }}</strong>
                             <span>{{ issue.message }}</span>
                             <code>{{ issue.code }}</code>
-                            @if (canProposeCorrection(issue.validation, field.currentValue)) {
-                              <form
-                                class="processing-review-proposal"
-                                (ngSubmit)="submitCorrection(issue.validation, field.currentValue, proposalValues[issue.validation.id] || '')"
-                              >
-                                <label [for]="'proposal-' + issue.validation.id">
-                                  Propor valor corrigido
-                                </label>
-                                <div class="input-group">
-                                  <input
-                                    class="form-control"
-                                    type="text"
-                                    maxlength="10000"
-                                    [id]="'proposal-' + issue.validation.id"
-                                    [name]="'proposal-' + issue.validation.id"
-                                    [ngModel]="proposalValues[issue.validation.id] || ''"
-                                    (ngModelChange)="setProposalValue(issue.validation.id, $event)"
-                                    [disabled]="proposalSaving[issue.validation.id]"
-                                    required
-                                  />
-                                  <button
-                                    class="button button-primary button-small"
-                                    type="submit"
-                                    [disabled]="proposalSaving[issue.validation.id]"
-                                  >
-                                    @if (proposalSaving[issue.validation.id]) {
-                                      Enviando...
-                                    } @else {
-                                      Enviar proposta
-                                    }
-                                  </button>
-                                </div>
-                                @if (proposalErrors[issue.validation.id]) {
-                                  <span class="notice notice-error" role="alert">
-                                    {{ proposalErrors[issue.validation.id] }}
-                                  </span>
-                                }
-                              </form>
-                            }
                           </div>
                         }
-                      } @else {
-                        <span class="quality-no-issue">
-                          Sem validação registrada para este campo
-                        </span>
-                      }
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-
-          <details class="audit-details">
-            <summary>
-              Alterações automáticas auditadas
-              <span>{{ record.changes.length }}</span>
-            </summary>
-
-            @if (record.changes.length > 0) {
-              <div
-                class="table-scroll audit-scroll"
-                tabindex="0"
-                role="region"
-                [attr.aria-label]="'Auditoria do registro ' + record.line"
-              >
-                <table class="data-table audit-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Campo</th>
-                      <th scope="col">Original</th>
-                      <th scope="col">Tratado</th>
-                      <th scope="col">Regra / versão</th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    @for (change of record.changes; track change.field) {
-                      <tr>
-                        <th scope="row">{{ change.field }}</th>
-
-                        <td class="comparison-value">
-                          {{ change.original }}
-                        </td>
-
-                        <td class="comparison-value">
-                          {{ change.treated }}
-                        </td>
-
-                        <td>
-                          <code>{{ change.rule }}</code>
-                          <small class="audit-rule-version">
-                            {{ change.version }}
-                          </small>
-                        </td>
-                      </tr>
+                        @if (field.missing && field.issues.length === 0) {
+                          <div class="validation-field-issue-message">
+                            <strong>Dado obrigatório pendente</strong>
+                            <span>Este campo precisa ser conferido antes da etapa Carga.</span>
+                          </div>
+                        }
+                      </article>
                     }
-                  </tbody>
-                </table>
-              </div>
-            } @else {
-              <p class="muted audit-empty">
-                Nenhuma alteração auditada foi retornada para este registro.
-              </p>
-            }
-          </details>
-        </article>
-      }
+                  </div>
 
-      @if (resultCount > 0) {
-        <div class="panel confirmation-panel">
-          <button
-            type="button"
-            class="button button-outline"
-            (click)="previousPage()"
-            [disabled]="!canLoadPreviousPage"
-          >
-            Página anterior
-          </button>
-
-          <span class="muted">
-            Página {{ currentPage }}
-          </span>
-
-          <button
-            type="button"
-            class="button button-outline"
-            (click)="nextPage()"
-            [disabled]="!canLoadNextPage"
-          >
-            Próxima página
-          </button>
+                  <details class="validation-audit">
+                    <summary>Ver alterações automáticas auditadas ({{ record.changes.length }})</summary>
+                    @if (record.changes.length > 0) {
+                      <div class="table-scroll">
+                        <table class="data-table">
+                          <thead><tr><th>Campo</th><th>Original</th><th>Tratado</th><th>Regra / versão</th></tr></thead>
+                          <tbody>
+                            @for (change of record.changes; track change.id ?? change.field) {
+                              <tr><th>{{ change.field }}</th><td>{{ change.original }}</td><td>{{ change.treated }}</td><td><code>{{ change.rule }}</code><small>{{ change.version }}</small></td></tr>
+                            }
+                          </tbody>
+                        </table>
+                      </div>
+                    } @else {
+                      <p>Nenhuma alteração automática foi registrada neste registro.</p>
+                    }
+                  </details>
+                </div>
+              }
+            </article>
+          }
         </div>
       }
-    </section>
 
-    <div class="panel">
-      <button
-        type="button"
-        class="button button-outline"
-        (click)="refreshResults()"
-        [disabled]="isLoadingResults"
-      >
-        Atualizar resultados
-      </button>
-    </div>
+      <nav class="validation-pagination" aria-label="Paginação dos registros">
+        <button type="button" class="button button-outline" (click)="previousPage()" [disabled]="!canLoadPreviousPage">Anterior</button>
+        <span>Página {{ currentPage }} · {{ resultCount }} registros</span>
+        <button type="button" class="button button-outline" (click)="nextPage()" [disabled]="!canLoadNextPage">Próxima</button>
+      </nav>
+    </section>
   }
 </section>
