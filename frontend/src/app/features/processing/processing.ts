@@ -1,11 +1,11 @@
 import { ChangeDetectorRef } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { ImportService } from '../../core/services/import.service';
+import { LoadService, LoadSummary } from '../../core/services/load.service';
 import {
   ProcessingChange,
   ProcessingExecution,
@@ -64,8 +64,9 @@ interface MetricItem {
 
 @Component({
   selector: 'app-processing',
-  imports: [RouterLink, DatePipe, FormsModule],
+  imports: [RouterLink, FormsModule],
   templateUrl: './processing.html',
+  styleUrl: './processing.scss',
 })
 export class Processing {
   readonly importId: string;
@@ -75,6 +76,9 @@ export class Processing {
   fileName = 'Importação';
 
   execution: ProcessingExecution | null = null;
+  loadSummary: LoadSummary | null = null;
+  isLoadingLoadSummary = false;
+  loadSummaryError = '';
   results: ProcessingResult[] = [];
   records: DisplayRecord[] = [];
   expandedRecordLine: number | null = null;
@@ -132,6 +136,7 @@ export class Processing {
   private readonly importService: ImportService,
   private readonly processingService: ProcessingService,
   private readonly reviewService: ReviewService,
+  private readonly loadService: LoadService,
   private readonly router: Router,
   private readonly cdr: ChangeDetectorRef,
 ) {
@@ -511,6 +516,7 @@ export class Processing {
           return;
         }
         this.execution = response.execucao;
+        this.loadExecutionSummary(executionId);
         this.results = response.results;
         this.resultCount = response.count;
         this.currentPage = page;
@@ -541,6 +547,39 @@ export class Processing {
       },
     });
 }
+
+
+  private loadExecutionSummary(executionId: string): void {
+    if (!executionId) return;
+
+    this.isLoadingLoadSummary = true;
+    this.loadSummaryError = '';
+    this.cdr.markForCheck();
+
+    this.loadService.getSummary(executionId).subscribe({
+      next: (summary) => {
+        if (summary.execucao_id !== executionId) {
+          this.loadSummary = null;
+          this.loadSummaryError =
+            'O resumo retornado não corresponde à execução atual.';
+        } else {
+          this.loadSummary = summary;
+        }
+
+        this.isLoadingLoadSummary = false;
+        this.cdr.markForCheck();
+      },
+      error: (error: unknown) => {
+        this.loadSummary = null;
+        this.isLoadingLoadSummary = false;
+        this.loadSummaryError = this.getErrorMessage(
+          error,
+          'Não foi possível carregar o resumo da carga.',
+        );
+        this.cdr.markForCheck();
+      },
+    });
+  }
 
   private mapRecord(record: ProcessingResult): DisplayRecord {
     const treated = record.tratado;
