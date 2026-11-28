@@ -3,7 +3,10 @@ from django.core.exceptions import PermissionDenied
 
 from apps.etl.models import ArquivoImportado
 from apps.etl.services.import_access import ImportAccessContext
-from apps.etl.services.temporary_import_access import issue_temporary_access
+from apps.etl.services.temporary_import_access import (
+    issue_temporary_access,
+    revoke_temporary_access,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -103,3 +106,41 @@ def test_temporary_context_stops_authorizing_after_file_is_claimed(
 
     with pytest.raises(PermissionDenied):
         context.assert_file(anonymous_file)
+
+
+
+def test_temporary_context_can_prevalidate_its_own_anonymous_file(user, upload_file):
+    from apps.etl.services.imports import prevalidate, receive_upload
+
+    arquivo = receive_upload(user=user, uploaded_file=upload_file())
+    ArquivoImportado.objects.filter(pk=arquivo.pk).update(usuario=None)
+    arquivo.refresh_from_db()
+    secret = issue_temporary_access(arquivo)
+    context = ImportAccessContext.for_temporary_secret(
+        arquivo_id=arquivo.pk,
+        secret=secret,
+    )
+
+    validated = prevalidate(arquivo_id=arquivo.pk, access_context=context)
+
+    assert validated.usuario_id is None
+    assert validated.status_validacao == ArquivoImportado.Status.VALIDO
+
+
+def test_temporary_context_rechecks_revocation_before_prevalidation(
+    user, upload_file
+):
+    from apps.etl.services.imports import prevalidate, receive_upload
+
+    arquivo = receive_upload(user=user, uploaded_file=upload_file())
+    ArquivoImportado.objects.filter(pk=arquivo.pk).update(usuario=None)
+    arquivo.refresh_from_db()
+    secret = issue_temporary_access(arquivo)
+    context = ImportAccessContext.for_temporary_secret(
+        arquivo_id=arquivo.pk,
+        secret=secret,
+    )
+    assert revoke_temporary_access(arquivo.pk) is True
+
+    with pytest.raises(PermissionDenied):
+        prevalidate(arquivo_id=arquivo.pk, access_context=context)
