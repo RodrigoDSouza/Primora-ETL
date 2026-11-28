@@ -75,6 +75,16 @@ describe('Processing review integration', () => {
     };
   });
 
+  it('expands and collapses one record at a time', () => {
+    component.toggleRecord(12);
+    expect(component.expandedRecordLine).toBe(12);
+    component.toggleRecord(12);
+    expect(component.expandedRecordLine).toBeNull();
+    component.toggleRecord(12);
+    component.toggleRecord(13);
+    expect(component.expandedRecordLine).toBe(13);
+  });
+
   it('restores the execution T from the route using a read-only results request', () => {
     expect(processingService.getResults).toHaveBeenCalledTimes(1);
     expect(processingService.getResults).toHaveBeenCalledWith(component.executionId, 1);
