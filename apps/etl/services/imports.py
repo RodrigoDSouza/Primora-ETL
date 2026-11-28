@@ -14,6 +14,7 @@ from django.utils import timezone
 from apps.etl.models import ArquivoImportado, EventoAuditoria, ExecucaoETL, RegistroBruto
 
 from .audit import operation_context, record_event
+from .import_access import ImportAccessContext
 from .readers import ImportValidationError, SheetSelectionRequired, inspect_file
 
 logger = logging.getLogger(__name__)
@@ -86,16 +87,25 @@ def _read_original(arquivo, sheet_name):
         )
 
 
-def _locked_file(arquivo_id, user):
+def _locked_file(arquivo_id, *, user=None, access_context=None):
     arquivo = ArquivoImportado.objects.select_for_update().get(pk=arquivo_id)
-    if arquivo.usuario_id != user.pk:
-        raise PermissionDenied
+    if access_context is not None:
+        if user is not None or not isinstance(access_context, ImportAccessContext):
+            raise PermissionDenied
+        access_context.assert_file(arquivo)
+        return arquivo
+    context = ImportAccessContext.for_authenticated_user(arquivo=arquivo, user=user)
+    context.assert_file(arquivo)
     return arquivo
 
 
 @transaction.atomic
-def prevalidate(*, arquivo_id, user, sheet_name=None):
-    arquivo = _locked_file(arquivo_id, user)
+def prevalidate(*, arquivo_id, user=None, access_context=None, sheet_name=None):
+    arquivo = _locked_file(
+        arquivo_id,
+        user=user,
+        access_context=access_context,
+    )
     if arquivo.status_validacao == ArquivoImportado.Status.IMPORTADO:
         raise ImportValidationError("A importação já foi concluída; a aba não pode ser alterada.")
     try:
