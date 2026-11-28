@@ -9,6 +9,7 @@ from apps.api.views.auth import CsrfView, LoginView, LogoutView, MeView
 from apps.api.views.execucoes import ExecucaoDetailView, ExecucaoListView
 from apps.api.views.gold import ExecucaoExportView, ExecucaoGoldView
 from apps.api.views.health import HealthView
+from apps.api.views.importacao_claim import ImportacaoVincularTemporariaView
 from apps.api.views.importacao_commands import (
     ImportacaoConfirmarView,
     ImportacaoPrevalidarView,
@@ -62,6 +63,11 @@ urlpatterns = [
         name="importacao-upload",
     ),
     path(
+    path(
+        "importacoes/<str:pk>/vincular-temporaria/",
+        ImportacaoVincularTemporariaView.as_view(),
+        name="importacao-vincular-temporaria",
+    ),
         "importacoes/upload-temporario/",
         ImportacaoUploadTemporarioView.as_view(),
         name="importacao-upload-temporario",
