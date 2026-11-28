@@ -3,6 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { ImportService } from '../../core/services/import.service';
 import { ProcessingService } from '../../core/services/processing.service';
+import { PendingUploadService } from '../../core/services/pending-upload.service';
 import { ImportDetail } from './detail';
 
 const validImport = {
@@ -25,17 +26,22 @@ describe('Import summary ETL start', () => {
   let importService: {
     getImportacao: ReturnType<typeof vi.fn>;
     getPrevia: ReturnType<typeof vi.fn>;
+    getPreviaTemporaria: ReturnType<typeof vi.fn>;
+    prevalidarTemporaria: ReturnType<typeof vi.fn>;
     confirmar: ReturnType<typeof vi.fn>;
     prevalidar: ReturnType<typeof vi.fn>;
   };
   let processingService: { process: ReturnType<typeof vi.fn>; findLatestTreatment: ReturnType<typeof vi.fn> };
   let router: { navigate: ReturnType<typeof vi.fn> };
+  let pendingUpload: PendingUploadService;
 
   beforeEach(() => {
     let detailCall = 0;
     importService = {
       getImportacao: vi.fn(() => of(detailCall++ === 0 ? validImport : imported)),
       getPrevia: vi.fn().mockReturnValue(of({ colunas: [], registros: [] })),
+      getPreviaTemporaria: vi.fn().mockReturnValue(of({ colunas: [], registros: [], validacao: null })),
+      prevalidarTemporaria: vi.fn(),
       confirmar: vi.fn().mockReturnValue(of({
         arquivo_id: 'file-id',
         execucao_id: 'import-execution-id',
@@ -70,7 +76,64 @@ describe('Import summary ETL start', () => {
         { provide: ProcessingService, useValue: processingService },
       ],
     });
+    pendingUpload = TestBed.inject(PendingUploadService);
     component = TestBed.createComponent(ImportDetail).componentInstance;
+  });
+
+  it('carrega o relatório temporário e filtra somente as linhas com alertas', () => {
+    pendingUpload.saveTemporaryImport({
+      id: 'file-id',
+      accessToken: 'temporary-secret',
+      nome_original: 'clientes.csv',
+      formato: 'csv',
+      tamanho_bytes: 100,
+      status_validacao: 'valido',
+      mensagem_validacao: null,
+      colunas: ['id_cliente', 'email'],
+      total_linhas: 2,
+      abas: [],
+      aba_selecionada: '',
+    });
+    importService.getPreviaTemporaria.mockReturnValue(of({
+      arquivo_id: 'file-id',
+      status_validacao: 'valido',
+      total_linhas: 2,
+      limite_previa: 10,
+      colunas: ['id_cliente', 'email'],
+      registros: [
+        { id_cliente: '1', email: 'ok@example.com' },
+        { id_cliente: '2', email: '   ' },
+      ],
+      validacao: {
+        total_registros: 2,
+        registros_com_alertas: 1,
+        registros_sem_alertas: 1,
+        total_alertas: 1,
+        limite_detalhes: 10,
+        detalhes_limitados: false,
+        alertas_por_linha: [{
+          numero_linha: 2,
+          status: 'com_alerta',
+          alertas: [{
+            codigo: 'campo_obrigatorio_vazio',
+            tipo: 'alerta',
+            campo: 'email',
+            mensagem: 'O campo obrigatório email está vazio.',
+          }],
+        }],
+      },
+    }));
+
+    component.loadData();
+
+    expect(component.isTemporaryImport).toBe(true);
+    expect(importService.getPreviaTemporaria).toHaveBeenCalledWith('file-id', 'temporary-secret');
+    expect(component.visibleTemporaryRecords).toHaveLength(2);
+
+    component.alertFilter = 'alerts';
+    expect(component.visibleTemporaryRecords).toHaveLength(1);
+    expect(component.visibleTemporaryRecords[0].numeroLinha).toBe(2);
+    expect(component.visibleTemporaryRecords[0].alertas[0].campo).toBe('email');
   });
 
   it('confirms once, starts treatment automatically, and navigates with T', () => {
