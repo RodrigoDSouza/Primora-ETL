@@ -22,6 +22,7 @@ from apps.etl.models import ArquivoImportado, ExecucaoETL
 from apps.etl.services.audit import AuditContext
 from apps.etl.services.import_access import ImportAccessContext
 from apps.etl.services.imports import (
+    build_prevalidation_report,
     confirm_import,
     prevalidate as prevalidate_import,
     preview_original_rows,
@@ -247,6 +248,10 @@ class ImportacaoPreviewTemporariaView(APIView):
                 arquivo_id=identifier,
                 access_context=access_context,
             )
+            validation_report = build_prevalidation_report(
+                arquivo_id=identifier,
+                access_context=access_context,
+            )
         except DjangoPermissionDenied:
             raise PermissionDenied("Credencial temporária inválida ou expirada.") from None
         except ImportValidationError as exc:
@@ -261,6 +266,7 @@ class ImportacaoPreviewTemporariaView(APIView):
                 "limite_previa": settings.ETL_PREVIEW_LIMIT,
                 "colunas": arquivo.colunas,
                 "registros": records,
+                "validacao": validation_report,
             }
         )
         response["Cache-Control"] = "no-store, private"
