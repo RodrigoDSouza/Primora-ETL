@@ -36,6 +36,13 @@
         <div class="notice notice-info validation-feedback" role="status">{{ importacao.mensagem_validacao }}</div>
       }
 
+      @if (canPrevalidate && importacao.abas.length === 0) {
+        <section class="validation-summary">
+          <h2>Arquivo ainda não validado</h2>
+          <p class="muted">A estrutura do arquivo não foi aprovada e não há uma aba disponível para nova seleção. Confira a mensagem da API e envie uma versão corrigida.</p>
+        </section>
+      }
+
       @if (canPrevalidate && importacao.abas.length > 0) {
         <div class="panel column-panel">
           <h2>Selecione a aba da planilha</h2>
@@ -102,7 +109,7 @@
               [class.validation-tab-active]="alertFilter === 'alerts'"
               [attr.aria-pressed]="alertFilter === 'alerts'"
               (click)="alertFilter = 'alerts'">
-              Com alertas ({{ preview.validacao?.registros_com_alertas ?? 0 }})
+              Com alertas na amostra ({{ temporarySampleAlertCount }})
             </button>
           </div>
           <p class="validation-tab-hint">
