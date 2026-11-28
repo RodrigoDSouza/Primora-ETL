@@ -21,7 +21,7 @@ def api_url(name, execution_id):
 
 
 def test_load_summary_separates_treated_alerts_errors_and_review_pending(
-    authenticated_client, imported_factory, user, pending_factory
+    authenticated_client, user, pending_factory
 ):
     pending = pending_factory()
     execution = pending.execucao
