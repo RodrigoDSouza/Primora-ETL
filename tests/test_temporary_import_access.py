@@ -1,7 +1,8 @@
+from datetime import timedelta
+
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils import timezone
-from datetime import timedelta
 
 from apps.etl.models import AcessoTemporarioImportacao, ArquivoImportado, ExecucaoETL
 from apps.etl.services.temporary_import_access import (
