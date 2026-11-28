@@ -12,7 +12,8 @@ from rest_framework import generics, status
 from rest_framework.exceptions import APIException, NotFound, ValidationError
 from rest_framework.response import Response
 
-from apps.api.pagination import ApiPagination\nfrom apps.api.parsers import StrictJSONParser
+from apps.api.pagination import ApiPagination
+from apps.api.parsers import StrictJSONParser
 from apps.api.serializers.processamento import (
     ProcessamentoInputSerializer,
     RegistroResultadoSerializer,
