@@ -113,7 +113,10 @@ def test_direct_validation_persists_resolved_assessment_without_mutating_snapsho
     revision = registrar_correcao_direta(
         cliente_id=treated_record.pk,
         user=user,
-        valores={"razao_social": "Empresa revisada Ltda."},
+        valores={
+            "razao_social": "Empresa revisada Ltda.",
+            "cnpj": "00AB1234000160",
+        },
     )
     original = treated_record.razao_social
 
@@ -129,6 +132,7 @@ def test_direct_validation_persists_resolved_assessment_without_mutating_snapsho
     assert assessment.situacao == AvaliacaoRegistro.Situacao.RESOLVIDO
     assert assessment.revisao_id == revision.pk
     assert assessment.valores_efetivos["razao_social"] == "Empresa revisada Ltda."
+    assert assessment.valores_efetivos["cnpj"] == "00AB1234000160"
     assert treated_record.razao_social == original
 
 
