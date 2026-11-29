@@ -143,7 +143,6 @@ def revalidar_lote_correcao_direta(*, execucao_id, user, revisao_id):
                 )
             )
 
-        recalculated = {(item["campo"], item["codigo"]) for item in issues}
         for item in client_history:
             if item.codigo_regra in LOCAL_CODES:
                 # As regras locais conhecidas foram recalculadas sobre o lote atual.
