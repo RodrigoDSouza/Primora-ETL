@@ -235,3 +235,24 @@ Arquivos adicionados/alterados:
 - `tests/test_direct_corrections.py`
 
 A próxima entrega deverá implementar a validação completa do registro e a reavaliação das regras de lote antes de permitir a transição para `pendente`, `resolvido` ou `resolvido_com_alertas`.
+
+## Andamento da implementação — Etapa 2
+
+**Implementada no código, aguardando validação local:** reavaliação completa do lote após uma correção direta.
+
+- Criado o modelo `AvaliacaoRegistro` para armazenar resultados imutáveis de cada rodada de validação, por registro e por lote.
+- Criado o serviço `revalidar_lote_correcao_direta()`, que exige usuário proprietário, execução concluída e uma revisão direta pertencente à execução.
+- O serviço carrega os valores efetivos mais recentes de todos os registros e executa novamente `normalize_records()` sobre o lote inteiro.
+- Duplicidades de identificador e e-mail são recalculadas para todos os registros afetados, não somente para aquele que recebeu a edição.
+- Evidências postais existentes são reutilizadas sem novas chamadas externas; inconsistências de evidência permanecem explícitas.
+- Regras históricas desconhecidas são preservadas e não são consideradas resolvidas automaticamente.
+- Cada rodada recebe um identificador de lote e grava a situação de todos os registros: `pendente`, `resolvido` ou `resolvido_com_alertas`.
+- O serviço não altera `RegistroBruto`, `ClienteTratado`, nem as validações originais do ETL.
+
+Arquivos adicionados/alterados:
+- `apps/etl/models.py`
+- `apps/etl/migrations/0010_avaliacao_registro_revisao.py`
+- `apps/etl/services/direct_validation.py`
+- `tests/test_direct_corrections.py`
+
+Testes novos adicionados para resolução, permanência de erros bloqueantes e duplicidade entre registros. A etapa ainda depende da execução local das migrações, testes e verificações estáticas antes de ser considerada validada.
