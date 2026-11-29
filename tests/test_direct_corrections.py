@@ -3,8 +3,9 @@
 import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 
-from apps.etl.models import ClienteTratado, EventoAuditoria, RevisaoRegistro
+from apps.etl.models import AvaliacaoRegistro, ClienteTratado, EventoAuditoria, RevisaoRegistro
 from apps.etl.services.direct_corrections import registrar_correcao_direta
+from apps.etl.services.direct_validation import revalidar_lote_correcao_direta
 from apps.etl.services.imports import confirm_import, receive_upload
 from apps.etl.services.processing import process_import
 
@@ -105,9 +106,6 @@ def test_direct_correction_rejects_noop(treated_record, user):
             valores={"razao_social": treated_record.razao_social},
         )
 
-from apps.etl.models import AvaliacaoRegistro
-from apps.etl.services.direct_validation import revalidar_lote_correcao_direta
-
 
 def test_direct_validation_persists_resolved_assessment_without_mutating_snapshot(
     treated_record, user
@@ -186,7 +184,7 @@ def test_direct_validation_rechecks_batch_duplicates_for_all_affected_records(
     arquivo = receive_upload(user=user, uploaded_file=upload_file("json", rows=rows))
     confirm_import(arquivo_id=arquivo.pk, user=user)
     execution = process_import(arquivo_id=arquivo.pk, user=user)
-    first, second = list(execution.clientes_tratados.order_by("registro_bruto__numero_linha"))
+    first = execution.clientes_tratados.order_by("registro_bruto__numero_linha").first()
     revision = registrar_correcao_direta(
         cliente_id=first.pk,
         user=user,
