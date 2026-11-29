@@ -118,6 +118,9 @@ describe('Import summary ETL start', () => {
       aba_selecionada: '',
     });
 
+    // Ignora a verificação feita na construção do componente pelo cenário-base;
+    // aqui queremos contar somente a verificação disparada pela ação do usuário.
+    authService.checkSession.mockClear();
     component.continueToLoad();
 
     expect(authService.checkSession).toHaveBeenCalledTimes(1);
