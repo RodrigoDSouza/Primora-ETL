@@ -83,7 +83,7 @@ def revalidar_lote_correcao_direta(*, execucao_id, user, revisao_id):
         raise ValidationError("A revisão informada não pertence a esta execução.")
 
     clients = list(
-        ClienteTratado.objects.select_for_update()
+        ClienteTratado.objects.select_for_update(of=("self",))
         .filter(execucao=execution)
         .select_related("consulta_cep", "registro_bruto")
         .order_by("registro_bruto__numero_linha", "pk")
