@@ -40,8 +40,11 @@ export class Upload implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    if (this.route.snapshot.queryParamMap.get('aviso') === 'previa-ausente') {
+    const aviso = this.route.snapshot.queryParamMap.get('aviso');
+    if (aviso === 'previa-ausente') {
       this.feedback = 'A prévia não está mais disponível nesta sessão do navegador. Selecione o arquivo para gerar uma nova.';
+    } else if (aviso === 'importacao-ja-enviada') {
+      this.feedback = 'Esta importação já foi enviada. Para iniciar outro processo, selecione um novo arquivo.';
     }
     const pending = this.pendingUpload.get();
     if (pending) {
