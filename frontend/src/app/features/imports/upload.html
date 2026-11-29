@@ -2,7 +2,7 @@
   <div class="page-heading extraction-page-heading">
     <span class="eyebrow">IMPORTAÇÕES / NOVA</span>
     <h1>Nova importação</h1>
-    <p>Envie um arquivo e confira os dados antes de confirmar a entrada no sistema.</p>
+    <p>Envie o arquivo para validação oficial antes de confirmar a entrada no sistema.</p>
   </div>
 
   <ol class="etl-stepper" aria-label="Etapas do fluxo ETL">
@@ -76,7 +76,7 @@
               <span class="extraction-dropzone-formats">CSV, XLS, XLSX ou JSON · até 10 MiB</span>
             </label>
           }
-          <p class="field-help" id="arquivo-ajuda">O arquivo original será preservado. Você poderá conferir os dados antes de confirmar a importação.</p>
+          <p class="field-help" id="arquivo-ajuda">O arquivo original será preservado. Os dados serão apresentados na etapa de validação.</p>
           @if (selectedFile) {
             <p class="field-help selected-file" aria-live="polite">
               Arquivo selecionado: <strong>{{ selectedFile.name }}</strong> · {{ selectedFileSize }}
@@ -158,59 +158,15 @@
               </button>
             </div>
           } @else {
-            @if (!localPreview) {
-              <button type="button" class="button button-primary" [disabled]="!selectedFile || !!fileError || isReadingFile" (click)="viewPreview()">
-                Conferir prévia do arquivo <span aria-hidden="true">→</span>
-              </button>
-            } @else {
-              <div class="import-selection-actions">
-                <button type="button" class="button button-outline" [disabled]="isUploading || isPreparingUpload" (click)="viewPreview()">
-                  Atualizar prévia
-                </button>
-                <button type="button" class="button button-primary" [disabled]="isUploading || isPreparingUpload" (click)="startOfficialUpload()">
-                  @if (isPreparingUpload) { Verificando sessão… }
-                  @else if (isUploading) { Enviando… }
-                  @else { Enviar para validação oficial <span aria-hidden="true">→</span> }
-                </button>
-              </div>
-            }
+            <button type="button" class="button button-primary" [disabled]="!selectedFile || !!fileError || isReadingFile || isUploading || isPreparingUpload" (click)="startOfficialUpload()">
+              @if (isPreparingUpload) { Verificando sessão… }
+              @else if (isUploading) { Enviando… }
+              @else { Enviar para validação oficial <span aria-hidden="true">→</span> }
+            </button>
           }
-          <span class="extraction-confirmation-note">Nada é gravado antes da sua confirmação.</span>
+          <span class="extraction-confirmation-note">O arquivo será analisado pelo Django após o envio.</span>
         </div>
       </form>
-
-      @if (localPreview) {
-        <section class="panel local-preview-inline" aria-labelledby="local-preview-title">
-          <div class="preview-heading">
-            <div>
-              <span class="eyebrow">CONFERÊNCIA LOCAL · EXTRAÇÃO</span>
-              <h2 id="local-preview-title">Prévia dos registros</h2>
-              <p class="muted">Amostra de {{ localPreview.sampleRows.length }} de {{ localPreview.recordCount }} registros. A validação oficial será realizada pelo Django após o envio.</p>
-            </div>
-            <span class="tag">{{ localPreview.recordCount }} registros</span>
-          </div>
-          <div class="summary-grid local-preview-summary">
-            <div class="summary-card"><span>Registros identificados</span><strong>{{ localPreview.recordCount }}</strong></div>
-            <div class="summary-card"><span>Colunas encontradas</span><strong>{{ localPreview.columns.length }}</strong></div>
-            <div class="summary-card"><span>Campos vazios na amostra completa</span><strong>{{ localPreview.emptyFieldCount }}</strong></div>
-          </div>
-          @if (localPreview.missingRequiredColumns.length > 0) {
-            <p class="field-help" role="status">Colunas obrigatórias não encontradas localmente: {{ localPreview.missingRequiredColumns.join(', ') }}. A confirmação depende da validação oficial.</p>
-          }
-          <div class="table-scroll local-sample-table" tabindex="0" role="region" aria-label="Prévia local dos registros">
-            <table class="data-table">
-              <thead><tr>@for (column of localPreview.columns; track $index) { <th scope="col">{{ column || '(sem nome)' }}</th> }</tr></thead>
-              <tbody>
-                @for (row of localPreview.sampleRows; track $index) {
-                  <tr>@for (value of row; track $index) { <td>{{ formatPreviewCell(value) }}</td> }</tr>
-                } @empty {
-                  <tr><td [attr.colspan]="localPreview.columns.length || 1">Nenhum registro encontrado.</td></tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        </section>
-      }
 
       @if (apiError) {
         <p class="field-error" role="alert">{{ apiError }}</p>
