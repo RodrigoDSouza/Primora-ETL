@@ -63,7 +63,7 @@ export class ImportDetail {
       this.apiError = 'Identificador da importação não informado.';
       this.isLoading = false;
     } else {
-      this.loadData();
+      this.loadData(this.resumeTemporaryLoadAfterLogin ? () => this.resumeAfterLogin() : undefined);
     }
   }
 
