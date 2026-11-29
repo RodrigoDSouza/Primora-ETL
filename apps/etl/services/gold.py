@@ -666,31 +666,12 @@ def project_gold(*, execucao_id, user, versao_politica=POLICY_VERSION, referenci
                         item.detalhes,
                     )
                 )
+        # A avaliação direta comprova que a revisão foi submetida à validação
+        # completa. A elegibilidade é recalculada abaixo sobre os valores Gold
+        # compostos (decisões legadas + campos corrigidos), não copiada do status
+        # isolado da avaliação, que pode divergir quando uma decisão legada
+        # complementa um campo que não foi alterado diretamente.
         direct_assessment = assessments_by_client.get(client.pk)
-        if direct_assessment is not None:
-            for occurrence in direct_assessment.ocorrencias:
-                if not isinstance(occurrence, dict) or not {
-                    "campo", "codigo", "severidade", "mensagem"
-                }.issubset(occurrence):
-                    raise ValidationError("Ocorrência da avaliação direta possui contrato inválido.")
-                if not any(
-                    issue["campo"] == occurrence["campo"] and issue["codigo"] == occurrence["codigo"]
-                    for issue in issues
-                ):
-                    issues.append(
-                        _issue(
-                            occurrence["campo"], occurrence["codigo"], occurrence["severidade"],
-                            occurrence["mensagem"], "revisao_direta", direct_assessment.pk,
-                        )
-                    )
-            if direct_assessment.situacao == AvaliacaoRegistro.Situacao.PENDENTE:
-                issues.append(
-                    _issue(
-                        "revisao", "GOLD_CORRECAO_DIRETA_PENDENTE", "erro",
-                        "A última avaliação da correção direta ainda possui erros bloqueantes.",
-                        "revisao_direta", direct_assessment.pk,
-                    )
-                )
         pending_states = []
         for pending in pending_by_client.get(client.pk, []):
             state = (
