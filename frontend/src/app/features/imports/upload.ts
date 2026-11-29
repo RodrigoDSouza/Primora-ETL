@@ -5,8 +5,6 @@ import { ActivatedRoute } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ImportService } from '../../core/services/import.service';
 import { PendingUpload, PendingUploadService } from '../../core/services/pending-upload.service';
-import { LocalFilePreviewService } from '../../core/services/local-file-preview.service';
-import type { LocalFilePreview } from '../../core/services/local-file-preview.service';
 
 @Component({
   selector: 'app-upload',
@@ -26,7 +24,6 @@ export class Upload implements OnInit {
   delimiter = ';';
   sheetName = '';
   selectedFile: File | null = null;
-  localPreview: LocalFilePreview | null = null;
   importName = '';
   private readRevision = 0;
 
@@ -41,7 +38,6 @@ export class Upload implements OnInit {
     private readonly route: ActivatedRoute,
     private readonly importService: ImportService,
     private readonly pendingUpload: PendingUploadService,
-    private readonly filePreviewService: LocalFilePreviewService,
     private readonly cdr: ChangeDetectorRef,
   ) {}
 
@@ -58,7 +54,6 @@ export class Upload implements OnInit {
 
     const selection = this.pendingUpload.getSelection();
     if (selection) this.restoreSelection(selection, false);
-    this.localPreview = this.pendingUpload.getLocalPreview();
   }
 
   removeSelectedFile(fileInput: HTMLInputElement): void {
@@ -102,7 +97,6 @@ export class Upload implements OnInit {
     this.apiError = '';
     this.sheetNames = [];
     this.sheetName = '';
-    this.localPreview = null;
     this.readRevision += 1;
 
     if (!this.selectedFile) {
@@ -137,28 +131,8 @@ export class Upload implements OnInit {
     this.persistSelection();
   }
 
-  async viewPreview(): Promise<void> {
-    this.feedback = '';
-    this.apiError = '';
-    const file = this.selectedFile;
-    if (!file || this.fileError || this.isReadingFile || this.isPendingUpload) return;
-    this.isReadingFile = true;
-    this.cdr.markForCheck();
-    try {
-      const preview = await this.filePreviewService.read(file, this.delimiter, this.sheetName);
-      this.pendingUpload.saveSelection({ file, delimiter: this.delimiter, sheetName: this.sheetName });
-      this.pendingUpload.saveLocalPreview(preview);
-      this.localPreview = preview;
-    } catch (error: unknown) {
-      this.fileError = error instanceof Error ? error.message : 'NÃ£o foi possÃ­vel ler o arquivo localmente.';
-    } finally {
-      this.isReadingFile = false;
-      this.cdr.markForCheck();
-    }
-  }
-
   startOfficialUpload(): void {
-    if (!this.selectedFile || !this.localPreview || this.isUploading || this.isPreparingUpload) return;
+    if (!this.selectedFile || this.fileError || this.isUploading || this.isPreparingUpload) return;
     const draft: PendingUpload = {
       file: this.selectedFile,
       delimiter: this.delimiter,
@@ -169,10 +143,6 @@ export class Upload implements OnInit {
       return;
     }
     this.startUpload(draft);
-  }
-
-  formatPreviewCell(value: unknown): string {
-    return this.filePreviewService.formatCell(value);
   }
 
   retryOfficialUpload(): void {
