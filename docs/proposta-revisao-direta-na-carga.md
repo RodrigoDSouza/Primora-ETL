@@ -256,3 +256,26 @@ Arquivos adicionados/alterados:
 - `tests/test_direct_corrections.py`
 
 Testes novos adicionados para resolução, permanência de erros bloqueantes e duplicidade entre registros. A etapa ainda depende da execução local das migrações, testes e verificações estáticas antes de ser considerada validada.
+
+## Andamento da implementação — Etapa 3
+
+**Status: integração implementada no código, aguardando validação local.**
+
+- A projeção `project_gold()` agora captura as revisões diretas e o último lote completo de avaliações da execução.
+- A Gold exige que a última revisão direta de cada registro tenha uma avaliação correspondente. Correção ainda não validada ou avaliação desatualizada impede a geração da projeção.
+- Os valores efetivos são compostos por campo: decisões legadas válidas são aplicadas primeiro; depois, os campos alterados pelo fluxo de correção direta são sobrepostos pelos valores efetivos registrados na avaliação correspondente.
+- Decisões e propostas antigas permanecem no histórico e continuam complementando campos que não foram substituídos por correções diretas.
+- A elegibilidade é recalculada sobre o conjunto composto, sem copiar cegamente a situação isolada da avaliação direta. Isso permite que uma decisão legada válida complemente um campo não alterado diretamente.
+- O snapshot `ClienteTratado` e o arquivo bruto continuam imutáveis.
+- A referência Gold passou para `gold.2` e agora identifica as revisões diretas e o lote de avaliação utilizado. O hash de revisões inclui as evidências e permite reproduzir recortes anteriores após novas correções.
+- A exportação existente continua consumindo `project_gold()`; foram adicionados testes para verificar os valores revisados em CSV, XLSX e JSON.
+
+**Testes adicionados, ainda não executados nesta implementação remota:**
+
+- Correção direta validada refletida na Gold sem alterar o snapshot.
+- Recusa de correção sem avaliação e de avaliação vinculada a revisão antiga.
+- Reprodução de referência anterior após uma nova rodada de correção.
+- Precedência por campo entre decisão legada e correção direta.
+- Exportação dos valores revisados nos três formatos.
+
+**Pendente:** executar localmente `tests/test_gold.py` e `tests/test_exports.py`, depois a regressão `tests/test_direct_corrections.py`, além de `uv run python manage.py check` e `uv run python manage.py makemigrations --check --dry-run`. A etapa só deve ser considerada validada após esses resultados.
