@@ -93,73 +93,119 @@
           <div class="validation-records-heading">
             <div>
               <h2 id="temporary-validation-title">Registros originais</h2>
-              <p>Filtre a amostra para visualizar somente as linhas que possuem alertas.</p>
+              <p>Consulte os dados principais e expanda uma linha para ver todos os campos e alertas.</p>
             </div>
-            <span class="validation-count">{{ visibleTemporaryRecords.length }} exibidos</span>
+            <span class="validation-count">{{ visibleTemporaryRecords.length }} registros</span>
           </div>
 
           <div class="validation-tabs" role="group" aria-label="Filtrar registros">
             <button type="button" class="validation-tab"
               [class.validation-tab-active]="alertFilter === 'all'"
               [attr.aria-pressed]="alertFilter === 'all'"
-              (click)="alertFilter = 'all'">
+              (click)="setTemporaryAlertFilter('all')">
               Todos ({{ preview.registros.length }})
             </button>
             <button type="button" class="validation-tab"
               [class.validation-tab-active]="alertFilter === 'alerts'"
               [attr.aria-pressed]="alertFilter === 'alerts'"
-              (click)="alertFilter = 'alerts'">
-              Com alertas na amostra ({{ temporarySampleAlertCount }})
+              (click)="setTemporaryAlertFilter('alerts')">
+              Com alertas ({{ temporarySampleAlertCount }})
             </button>
           </div>
           <p class="validation-tab-hint">
             @if (preview.validacao?.detalhes_limitados) {
-              Os totais consideram todos os registros; os detalhes apresentados respeitam o limite de prévia da API.
+              Os totais consideram o arquivo completo; os detalhes e a paginação abrangem somente a amostra retornada pelo servidor.
             } @else {
-              A tabela apresenta a amostra disponibilizada pelo servidor.
+              A paginação organiza a amostra disponibilizada pelo servidor.
             }
           </p>
 
-          <div class="table-scroll" tabindex="0" role="region" aria-label="Registros originais e alertas">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th scope="col">Linha</th>
-                  @for (column of preview.colunas; track column) {
-                    <th scope="col">{{ column }}</th>
-                  }
-                  <th scope="col">Alertas</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (item of visibleTemporaryRecords; track item.numeroLinha) {
-                  <tr>
-                    <td>{{ item.numeroLinha }}</td>
-                    @for (column of preview.colunas; track column) {
-                      <td>{{ item.registro[column] ?? '—' }}</td>
-                    }
-                    <td>
+          @if (paginatedTemporaryRecords.length > 0) {
+            <div class="validation-record-list">
+              @for (item of paginatedTemporaryRecords; track item.numeroLinha) {
+                <article class="validation-record"
+                  [class.validation-record-attention]="item.alertas.length > 0">
+                  <button type="button" class="validation-record-trigger"
+                    [attr.aria-expanded]="expandedTemporaryLines.has(item.numeroLinha)"
+                    [attr.aria-controls]="'temporary-record-detail-' + item.numeroLinha"
+                    (click)="toggleTemporaryRecord(item.numeroLinha)">
+                    <span class="validation-record-main">
+                      <span class="eyebrow">LINHA {{ item.numeroLinha }}</span>
+                      <strong>{{ item.registro['razao_social'] || item.registro['nome'] || item.registro['id_cliente'] || 'Registro sem identificação' }}</strong>
+                      <small>
+                        @if (item.registro['cnpj']) { CNPJ: {{ item.registro['cnpj'] }} }
+                        @else if (item.registro['id_cliente']) { ID: {{ item.registro['id_cliente'] }} }
+                        @else { Consulte os detalhes do registro }
+                      </small>
+                    </span>
+                    <span class="validation-record-state">
                       @if (item.alertas.length > 0) {
-                        @for (alerta of item.alertas; track alerta.campo) {
-                          <div class="validation-field-issue-message">
-                            <strong>{{ alerta.campo }}</strong>
-                            <span>{{ alerta.mensagem }}</span>
+                        <span class="validation-pill validation-pill-warning">
+                          {{ item.alertas.length }} {{ item.alertas.length === 1 ? 'alerta' : 'alertas' }}
+                        </span>
+                      } @else {
+                        <span class="validation-pill validation-pill-success">Sem alertas</span>
+                      }
+                      <span class="validation-chevron" aria-hidden="true">
+                        {{ expandedTemporaryLines.has(item.numeroLinha) ? '−' : '+' }}
+                      </span>
+                    </span>
+                  </button>
+
+                  @if (expandedTemporaryLines.has(item.numeroLinha)) {
+                    <div class="validation-record-detail" [id]="'temporary-record-detail-' + item.numeroLinha">
+                      @if (item.alertas.length > 0) {
+                        <div class="validation-alert-list" aria-label="Alertas do registro">
+                          @for (alerta of item.alertas; track alerta.campo + alerta.codigo) {
+                            <div class="validation-field-issue-message">
+                              <strong>{{ alerta.campo }}</strong>
+                              <span>{{ alerta.mensagem }}</span>
+                            </div>
+                          }
+                        </div>
+                      }
+                      <div class="validation-fields-grid">
+                        @for (column of preview.colunas; track column) {
+                          <div class="validation-field"
+                            [class.validation-field-issue]="item.alertas.some(alerta => alerta.campo === column)">
+                            <div class="validation-field-heading">
+                              <strong>{{ column }}</strong>
+                              @if (item.alertas.some(alerta => alerta.campo === column)) {
+                                <span class="validation-field-missing-label">Requer atenção</span>
+                              }
+                            </div>
+                            <div class="validation-field-values">
+                              <div>
+                                <small>Valor original</small>
+                                <span>{{ item.registro[column] === null || item.registro[column] === undefined || item.registro[column] === '' ? 'Vazio' : item.registro[column] }}</span>
+                              </div>
+                            </div>
                           </div>
                         }
-                      } @else {
-                        <span class="muted">—</span>
-                      }
-                    </td>
-                  </tr>
-                } @empty {
-                  <tr>
-                    <td [attr.colspan]="preview.colunas.length + 2">
-                      {{ alertFilter === 'alerts' ? 'Nenhum registro com alerta nesta amostra.' : 'Nenhum registro disponível.' }}
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
+                      </div>
+                    </div>
+                  }
+                </article>
+              }
+            </div>
+          } @else {
+            <div class="validation-empty-inline">
+              <strong>Nenhum registro encontrado</strong>
+              <p>{{ alertFilter === 'alerts' ? 'Não há registros com alertas nesta amostra.' : 'A amostra não contém registros.' }}</p>
+            </div>
+          }
+
+          <div class="validation-pagination">
+            <span>Exibindo {{ temporaryPageStart }}–{{ temporaryPageEnd }} de {{ visibleTemporaryRecords.length }}</span>
+            <div class="validation-pagination-actions">
+              <button type="button" class="button button-outline"
+                [disabled]="temporaryPage === 1"
+                (click)="changeTemporaryPage(temporaryPage - 1)">Anterior</button>
+              <span>Página {{ temporaryPage }} de {{ temporaryTotalPages }}</span>
+              <button type="button" class="button button-outline"
+                [disabled]="temporaryPage >= temporaryTotalPages"
+                (click)="changeTemporaryPage(temporaryPage + 1)">Próxima</button>
+            </div>
           </div>
         </section>
       }
