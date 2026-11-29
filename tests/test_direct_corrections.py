@@ -5,8 +5,8 @@ from django.core.exceptions import PermissionDenied, ValidationError
 
 from apps.etl.models import ClienteTratado, EventoAuditoria, RevisaoRegistro
 from apps.etl.services.direct_corrections import registrar_correcao_direta
-from apps.etl.services.processing import process_import
 from apps.etl.services.imports import confirm_import, receive_upload
+from apps.etl.services.processing import process_import
 
 pytestmark = pytest.mark.django_db
 
