@@ -208,6 +208,29 @@
             </div>
           </div>
         </section>
+
+        <section class="panel confirmation-panel">
+          <div>
+            <span class="eyebrow">PRÓXIMA ETAPA</span>
+            <h2>Enviar arquivo para carga</h2>
+            <p class="muted">
+              A validação foi concluída. Entre na sua conta para vincular esta importação,
+              confirmar os dados brutos e iniciar o tratamento ETL.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="button button-primary"
+            (click)="continueToLoad()"
+            [disabled]="isLinkingTemporaryImport || isConfirming || isStartingTreatment"
+          >
+            @if (isLinkingTemporaryImport || isConfirming || isStartingTreatment) {
+              {{ isLinkingTemporaryImport ? 'Verificando acesso...' : isConfirming ? 'Confirmando importação...' : 'Iniciando tratamento...' }}
+            } @else {
+              Entrar e enviar para carga <span aria-hidden="true">→</span>
+            }
+          </button>
+        </section>
       }
     </div>
   } @else if (!isLoading && importacao) {
