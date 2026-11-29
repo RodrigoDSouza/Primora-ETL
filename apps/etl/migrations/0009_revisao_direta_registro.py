@@ -51,7 +51,12 @@ class Migration(migrations.Migration):
                 (
                     "situacao",
                     models.CharField(
-                        choices=[("aguardando_validacao", "Aguardando validação completa")],
+                        choices=[
+                            ("aguardando_validacao", "Aguardando validação completa"),
+                            ("pendente", "Pendente"),
+                            ("resolvido", "Resolvido"),
+                            ("resolvido_com_alertas", "Resolvido com alertas"),
+                        ],
                         default="aguardando_validacao",
                         max_length=24,
                     ),
@@ -100,9 +105,5 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="revisaoregistro",
             constraint=models.CheckConstraint(condition=models.Q(("versao__gte", 1)), name="revisao_direta_versao_positiva"),
-        ),
-        migrations.AddConstraint(
-            model_name="revisaoregistro",
-            constraint=models.CheckConstraint(condition=models.Q(("situacao", "aguardando_validacao")), name="revisao_direta_aguarda_validacao"),
         ),
     ]
