@@ -526,3 +526,31 @@ body{background:var(--flow-bg);color:var(--flow-fg);font-family:"Plus Jakarta Sa
  .validation-pagination{flex-wrap:wrap}
  .validation-pagination .button{flex:1}
 }
+
+
+/* Extração — separar visualmente as ações da conferência local. */
+.extraction-workspace .extraction-form-footer{
+  position:relative;
+  z-index:1;
+  margin-bottom:24px;
+  padding-bottom:2px;
+}
+.extraction-workspace .local-preview-inline{
+  position:relative;
+  margin-top:0;
+  clear:both;
+}
+.extraction-workspace .extraction-form-footer .import-selection-actions{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:10px;
+}
+.extraction-workspace .extraction-form-footer .button-primary{
+  min-width:210px;
+}
+@media(max-width:700px){
+  .extraction-workspace .extraction-form-footer .button-primary{
+    min-width:0;
+  }
+}
