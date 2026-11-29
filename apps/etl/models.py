@@ -295,6 +295,7 @@ class EventoAuditoria(models.Model):
         )
         CORRECAO_APROVADA = "correcao_aprovada", "Correção aprovada"
         CORRECAO_REJEITADA = "correcao_rejeitada", "Correção rejeitada"
+        CORRECAO_MANUAL = "correcao_manual", "Correção manual"
         ANALISE_IA_SOLICITADA = "analise_ia_solicitada", "Análise por IA solicitada"
         SUGESTAO_IA_REGISTRADA = "sugestao_ia_registrada", "Sugestão de IA registrada"
         REGISTRO_INSERIDO = "registro_inserido", "Registro inserido"
@@ -529,3 +530,69 @@ class AcessoTemporarioImportacao(models.Model):
 
     def __str__(self):
         return f"Acesso temporário — {self.arquivo_id}"
+
+
+
+class RevisaoRegistro(models.Model):
+    """Versão imutável dos valores efetivos após uma correção direta do proprietário."""
+
+    class Situacao(models.TextChoices):
+        AGUARDANDO_VALIDACAO = (
+            "aguardando_validacao",
+            "Aguardando validação completa",
+        )
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    cliente = models.ForeignKey(
+        ClienteTratado,
+        on_delete=models.PROTECT,
+        related_name="revisoes_diretas",
+    )
+    execucao = models.ForeignKey(
+        ExecucaoETL,
+        on_delete=models.PROTECT,
+        related_name="revisoes_diretas",
+    )
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="revisoes_diretas_registros",
+    )
+    versao = models.PositiveIntegerField()
+    valores_anteriores = models.JSONField()
+    valores_efetivos = models.JSONField()
+    campos_alterados = models.JSONField()
+    ocorrencias_validacao = models.JSONField(default=list, blank=True)
+    situacao = models.CharField(
+        max_length=24,
+        choices=Situacao.choices,
+        default=Situacao.AGUARDANDO_VALIDACAO,
+    )
+    versao_regras = models.CharField(max_length=32)
+    evento = models.OneToOneField(
+        EventoAuditoria,
+        on_delete=models.PROTECT,
+        related_name="revisao_direta",
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["cliente_id", "versao"]
+        default_permissions = ("view",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=["cliente", "versao"],
+                name="revisao_direta_versao_unica",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(versao__gte=1),
+                name="revisao_direta_versao_positiva",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(situacao="aguardando_validacao"),
+                name="revisao_direta_aguarda_validacao",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Revisão {self.versao} — cliente {self.cliente_id}"
