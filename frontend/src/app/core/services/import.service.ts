@@ -69,6 +69,10 @@ export interface ImportacaoUploadTemporaria extends ImportacaoUpload {
   access_token: string;
 }
 
+export interface ImportacaoVinculoTemporario extends ImportacaoUpload {
+  vinculada: boolean;
+}
+
 export interface ImportacaoConfirmacao {
   arquivo_id: string;
   execucao_id: string;
