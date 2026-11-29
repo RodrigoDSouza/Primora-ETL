@@ -1,8 +1,8 @@
 
 <section class="site-container workspace-section validation-workspace">
-  <a class="text-link back-link" [routerLink]="['/importacoes', importId]">
+  <a class="text-link back-link" routerLink="/importacoes/nova">
     <span aria-hidden="true">←</span>
-    Importação
+    Nova importação
   </a>
 
   <header class="validation-heading">
@@ -32,7 +32,7 @@
     <div class="panel validation-empty">
       <h2>Nenhuma execução encontrada</h2>
       <p>O tratamento ainda não está disponível para esta importação.</p>
-      <a class="button button-outline" [routerLink]="['/importacoes', importId]">Voltar à importação</a>
+      <a class="button button-outline" routerLink="/importacoes/nova">Iniciar nova importação</a>
     </div>
   } @else {
     @if (execution.erro) {
