@@ -125,14 +125,18 @@ def _safe_export_metadata(metadata):
         raise ValidationError("Referência técnica Gold inválida.")
     if (
         metadata["versao_politica"] != reference["versao_politica"]
-        or reference["versao_politica"] != "gold.1"
+        or reference["versao_politica"] not in {"gold.1", "gold.2"}
         or reference["versao_normalizacao"] != "2.0.1"
         or reference["versao_revisao"] != "5a.1"
     ):
         raise ValidationError("Versões de exportação incompatíveis.")
     try:
         UUID(reference["execucao_id"])
-        for key in ("pendencias_ids", "decisoes_ids"):
+        for key in (
+            "pendencias_ids",
+            "decisoes_ids",
+            "revisoes_diretas_ids",
+        ):
             values = reference[key]
             if (
                 not isinstance(values, list)
@@ -143,6 +147,11 @@ def _safe_export_metadata(metadata):
                 raise ValueError
             for value in values:
                 UUID(value)
+        batch_id = reference["avaliacao_lote_id"]
+        if batch_id is not None:
+            if not isinstance(batch_id, str):
+                raise ValueError
+            UUID(batch_id)
     except (ValueError, TypeError, AttributeError) as exc:
         raise ValidationError("Identificadores Gold inválidos.") from exc
     for key in ("sha256_base", "sha256_revisoes"):
