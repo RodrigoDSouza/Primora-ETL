@@ -210,7 +210,9 @@ A possibilidade de aceitar conscientemente um valor ainda inválido, ignorando u
 
 ## Andamento da implementação — Etapa 1
 
-**Concluída no código, aguardando testes locais:** contrato inicial e persistência versionada de correções diretas.
+<badge>Etapa 1 validada localmente</badge>
+
+**Concluída e validada:** contrato inicial e persistência versionada de correções diretas.
 
 - Criado o modelo `RevisaoRegistro`, ligado ao registro tratado, execução, usuário e evento de auditoria.
 - Cada correção cria uma versão imutável com valores anteriores, valores efetivos, campos alterados, versão das regras e instante.
@@ -218,6 +220,13 @@ A possibilidade de aceitar conscientemente um valor ainda inválido, ignorando u
 - Criado o serviço `registrar_correcao_direta()`, com transação, bloqueio do registro, autorização pelo proprietário e validação estrutural dos campos editáveis.
 - O arquivo bruto e o snapshot `ClienteTratado` não são alterados.
 - A nova versão fica em `aguardando_validacao`; esta etapa **não** marca registros como resolvidos e ainda não recalcula as regras cadastrais nem as duplicidades do lote.
+
+**Validação local reportada:**
+
+- `uv run python manage.py migrate`: migration `0009_revisao_direta_registro` aplicada com sucesso.
+- `uv run pytest tests/test_direct_corrections.py -q`: **9 testes aprovados**.
+- `uv run python manage.py check`: nenhum problema identificado.
+- `uv run python manage.py makemigrations --check --dry-run`: nenhuma alteração de migration pendente.
 
 Arquivos adicionados/alterados:
 - `apps/etl/models.py`
