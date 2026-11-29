@@ -337,6 +337,7 @@ export class ImportDetail {
     if (!this.isTemporaryImport || this.isLinkingTemporaryImport) return;
     const session = this.temporarySession;
     if (!session?.accessToken) {
+      this.isRedirectingToLoad = false;
       this.apiError = 'A credencial temporária não está mais disponível. Para continuar, será necessário enviar o arquivo novamente.';
       this.cdr.markForCheck();
       return;
