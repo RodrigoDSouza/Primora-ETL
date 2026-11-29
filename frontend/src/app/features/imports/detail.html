@@ -167,7 +167,7 @@
                       <div class="validation-fields-grid">
                         @for (column of preview.colunas; track column) {
                           <div class="validation-field"
-                            [class.validation-field-issue]="item.alertas.some(alerta => alerta.campo === column)">
+                            [class.validation-field-issue]="hasTemporaryAlert(item, column)">
                             <div class="validation-field-heading">
                               <strong>{{ column }}</strong>
                               @if (item.alertas.some(alerta => alerta.campo === column)) {
