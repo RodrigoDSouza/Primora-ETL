@@ -139,6 +139,10 @@ export class ImportDetail {
     this.expandedTemporaryLines.clear();
   }
 
+  hasTemporaryAlert(item: { alertas: Array<{ campo: string }> }, column: string): boolean {
+    return item.alertas.some((alerta) => alerta.campo === column);
+  }
+
   get fileFormat(): string {
     return this.importacao?.formato?.toUpperCase() ?? '—';
   }
