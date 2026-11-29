@@ -592,14 +592,9 @@ def project_gold(*, execucao_id, user, versao_politica=POLICY_VERSION, referenci
             raise ValidationError(
                 "Existe correção direta sem avaliação correspondente; a Gold não pode publicar valores desatualizados."
             )
-        if assessment.situacao == AvaliacaoRegistro.Situacao.PENDENTE:
-            # A situação será refletida como bloqueio explícito no registro.
-            pass
-        elif assessment.situacao not in {
-            AvaliacaoRegistro.Situacao.RESOLVIDO,
-            AvaliacaoRegistro.Situacao.RESOLVIDO_COM_ALERTAS,
-        }:
-            raise ValidationError("A avaliação direta ainda não possui situação publicável.")
+        # A elegibilidade é recalculada sobre os valores compostos mais abaixo.
+        # Mesmo uma avaliação PENDENTE pode ter seu bloqueio complementado por
+        # uma decisão legada válida em campo que não foi alterado diretamente.
         for field in direct_fields_by_client[client.pk]:
             client_values[client.pk][field] = copy.deepcopy(assessment.valores_efetivos[field])
     local_rows = normalization.normalize_records([client_values[item.pk] for item in clients])
