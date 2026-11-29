@@ -374,7 +374,7 @@ def _reference(
     }
     if reference is not None and result != reference:
         raise ValidationError("As evidências do recorte Gold não correspondem à referência.")
-    return result, pendings, decisions
+    return result, pendings, decisions, direct_revisions, direct_assessments
 
 
 def _valid_decision(decision, current, owner_id):
@@ -549,7 +549,9 @@ def project_gold(*, execucao_id, user, versao_politica=POLICY_VERSION, referenci
         execution, clients, validations, pendings, decisions,
         direct_revisions, direct_assessments,
     ) = _capture(execucao_id, user)
-    reference, pendings, decisions = _reference(
+    (
+        reference, pendings, decisions, direct_revisions, direct_assessments,
+    ) = _reference(
         execution, clients, validations, pendings, decisions,
         direct_revisions, direct_assessments, referencia,
     )
