@@ -102,6 +102,14 @@ export class ImportService {
     );
   }
 
+  vincularTemporaria(id: string, accessToken: string): Observable<ImportacaoVinculoTemporario> {
+    return this.http.post<ImportacaoVinculoTemporario>(
+      `/api/v1/importacoes/${id}/vincular-temporaria/`,
+      {},
+      { headers: new HttpHeaders({ 'X-Import-Access': accessToken }) },
+    );
+  }
+
   prevalidarTemporaria(
     id: string,
     aba: string,
