@@ -1,5 +1,4 @@
 import { Injectable } from '@angular/core';
-import type { LocalFilePreview } from './local-file-preview.service';
 
 export interface PendingUpload {
   file: File;
@@ -25,7 +24,6 @@ export interface TemporaryImportSession {
 export class PendingUploadService {
   private pending: PendingUpload | null = null;
   private selection: PendingUpload | null = null;
-  private localPreview: LocalFilePreview | null = null;
   private uploadInFlight = false;
   private temporaryImport: TemporaryImportSession | null = null;
 
@@ -43,24 +41,14 @@ export class PendingUploadService {
 
   saveSelection(selection: PendingUpload): void {
     this.selection = { ...selection };
-    this.localPreview = null;
   }
 
   getSelection(): PendingUpload | null {
     return this.selection ? { ...this.selection } : null;
   }
 
-  saveLocalPreview(preview: LocalFilePreview): void {
-    this.localPreview = preview;
-  }
-
-  getLocalPreview(): LocalFilePreview | null {
-    return this.localPreview;
-  }
-
   clearSelection(): void {
     this.selection = null;
-    this.localPreview = null;
   }
 
   save(upload: PendingUpload): boolean {
