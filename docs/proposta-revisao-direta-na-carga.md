@@ -206,3 +206,23 @@ A possibilidade de aceitar conscientemente um valor ainda inválido, ignorando u
 
 **Decisão confirmada até aqui:** correção direta pelo responsável e reexecução de todas as regras aplicáveis ao registro.  
 **Pendente de validação antes da implementação:** política exata de alertas não bloqueantes, revalidação de regras de lote, contrato da camada persistida de valores revisados e compatibilidade com a Gold/exportações.
+
+
+## Andamento da implementação — Etapa 1
+
+**Concluída no código, aguardando testes locais:** contrato inicial e persistência versionada de correções diretas.
+
+- Criado o modelo `RevisaoRegistro`, ligado ao registro tratado, execução, usuário e evento de auditoria.
+- Cada correção cria uma versão imutável com valores anteriores, valores efetivos, campos alterados, versão das regras e instante.
+- Criada a operação de auditoria `correcao_manual`, sem usar os eventos antigos de aprovação/rejeição.
+- Criado o serviço `registrar_correcao_direta()`, com transação, bloqueio do registro, autorização pelo proprietário e validação estrutural dos campos editáveis.
+- O arquivo bruto e o snapshot `ClienteTratado` não são alterados.
+- A nova versão fica em `aguardando_validacao`; esta etapa **não** marca registros como resolvidos e ainda não recalcula as regras cadastrais nem as duplicidades do lote.
+
+Arquivos adicionados/alterados:
+- `apps/etl/models.py`
+- `apps/etl/services/direct_corrections.py`
+- `apps/etl/migrations/0009_revisao_direta_registro.py`
+- `tests/test_direct_corrections.py`
+
+A próxima entrega deverá implementar a validação completa do registro e a reavaliação das regras de lote antes de permitir a transição para `pendente`, `resolvido` ou `resolvido_com_alertas`.
