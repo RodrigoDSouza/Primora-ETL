@@ -29,6 +29,9 @@ export class ImportDetail {
 
   selectedSheet = '';
   alertFilter: 'all' | 'alerts' = 'all';
+  readonly temporaryPageSize = 5;
+  temporaryPage = 1;
+  expandedTemporaryLines = new Set<number>();
 
   isLoading = true;
   isValidating = false;
@@ -92,6 +95,50 @@ export class ImportDetail {
       .filter((item) => this.alertFilter === 'all' || item.alertas.length > 0);
   }
 
+  get temporaryTotalPages(): number {
+    return Math.max(1, Math.ceil(this.visibleTemporaryRecords.length / this.temporaryPageSize));
+  }
+
+  get paginatedTemporaryRecords(): typeof this.visibleTemporaryRecords {
+    const start = (this.temporaryPage - 1) * this.temporaryPageSize;
+    return this.visibleTemporaryRecords.slice(start, start + this.temporaryPageSize);
+  }
+
+  get temporaryPageStart(): number {
+    return this.visibleTemporaryRecords.length === 0
+      ? 0
+      : (this.temporaryPage - 1) * this.temporaryPageSize + 1;
+  }
+
+  get temporaryPageEnd(): number {
+    return Math.min(
+      this.temporaryPage * this.temporaryPageSize,
+      this.visibleTemporaryRecords.length,
+    );
+  }
+
+  setTemporaryAlertFilter(filter: 'all' | 'alerts'): void {
+    this.alertFilter = filter;
+    this.temporaryPage = 1;
+    this.expandedTemporaryLines.clear();
+  }
+
+  toggleTemporaryRecord(numeroLinha: number): void {
+    const expanded = new Set(this.expandedTemporaryLines);
+    if (expanded.has(numeroLinha)) {
+      expanded.delete(numeroLinha);
+    } else {
+      expanded.add(numeroLinha);
+    }
+    this.expandedTemporaryLines = expanded;
+  }
+
+  changeTemporaryPage(page: number): void {
+    if (page < 1 || page > this.temporaryTotalPages) return;
+    this.temporaryPage = page;
+    this.expandedTemporaryLines.clear();
+  }
+
   get fileFormat(): string {
     return this.importacao?.formato?.toUpperCase() ?? '—';
   }
@@ -153,6 +200,8 @@ export class ImportDetail {
       this.importService.getPreviaTemporaria(this.importId, temporary.accessToken).subscribe({
         next: (previa) => {
           this.previa = previa;
+          this.temporaryPage = 1;
+          this.expandedTemporaryLines.clear();
           this.isLoading = false;
           this.cdr.markForCheck();
           afterLoad?.();
