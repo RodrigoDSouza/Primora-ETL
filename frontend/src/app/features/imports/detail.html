@@ -15,7 +15,13 @@
     </div>
   }
 
-  @if (isTemporaryImport && !isLoading && importacao) {
+  @if (isRedirectingToLoad) {
+    <div class="panel validation-empty" role="status" aria-live="polite">
+      <span class="eyebrow">CARGA</span>
+      <h2>Preparando seus dados para tratamento</h2>
+      <p>Vinculando o arquivo à sua conta, confirmando os registros brutos e iniciando o processamento. Você será direcionado à tela de Carga automaticamente.</p>
+    </div>
+  } @else if (isTemporaryImport && !isLoading && importacao) {
     <div class="validation-workspace">
       <ol class="validation-stepper" aria-label="Etapas do fluxo ETL">
         <li class="validation-step validation-step-complete"><span>1</span><strong>Extração</strong></li>
