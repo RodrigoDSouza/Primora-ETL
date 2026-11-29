@@ -17,7 +17,6 @@ from . import normalization
 from .audit import operation_context
 from .gold import (
     LOCAL_CODES,
-    NONBLOCKING_ALERTS,
     POSTAL_CODES,
     _issue,
     _postal,
