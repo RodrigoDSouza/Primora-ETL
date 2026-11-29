@@ -532,7 +532,6 @@ class AcessoTemporarioImportacao(models.Model):
         return f"Acesso temporário — {self.arquivo_id}"
 
 
-
 class RevisaoRegistro(models.Model):
     """Versão imutável dos valores efetivos após uma correção direta do proprietário."""
 
