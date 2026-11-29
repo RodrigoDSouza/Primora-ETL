@@ -77,9 +77,9 @@ export class ImportDetail {
             });
             return;
           }
-          void this.router.navigate(['/importacoes/nova']);
+          this.loadData(this.resumeTemporaryLoadAfterLogin ? () => this.resumeAfterLogin() : undefined);
         },
-        error: () => void this.router.navigate(['/importacoes/nova']),
+        error: () => this.loadData(this.resumeTemporaryLoadAfterLogin ? () => this.resumeAfterLogin() : undefined),
       });
     }
   }
