@@ -242,33 +242,30 @@ def _capture(execucao_id, user):
         for item in direct_revisions
     ):
         raise ValidationError("Evidências de correção direta incompatíveis com a execução.")
-    latest_batch = (
-        AvaliacaoRegistro.objects.filter(execucao=execution)
-        .order_by("-criado_em", "-lote_id")
-        .values_list("lote_id", flat=True)
-        .first()
-    )
     direct_assessments = list(
-        AvaliacaoRegistro.objects.filter(execucao=execution, lote_id=latest_batch)
+        AvaliacaoRegistro.objects.filter(execucao=execution)
         .select_related("revisao")
-        .order_by("cliente_id")
-    ) if latest_batch else []
-    if direct_assessments and (
-        len(direct_assessments) != len(clients)
-        or {item.cliente_id for item in direct_assessments} != set(client_map)
-        or any(
-            item.execucao_id != execution.pk
-            or item.revisao_id is not None and (
-                item.revisao.execucao_id != execution.pk
-                or item.revisao.cliente_id != item.cliente_id
-            )
-            or item.situacao not in AvaliacaoRegistro.Situacao.values
-            or not isinstance(item.valores_efetivos, dict)
-            or not isinstance(item.ocorrencias, list)
-            for item in direct_assessments
+        .order_by("criado_em", "lote_id", "cliente_id")
+    )
+    if any(
+        item.execucao_id != execution.pk
+        or item.cliente_id not in client_map
+        or item.revisao_id is not None and (
+            item.revisao.execucao_id != execution.pk
+            or item.revisao.cliente_id != item.cliente_id
         )
+        or item.situacao not in AvaliacaoRegistro.Situacao.values
+        or not isinstance(item.valores_efetivos, dict)
+        or not isinstance(item.ocorrencias, list)
+        or any(
+            not isinstance(issue, dict)
+            or not {"campo", "codigo", "severidade", "mensagem"}.issubset(issue)
+            or issue["severidade"] not in {"erro", "alerta"}
+            for issue in item.ocorrencias
+        )
+        for item in direct_assessments
     ):
-        raise ValidationError("Avaliação da revisão direta incompleta ou inconsistente.")
+        raise ValidationError("Avaliação da revisão direta incompatível com a execução.")
     clients.sort(key=lambda item: (item.registro_bruto.numero_linha, item.pk))
     return execution, clients, validations, pendings, decisions, direct_revisions, direct_assessments
 
@@ -318,6 +315,13 @@ def _reference(
                 raise ValidationError("Recorte Gold inválido.")
         pending_ids, decision_ids = set(reference["pendencias_ids"]), set(reference["decisoes_ids"])
         direct_revision_ids = set(reference["revisoes_diretas_ids"])
+        assessment_batch_id = reference["avaliacao_lote_id"]
+        if assessment_batch_id is not None and not isinstance(assessment_batch_id, str):
+            raise ValidationError("Lote de avaliação direta inválido.")
+        direct_assessments = [
+            item for item in direct_assessments
+            if str(item.lote_id) == assessment_batch_id
+        ] if assessment_batch_id is not None else []
         pendings = [item for item in pendings if str(item.pk) in pending_ids]
         decisions = [item for item in decisions if str(item.pk) in decision_ids]
         direct_revisions = [item for item in direct_revisions if str(item.pk) in direct_revision_ids]
@@ -329,6 +333,19 @@ def _reference(
             or any(str(item.pendencia_id) not in pending_ids for item in decisions)
         ):
             raise ValidationError("O recorte contém referências indisponíveis nesta execução.")
+    else:
+        latest_batch = (
+            max(direct_assessments, key=lambda item: (item.criado_em, str(item.lote_id))).lote_id
+            if direct_assessments else None
+        )
+        direct_assessments = [
+            item for item in direct_assessments if item.lote_id == latest_batch
+        ] if latest_batch else []
+    if direct_assessments and (
+        len(direct_assessments) != len(clients)
+        or {item.cliente_id for item in direct_assessments} != {item.pk for item in clients}
+    ):
+        raise ValidationError("O último lote de avaliação direta não contém todos os registros.")
     revision_hash = _digest(
         {
             # Situação atual é mutável: o estado do recorte vem das decisões incluídas.
