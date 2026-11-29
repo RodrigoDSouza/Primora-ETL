@@ -59,6 +59,20 @@ def revalidar_lote_correcao_direta(*, execucao_id, user, revisao_id):
     )
     if execution is None:
         raise PermissionDenied
+    source = execution.execucao_origem
+    supported_versions = {
+        normalization.RULE_VERSION,
+        "3a.1+" + normalization.RULE_VERSION,
+        "3a.1+" + normalization.RULE_VERSION + "-2f",
+    }
+    if (
+        source is None
+        or source.tipo != ExecucaoETL.Tipo.IMPORTACAO
+        or source.status != ExecucaoETL.Status.CONCLUIDO
+        or source.arquivo_id != execution.arquivo_id
+        or execution.versao_regras not in supported_versions
+    ):
+        raise ValidationError("A execução não possui uma origem ou versão de regras compatível.")
 
     requested_revision = (
         RevisaoRegistro.objects.select_related("cliente")
@@ -74,8 +88,15 @@ def revalidar_lote_correcao_direta(*, execucao_id, user, revisao_id):
         .select_related("consulta_cep", "registro_bruto")
         .order_by("registro_bruto__numero_linha", "pk")
     )
-    if not clients or len(clients) != execution.total_linhas:
-        raise ValidationError("Snapshot incompleto; a revalidação do lote foi cancelada.")
+    raw_ids = set(source.registros.values_list("pk", flat=True))
+    if (
+        not clients
+        or len(clients) != execution.total_linhas
+        or len(raw_ids) != source.total_linhas
+        or {client.registro_bruto_id for client in clients} != raw_ids
+        or any(client.registro_bruto.execucao_id != source.pk for client in clients)
+    ):
+        raise ValidationError("Snapshot incompleto ou inconsistente; revalidação cancelada.")
 
     latest_revisions = {}
     revisions = list(
