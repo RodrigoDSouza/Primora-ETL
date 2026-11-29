@@ -4,6 +4,7 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../core/services/auth.service';
 
 import {
   ImportService,
@@ -37,6 +38,8 @@ export class ImportDetail {
   isValidating = false;
   isConfirming = false;
   isStartingTreatment = false;
+  isLinkingTemporaryImport = false;
+  private resumeTemporaryLoadAfterLogin = false;
   confirmationUncertain = false;
   treatmentStartFailed = false;
   importExecutionId: string | null = null;
@@ -50,9 +53,11 @@ export class ImportDetail {
     private readonly importService: ImportService,
     private readonly processingService: ProcessingService,
     private readonly pendingUpload: PendingUploadService,
+    private readonly authService: AuthService,
     private readonly cdr: ChangeDetectorRef,
   ) {
     this.importId = this.route.snapshot.paramMap.get('id') ?? '';
+    this.resumeTemporaryLoadAfterLogin = this.route.snapshot.queryParamMap.get('continuarCarga') === '1';
 
     if (!this.importId) {
       this.apiError = 'Identificador da importação não informado.';
@@ -326,6 +331,79 @@ export class ImportDetail {
       });
   }
 
+  continueToLoad(): void {
+    if (!this.isTemporaryImport || this.isLinkingTemporaryImport) return;
+    const session = this.temporarySession;
+    if (!session?.accessToken) {
+      this.apiError = 'A credencial temporária não está mais disponível. Para continuar, será necessário enviar o arquivo novamente.';
+      this.cdr.markForCheck();
+      return;
+    }
+
+    this.isLinkingTemporaryImport = true;
+    this.apiError = '';
+    this.feedback = '';
+    this.cdr.markForCheck();
+
+    this.authService.checkSession().subscribe({
+      next: (authenticated) => {
+        if (!authenticated) {
+          this.isLinkingTemporaryImport = false;
+          const returnUrl = this.router.createUrlTree(
+            ['/importacoes', this.importId],
+            { queryParams: { continuarCarga: '1' } },
+          ).toString();
+          void this.router.navigate(['/entrar'], { queryParams: { returnUrl } });
+          return;
+        }
+        this.linkTemporaryImport(session.accessToken);
+      },
+      error: (error: unknown) => {
+        this.isLinkingTemporaryImport = false;
+        this.apiError = this.getErrorMessage(
+          error,
+          'Não foi possível confirmar sua sessão. Tente novamente.',
+        );
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  private resumeAfterLogin(): void {
+    if (!this.resumeTemporaryLoadAfterLogin) return;
+    this.resumeTemporaryLoadAfterLogin = false;
+    this.continueToLoad();
+  }
+
+  private linkTemporaryImport(accessToken: string): void {
+    this.importService.vincularTemporaria(this.importId, accessToken).subscribe({
+      next: () => {
+        this.pendingUpload.clearTemporaryImport();
+        this.feedback = 'Arquivo vinculado à sua conta. Confirmando os dados para iniciar a carga...';
+        this.cdr.markForCheck();
+        this.loadData(() => {
+          if (this.canConfirm) {
+            this.confirmImportAndStartTreatment();
+          } else if (this.isImported) {
+            this.startTreatment();
+          } else {
+            this.isLinkingTemporaryImport = false;
+            this.apiError = 'O arquivo foi vinculado, mas não está pronto para confirmação. Confira o estado da importação.';
+            this.cdr.markForCheck();
+          }
+        });
+      },
+      error: (error: unknown) => {
+        this.isLinkingTemporaryImport = false;
+        this.apiError = this.getErrorMessage(
+          error,
+          'Não foi possível vincular a importação à sua conta.',
+        );
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
   confirmImportAndStartTreatment(): void {
     if (!this.canConfirm || this.isConfirming) return;
     this.isConfirming = true;
@@ -335,6 +413,7 @@ export class ImportDetail {
 
     this.cdr.markForCheck();
 
+    this.isLinkingTemporaryImport = false;
     this.importService.confirmar(this.importId).subscribe({
       next: (confirmation) => {
         this.isConfirming = false;
