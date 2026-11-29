@@ -336,7 +336,7 @@ def test_pagination_and_deterministic_ties(authenticated_client, history_factory
     assert authenticated_client.get(url(kind), {"page": "3"}).status_code == 404
 
 
-@pytest.mark.parametrize("pk", ["not-a-uuid", str(uuid.uuid4())])
+@pytest.mark.parametrize("pk", ["not-a-uuid", "dfee2431-3f4c-46bf-b169-f4a4a08cbe09"])
 def test_missing_or_malformed_detail(authenticated_client, pk):
     assert authenticated_client.get(url(pk=pk)).status_code == 404
 
