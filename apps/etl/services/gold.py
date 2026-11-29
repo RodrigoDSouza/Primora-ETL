@@ -581,10 +581,13 @@ def project_gold(*, execucao_id, user, versao_politica=POLICY_VERSION, referenci
         if (
             assessment is None
             or assessment.revisao_id != latest.pk
-            or assessment.valores_efetivos != latest.valores_efetivos
             or not isinstance(latest.valores_efetivos, dict)
             or not isinstance(latest.campos_alterados, list)
-            or any(field not in review._snapshot(client) for field in latest.campos_alterados)
+            or any(
+                field not in review._snapshot(client)
+                or field not in assessment.valores_efetivos
+                for field in direct_fields_by_client[client.pk]
+            )
         ):
             raise ValidationError(
                 "Existe correção direta sem avaliação correspondente; a Gold não pode publicar valores desatualizados."
@@ -598,7 +601,7 @@ def project_gold(*, execucao_id, user, versao_politica=POLICY_VERSION, referenci
         }:
             raise ValidationError("A avaliação direta ainda não possui situação publicável.")
         for field in direct_fields_by_client[client.pk]:
-            client_values[client.pk][field] = copy.deepcopy(latest.valores_efetivos[field])
+            client_values[client.pk][field] = copy.deepcopy(assessment.valores_efetivos[field])
     local_rows = normalization.normalize_records([client_values[item.pk] for item in clients])
     validations_by_client = _by_client(validations)
     pending_by_client = _by_client(pendings)
