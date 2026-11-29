@@ -537,10 +537,10 @@ class RevisaoRegistro(models.Model):
     """Versão imutável dos valores efetivos após uma correção direta do proprietário."""
 
     class Situacao(models.TextChoices):
-        AGUARDANDO_VALIDACAO = (
-            "aguardando_validacao",
-            "Aguardando validação completa",
-        )
+        AGUARDANDO_VALIDACAO = "aguardando_validacao", "Aguardando validação completa"
+        PENDENTE = "pendente", "Pendente"
+        RESOLVIDO = "resolvido", "Resolvido"
+        RESOLVIDO_COM_ALERTAS = "resolvido_com_alertas", "Resolvido com alertas"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     cliente = models.ForeignKey(
@@ -587,10 +587,6 @@ class RevisaoRegistro(models.Model):
             models.CheckConstraint(
                 condition=models.Q(versao__gte=1),
                 name="revisao_direta_versao_positiva",
-            ),
-            models.CheckConstraint(
-                condition=models.Q(situacao="aguardando_validacao"),
-                name="revisao_direta_aguarda_validacao",
             ),
         ]
 
