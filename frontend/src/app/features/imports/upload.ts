@@ -95,7 +95,6 @@ export class Upload implements OnInit {
     this.apiError = '';
     this.sheetNames = [];
     this.sheetName = '';
-    this.readRevision += 1;
 
     if (!this.selectedFile) {
       this.pendingUpload.clearSelection();
