@@ -136,6 +136,70 @@ describe('Import summary ETL start', () => {
     expect(component.visibleTemporaryRecords[0].alertas[0].campo).toBe('email');
   });
 
+  it('paginates all temporary records and resets pagination when the alert filter changes', () => {
+    pendingUpload.saveTemporaryImport({
+      id: 'file-id',
+      accessToken: 'temporary-secret',
+      nome_original: 'clientes.csv',
+      formato: 'csv',
+      tamanho_bytes: 100,
+      status_validacao: 'valido',
+      mensagem_validacao: null,
+      colunas: ['id_cliente', 'razao_social', 'email'],
+      total_linhas: 7,
+      abas: [],
+      aba_selecionada: '',
+    });
+    importService.getPreviaTemporaria.mockReturnValue(of({
+      arquivo_id: 'file-id',
+      status_validacao: 'valido',
+      total_linhas: 7,
+      limite_previa: 10,
+      colunas: ['id_cliente', 'razao_social', 'email'],
+      registros: Array.from({ length: 7 }, (_, index) => ({
+        id_cliente: String(index + 1),
+        razao_social: `Cliente ${index + 1}`,
+        email: index === 5 ? '' : `cliente${index + 1}@example.com`,
+      })),
+      validacao: {
+        total_registros: 7,
+        registros_com_alertas: 1,
+        registros_sem_alertas: 6,
+        total_alertas: 1,
+        limite_detalhes: 10,
+        detalhes_limitados: false,
+        alertas_por_linha: [{
+          numero_linha: 6,
+          status: 'com_alerta',
+          alertas: [{
+            codigo: 'campo_obrigatorio_vazio',
+            tipo: 'alerta',
+            campo: 'email',
+            mensagem: 'O campo obrigatório email está vazio.',
+          }],
+        }],
+      },
+    }));
+
+    component.loadData();
+
+    expect(component.paginatedTemporaryRecords).toHaveLength(5);
+    expect(component.temporaryTotalPages).toBe(2);
+    expect(component.temporaryPageStart).toBe(1);
+    expect(component.temporaryPageEnd).toBe(5);
+
+    component.changeTemporaryPage(2);
+    expect(component.paginatedTemporaryRecords).toHaveLength(2);
+    expect(component.temporaryPageStart).toBe(6);
+    expect(component.temporaryPageEnd).toBe(7);
+
+    component.setTemporaryAlertFilter('alerts');
+    expect(component.temporaryPage).toBe(1);
+    expect(component.paginatedTemporaryRecords).toHaveLength(1);
+    expect(component.paginatedTemporaryRecords[0].numeroLinha).toBe(6);
+    expect(component.hasTemporaryAlert(component.paginatedTemporaryRecords[0], 'email')).toBe(true);
+  });
+
   it('confirms once, starts treatment automatically, and navigates with T', () => {
     component.confirmImportAndStartTreatment();
     component.confirmImportAndStartTreatment();
