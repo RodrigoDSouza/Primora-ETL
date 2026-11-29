@@ -591,3 +591,48 @@ class RevisaoRegistro(models.Model):
 
     def __str__(self):
         return f"Revisão {self.versao} — cliente {self.cliente_id}"
+
+
+class AvaliacaoRegistro(models.Model):
+    """Resultado imutável de uma revalidação completa do lote na revisão direta."""
+
+    class Situacao(models.TextChoices):
+        PENDENTE = "pendente", "Pendente"
+        RESOLVIDO = "resolvido", "Resolvido"
+        RESOLVIDO_COM_ALERTAS = "resolvido_com_alertas", "Resolvido com alertas"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    lote_id = models.UUIDField(db_index=True)
+    execucao = models.ForeignKey(
+        ExecucaoETL,
+        on_delete=models.PROTECT,
+        related_name="avaliacoes_registros",
+    )
+    cliente = models.ForeignKey(
+        ClienteTratado,
+        on_delete=models.PROTECT,
+        related_name="avaliacoes_revisao",
+    )
+    revisao = models.ForeignKey(
+        RevisaoRegistro,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="avaliacoes",
+    )
+    valores_efetivos = models.JSONField()
+    ocorrencias = models.JSONField(default=list)
+    situacao = models.CharField(max_length=24, choices=Situacao.choices)
+    versao_regras = models.CharField(max_length=32)
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["lote_id", "cliente_id"]
+        default_permissions = ("view",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=["lote_id", "cliente"],
+                name="avaliacao_revisao_lote_cliente_unico",
+            ),
+        ]
+
