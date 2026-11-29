@@ -210,7 +210,7 @@ A possibilidade de aceitar conscientemente um valor ainda inválido, ignorando u
 
 ## Andamento da implementação — Etapa 1
 
-<badge>Etapa 1 validada localmente</badge>
+**Status: Etapa 1 validada localmente**
 
 **Concluída e validada:** contrato inicial e persistência versionada de correções diretas.
 
