@@ -64,8 +64,23 @@ export class ImportDetail {
     if (!this.importId) {
       this.apiError = 'Identificador da importação não informado.';
       this.isLoading = false;
-    } else {
+    } else if (this.temporarySession) {
       this.loadData(this.resumeTemporaryLoadAfterLogin ? () => this.resumeAfterLogin() : undefined);
+    } else {
+      // A rota de detalhes existe apenas durante a sessão temporária de validação.
+      // Importações já vinculadas devem ser acessadas pela tela de Carga, não por este resumo legado.
+      this.authService.checkSession().subscribe({
+        next: (authenticated) => {
+          if (authenticated) {
+            void this.router.navigate(['/importacoes/nova'], {
+              queryParams: { aviso: 'importacao-ja-enviada' },
+            });
+            return;
+          }
+          void this.router.navigate(['/importacoes/nova']);
+        },
+        error: () => void this.router.navigate(['/importacoes/nova']),
+      });
     }
   }
 
