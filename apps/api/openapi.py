@@ -430,6 +430,34 @@ OPERATIONS = {
         errors=(400,),
         extra={409: PROCESS_ERROR, 500: PROCESS_ERROR, 503: PROCESS_ERROR},
     ),
+    "execucao-carga-resumo": Operation(
+        PROCESS,
+        "Consultar resumo da etapa Carga",
+        inline_serializer(
+            "ResumoExecucaoCarga",
+            fields={
+                "execucao_id": s.UUIDField(),
+                "status_execucao": s.CharField(),
+                "dados_tratados": s.DictField(child=s.IntegerField()),
+                "alertas": inline_serializer(
+                    "ResumoAlertasCarga",
+                    fields={
+                        "ocorrencias": s.IntegerField(),
+                        "registros_afetados": s.IntegerField(),
+                        "erros": inline_serializer(
+                            "ResumoErrosCarga",
+                            fields={
+                                "ocorrencias": s.IntegerField(),
+                                "registros_afetados": s.IntegerField(),
+                            },
+                        ),
+                    },
+                ),
+                "pendencias": s.DictField(child=s.IntegerField()),
+            },
+        ),
+        errors=(400, 403, 404),
+    ),
     "execucao-list": Operation(
         EXECUTION,
         "Listar execuções",
