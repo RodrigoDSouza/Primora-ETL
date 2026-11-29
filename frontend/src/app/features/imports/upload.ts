@@ -15,7 +15,6 @@ export class Upload implements OnInit {
   isUploading = false;
   isPreparingUpload = false;
   isPendingUpload = false;
-  isReadingFile = false;
   isDragOver = false;
   apiError = '';
   fileError = '';
@@ -25,7 +24,6 @@ export class Upload implements OnInit {
   sheetName = '';
   selectedFile: File | null = null;
   importName = '';
-  private readRevision = 0;
 
   readonly maxFileSize = 10 * 1024 * 1024;
   readonly requiredColumns = [
@@ -119,7 +117,6 @@ export class Upload implements OnInit {
     }
 
     this.persistSelection();
-    if (['xls', 'xlsx'].includes(extension)) this.inspectSheets(this.selectedFile);
   }
 
   onDelimiterChange(): void {
@@ -169,7 +166,6 @@ export class Upload implements OnInit {
     this.delimiter = draft.delimiter;
     this.sheetName = draft.sheetName;
     this.isPendingUpload = pending;
-    if (pending) this.inspectSheets(draft.file);
     this.cdr.markForCheck();
   }
 
@@ -181,27 +177,6 @@ export class Upload implements OnInit {
         sheetName: this.sheetName,
       });
     }
-  }
-
-  private inspectSheets(file: File): void {
-    const revision = ++this.readRevision;
-    this.isReadingFile = true;
-    this.filePreviewService.inspectSheetNames(file).then(
-      (sheets) => {
-        if (revision !== this.readRevision) return;
-        this.sheetNames = sheets;
-        if (!sheets.includes(this.sheetName)) this.sheetName = sheets[0] ?? '';
-        this.persistSelection();
-        this.isReadingFile = false;
-        this.cdr.markForCheck();
-      },
-      (error: unknown) => {
-        if (revision !== this.readRevision) return;
-        this.fileError = error instanceof Error ? error.message : 'NÃ£o foi possÃ­vel verificar as abas.';
-        this.isReadingFile = false;
-        this.cdr.markForCheck();
-      },
-    );
   }
 
   private startUpload(draft: PendingUpload): void {
