@@ -40,6 +40,7 @@ export class ImportDetail {
   isStartingTreatment = false;
   isLinkingTemporaryImport = false;
   private resumeTemporaryLoadAfterLogin = false;
+  isRedirectingToLoad = false;
   confirmationUncertain = false;
   treatmentStartFailed = false;
   importExecutionId: string | null = null;
@@ -58,6 +59,7 @@ export class ImportDetail {
   ) {
     this.importId = this.route.snapshot.paramMap.get('id') ?? '';
     this.resumeTemporaryLoadAfterLogin = this.route.snapshot.queryParamMap.get('continuarCarga') === '1';
+    this.isRedirectingToLoad = this.resumeTemporaryLoadAfterLogin;
 
     if (!this.importId) {
       this.apiError = 'Identificador da importação não informado.';
@@ -341,6 +343,7 @@ export class ImportDetail {
     }
 
     this.isLinkingTemporaryImport = true;
+    this.isRedirectingToLoad = true;
     this.apiError = '';
     this.feedback = '';
     this.cdr.markForCheck();
@@ -349,6 +352,7 @@ export class ImportDetail {
       next: (authenticated) => {
         if (!authenticated) {
           this.isLinkingTemporaryImport = false;
+          this.isRedirectingToLoad = false;
           const returnUrl = this.router.createUrlTree(
             ['/importacoes', this.importId],
             { queryParams: { continuarCarga: '1' } },
@@ -360,6 +364,7 @@ export class ImportDetail {
       },
       error: (error: unknown) => {
         this.isLinkingTemporaryImport = false;
+        this.isRedirectingToLoad = false;
         this.apiError = this.getErrorMessage(
           error,
           'Não foi possível confirmar sua sessão. Tente novamente.',
@@ -376,25 +381,32 @@ export class ImportDetail {
   }
 
   private linkTemporaryImport(accessToken: string): void {
+    const temporary = this.temporarySession;
     this.importService.vincularTemporaria(this.importId, accessToken).subscribe({
       next: () => {
+        if (temporary) {
+          this.importacao = {
+            id: temporary.id,
+            nome_original: temporary.nome_original,
+            formato: temporary.formato,
+            status_validacao: 'valido',
+            enviado_em: '',
+            responsavel: null,
+            total_linhas: temporary.total_linhas,
+            abas: temporary.abas,
+            aba_selecionada: temporary.aba_selecionada,
+            mensagem_validacao: temporary.mensagem_validacao,
+          };
+        }
         this.pendingUpload.clearTemporaryImport();
-        this.feedback = 'Arquivo vinculado à sua conta. Confirmando os dados para iniciar a carga...';
+        this.isLinkingTemporaryImport = false;
+        this.feedback = 'Arquivo vinculado à sua conta. Confirmando os dados brutos e iniciando a carga...';
         this.cdr.markForCheck();
-        this.loadData(() => {
-          if (this.canConfirm) {
-            this.confirmImportAndStartTreatment();
-          } else if (this.isImported) {
-            this.startTreatment();
-          } else {
-            this.isLinkingTemporaryImport = false;
-            this.apiError = 'O arquivo foi vinculado, mas não está pronto para confirmação. Confira o estado da importação.';
-            this.cdr.markForCheck();
-          }
-        });
+        this.confirmImportAndStartTreatment();
       },
       error: (error: unknown) => {
         this.isLinkingTemporaryImport = false;
+        this.isRedirectingToLoad = false;
         this.apiError = this.getErrorMessage(
           error,
           'Não foi possível vincular a importação à sua conta.',
