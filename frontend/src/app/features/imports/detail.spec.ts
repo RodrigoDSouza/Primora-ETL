@@ -34,7 +34,10 @@ describe('Import summary ETL start', () => {
     vincularTemporaria: ReturnType<typeof vi.fn>;
   };
   let processingService: { process: ReturnType<typeof vi.fn>; findLatestTreatment: ReturnType<typeof vi.fn> };
-  let router: { navigate: ReturnType<typeof vi.fn> };
+  let router: {
+    navigate: ReturnType<typeof vi.fn>;
+    createUrlTree: ReturnType<typeof vi.fn>;
+  };
   let pendingUpload: PendingUploadService;
   let authService: { checkSession: ReturnType<typeof vi.fn> };
 
