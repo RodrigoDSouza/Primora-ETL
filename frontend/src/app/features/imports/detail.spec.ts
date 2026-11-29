@@ -136,6 +136,9 @@ describe('Import summary ETL start', () => {
     component.continueToLoad();
 
     expect(importService.vincularTemporaria).toHaveBeenCalledWith('file-id', 'temporary-secret');
+    expect(importService.confirmar).toHaveBeenCalledTimes(1);
+    expect(importService.getImportacao).toHaveBeenCalledTimes(1);
+    expect(component.isRedirectingToLoad).toBe(true);
     expect(pendingUpload.getTemporaryImport('file-id')).toBeNull();
     expect(processingService.process).toHaveBeenCalledWith('file-id');
     expect(router.navigate).toHaveBeenCalledWith([
