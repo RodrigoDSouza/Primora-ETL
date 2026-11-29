@@ -116,6 +116,7 @@ def test_direct_validation_persists_resolved_assessment_without_mutating_snapsho
         valores={
             "razao_social": "Empresa revisada Ltda.",
             "cnpj": "00AB1234000160",
+            "email": "teste@example.com",
         },
     )
     original = treated_record.razao_social
@@ -133,6 +134,7 @@ def test_direct_validation_persists_resolved_assessment_without_mutating_snapsho
     assert assessment.revisao_id == revision.pk
     assert assessment.valores_efetivos["razao_social"] == "Empresa revisada Ltda."
     assert assessment.valores_efetivos["cnpj"] == "00AB1234000160"
+    assert assessment.valores_efetivos["email"] == "teste@example.com"
     assert treated_record.razao_social == original
 
 
