@@ -92,6 +92,17 @@ describe('Import summary ETL start', () => {
     component = TestBed.createComponent(ImportDetail).componentInstance;
   });
 
+  it('redirects an authenticated visit to the legacy import detail route to a new upload', () => {
+    authService.checkSession.mockReturnValue(of(true));
+    TestBed.createComponent(ImportDetail);
+
+    expect(router.navigate).toHaveBeenCalledWith(
+      ['/importacoes/nova'],
+      { queryParams: { aviso: 'importacao-ja-enviada' } },
+    );
+    expect(importService.getImportacao).toHaveBeenCalledTimes(1);
+  });
+
   it('requires login and preserves the temporary import route before linking', () => {
     pendingUpload.saveTemporaryImport({
       id: 'file-id',
