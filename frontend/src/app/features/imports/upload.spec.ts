@@ -2,12 +2,10 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { LocalFilePreviewService } from '../../core/services/local-file-preview.service';
 import { PendingUploadService } from '../../core/services/pending-upload.service';
 import { Upload } from './upload';
-import { routes as appRoutes } from '../../app.routes';
 
-describe('Extração com prévia local integrada', () => {
+describe('Extração com envio direto para validação oficial', () => {
   let fixture: ComponentFixture<Upload>;
   let router: Router;
   let http: HttpTestingController;
@@ -35,22 +33,12 @@ describe('Extração com prévia local integrada', () => {
     pending.clear();
   });
 
-  it('envia o arquivo ao endpoint temporário e mantém a credencial somente no serviço em memória', () => {
+  it('envia o arquivo selecionado diretamente ao endpoint temporário', () => {
     const component = fixture.componentInstance;
     const file = new File(['id_cliente;email\\n1;'], 'clientes.csv', { type: 'text/csv' });
     component.selectedFile = file;
-    component.localPreview = {
-      columns: ['id_cliente', 'email'],
-      rows: [[1, null]],
-      recordCount: 1,
-      sampleRows: [[1, null]],
-      sheetNames: [],
-      selectedSheet: '',
-      missingRequiredColumns: [],
-      emptyFieldCount: 1,
-    };
-
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
     component.startOfficialUpload();
 
     const request = http.expectOne('/api/v1/importacoes/upload-temporario/');
@@ -78,68 +66,33 @@ describe('Extração com prévia local integrada', () => {
     );
   });
 
-  it('não registra mais uma rota independente para a prévia local', () => {
-    expect(appRoutes.find((route) => route.path === 'importacoes/previa')).toBeUndefined();
+  it('não renderiza conferência local nem tabela de prévia na extração', () => {
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).not.toContain('CONFERÊNCIA LOCAL');
+    expect(text).not.toContain('Prévia dos registros');
+    expect(fixture.nativeElement.querySelector('table')).toBeNull();
   });
 
-  it('exibe a prévia local dentro da Extração sem navegar para outra tela ou chamar a API', async () => {
-    const file = new File(
-      ['id_cliente;razao_social\n10;Padaria Exemplo'],
-      'clientes.csv',
-      { type: 'text/csv' },
-    );
+  it('apresenta o botão de envio assim que um arquivo válido é selecionado', () => {
     const component = fixture.componentInstance;
-    component.selectedFile = file;
-    component.delimiter = ';';
-
-    await component.viewPreview();
+    component.selectedFile = new File(['id_cliente;email\\n1;'], 'clientes.csv');
     fixture.detectChanges();
 
-    expect(component.localPreview?.recordCount).toBe(1);
-    expect(pending.getLocalPreview()?.recordCount).toBe(1);
-    expect(router.url).not.toBe('/importacoes/previa');
-    expect(fixture.nativeElement.textContent).toContain('Prévia dos registros');
-    expect(fixture.nativeElement.querySelector('table')).not.toBeNull();
-    http.expectNone((request) => request.url.startsWith('/api/'));
+    const button = fixture.nativeElement.querySelector('button.button-primary') as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    expect(button.textContent).toContain('Enviar para validação oficial');
   });
 
-  it('mantém o arquivo e as opções selecionadas ao gerar a prévia local', async () => {
-    const file = new File(['id_cliente,cidade\n10,Brasília'], 'clientes.csv');
+  it('limpa o arquivo selecionado ao removê-lo', () => {
     const component = fixture.componentInstance;
-    component.selectedFile = file;
-    component.delimiter = ',';
-
-    await component.viewPreview();
-
-    expect(pending.getSelection()?.file).toBe(file);
-    expect(pending.getSelection()?.delimiter).toBe(',');
-    expect(component.localPreview?.columns).toEqual(['id_cliente', 'cidade']);
-  });
-
-  it('limpa a prévia quando o usuário remove o arquivo', async () => {
-    const file = new File(['id_cliente\n10'], 'clientes.csv');
-    const component = fixture.componentInstance;
-    component.selectedFile = file;
-    await component.viewPreview();
-    expect(component.localPreview).not.toBeNull();
-
+    component.selectedFile = new File(['id_cliente\\n10'], 'clientes.csv');
     const input = document.createElement('input');
     input.type = 'file';
+
     component.removeSelectedFile(input);
 
     expect(component.selectedFile).toBeNull();
-    expect(component.localPreview).toBeNull();
     expect(pending.getSelection()).toBeNull();
-  });
-
-  it('não confunde a prévia local com validação oficial', async () => {
-    const file = new File(['id_cliente;cidade\n10;Brasília'], 'clientes.csv');
-    const component = fixture.componentInstance;
-    component.selectedFile = file;
-    await component.viewPreview();
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.textContent).toContain('A validação oficial será realizada pelo Django');
-    http.expectNone((request) => request.url.startsWith('/api/'));
   });
 });
