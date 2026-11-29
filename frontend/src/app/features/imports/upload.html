@@ -118,28 +118,8 @@
             </div>
           }
 
-          @if (sheetNames.length > 1) {
-            <div class="form-field extraction-sheet-field">
-              <label for="aba">Aba da planilha</label>
-              <select
-                id="aba"
-                name="aba"
-                class="form-select"
-                [(ngModel)]="sheetName"
-                (ngModelChange)="onSheetChange($event)"
-                [disabled]="isReadingFile || isPendingUpload"
-              >
-                @for (sheet of sheetNames; track sheet) {
-                  <option [value]="sheet">{{ sheet }}</option>
-                }
-              </select>
-            </div>
-          }
-        </div>
 
-        @if (isReadingFile) {
-          <div class="notice notice-info" role="status" aria-live="polite">Lendo informações do arquivo localmente…</div>
-        }
+        </div>
 
         @if (isPendingUpload) {
           <div class="notice notice-info" role="status">O envio oficial está pendente. O arquivo e as opções foram preservados.</div>
@@ -158,7 +138,7 @@
               </button>
             </div>
           } @else {
-            <button type="button" class="button button-primary" [disabled]="!selectedFile || !!fileError || isReadingFile || isUploading || isPreparingUpload" (click)="startOfficialUpload()">
+            <button type="button" class="button button-primary" [disabled]="!selectedFile || !!fileError || isUploading || isPreparingUpload" (click)="startOfficialUpload()">
               @if (isPreparingUpload) { Verificando sessão… }
               @else if (isUploading) { Enviando… }
               @else { Enviar para validação oficial <span aria-hidden="true">→</span> }
