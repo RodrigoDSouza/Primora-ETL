@@ -17,7 +17,6 @@ from apps.etl.models import (
     AlteracaoAuditada,
     ArquivoImportado,
     AvaliacaoRegistro,
-    RevisaoRegistro,
     ClienteTratado,
     ConsultaCEP,
     DecisaoRevisao,
@@ -714,17 +713,17 @@ def test_gold_reference_replays_previous_direct_assessment(
 
 
 def test_direct_correction_overrides_legacy_decision_only_for_changed_fields(
-    gold_factory, user
+    gold_factory, gold_row, user
 ):
-    execution = gold_factory(rows=[{**fixtures.postal_row(), "email": None}])
-    pending = propose(execution, user, "EMAIL_SINTAXE_INVALIDA", "email", "old@example.com")
+    execution = gold_factory(rows=[{**gold_row, "cnpj": None}])
+    pending = propose(execution, user, "CNPJ_AUSENTE", "cnpj", "12ABC34501DE35")
     decision = decide(pending, user)
     client = execution.clientes_tratados.get()
     correct_and_validate(execution, client, user, {"razao_social": "Razão revisada"})
 
     record = run(execution, user)["registros"][0]
     assert record["valores_efetivos"]["razao_social"] == "Razão revisada"
-    assert record["valores_efetivos"]["email"] == "old@example.com"
+    assert record["valores_efetivos"]["cnpj"] == "12ABC34501DE35"
     assert record["decisoes_aplicadas"] == [str(decision.pk)]
 
 
