@@ -41,6 +41,30 @@ describe('CargaService', () => {
     request.flush({});
   });
 
+  it('loads the current Gold projection for export eligibility', () => {
+    service.getGoldSummary('execution-id').subscribe();
+
+    const request = http.expectOne('/api/v1/execucoes/execution-id/gold/');
+    expect(request.request.method).toBe('GET');
+    request.flush({});
+  });
+
+  it('requests a complete CSV export pinned to the Gold hash', () => {
+    service.exportCsv('execution-id', 'a'.repeat(64)).subscribe();
+
+    const request = http.expectOne('/api/v1/execucoes/execution-id/exportacoes/');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      formato: 'csv',
+      sha256_gold: 'a'.repeat(64),
+      somente_elegiveis: false,
+    });
+    expect(request.request.responseType).toBe('blob');
+    request.flush(new Blob(['csv']), {
+      headers: { 'Content-Disposition': 'attachment; filename="dados.csv"' },
+    });
+  });
+
   it('loads the detail of a treated client', () => {
     service.getRecordDetail('execution-id', 42).subscribe();
 
