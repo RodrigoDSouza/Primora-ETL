@@ -44,7 +44,7 @@ export const routes: Routes = [
   },
   {
     path: 'importacoes/:id/tratamento',
-    component: Processing,
+    component: Carga,
     canActivate: [authGuard],
   },
   {
