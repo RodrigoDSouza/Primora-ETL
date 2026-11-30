@@ -4,7 +4,7 @@
 
 **Primora ETL | Planejamento v1.0 | 29/10/2026**  
 **Revisão documental:** 30/10/2026. Normalizações locais e CNPJ estão implementados
-nas regras `2.0.1`; confronto com APIs e revisão humana permanecem planejados.
+nas regras `2.0.2`; confronto com APIs e revisão humana permanecem planejados.
 Os resultados executados estão nos registros da [Etapa 2](implementacao-etapa-2.md)
 e da [correção de datas](correcao-datas-etapa-2.md).
 **Complemento documental de telefonia:** 03/11/2026; referências e comportamento
@@ -123,3 +123,8 @@ Para CEP e bairro, ver [transformação geográfica](etl-transformacao-cep-bairr
 
 ## Pontos a discutir
 Formato do JSON aceito; política de colunas opcionais/obrigatórias; datas ambíguas; cadastro de vendedores; anonimização de arquivos reais; limite de upload; política de CNPJ inválido na contagem de empresas únicas.
+
+
+### Atualização de severidade do dígito verificador — regras 2.0.2
+
+A partir de `2.0.2`, `CNPJ_VERIFICADOR_INVALIDO` permanece registrado como alerta não bloqueante: o valor é preservado e os dígitos não são inventados. CNPJ estruturalmente inválido, sequência repetida e demais erros cadastrais continuam seguindo suas próprias severidades. A mudança corrige a divergência entre a matriz CNPJ-06 (alertar e preservar) e a classificação anterior como erro bloqueante. A validade matemática não comprova existência ou situação cadastral.
