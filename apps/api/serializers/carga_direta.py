@@ -18,11 +18,21 @@ class RegistroCargaDiretaSerializer(serializers.Serializer):
     avaliacao_direta_id = serializers.SerializerMethodField()
     ocorrencias = serializers.SerializerMethodField()
 
+    @staticmethod
+    def _current_assessment(cliente):
+        assessment = getattr(cliente, "api_avaliacao_atual", None)
+        revision = getattr(cliente, "api_revisao_atual", None)
+        if assessment is None:
+            return None
+        if assessment.revisao_id != (revision.pk if revision is not None else None):
+            return None
+        return assessment
+
     def get_valores_tratados(self, cliente):
         return _snapshot(cliente)
 
     def get_valores_efetivos(self, cliente):
-        assessment = getattr(cliente, "api_avaliacao_atual", None)
+        assessment = self._current_assessment(cliente)
         if assessment is not None:
             return assessment.valores_efetivos
         revision = getattr(cliente, "api_revisao_atual", None)
@@ -35,13 +45,16 @@ class RegistroCargaDiretaSerializer(serializers.Serializer):
         return str(revision.pk) if revision is not None else None
 
     def get_avaliacao_direta_id(self, cliente):
-        assessment = getattr(cliente, "api_avaliacao_atual", None)
+        assessment = self._current_assessment(cliente)
         return str(assessment.pk) if assessment is not None else None
 
     def get_ocorrencias(self, cliente):
-        assessment = getattr(cliente, "api_avaliacao_atual", None)
+        assessment = self._current_assessment(cliente)
         if assessment is not None:
             return assessment.ocorrencias
+        revision = getattr(cliente, "api_revisao_atual", None)
+        if revision is not None:
+            return revision.ocorrencias_validacao
         return [
             {
                 "campo": item.campo,
