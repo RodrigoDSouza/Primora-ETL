@@ -154,7 +154,8 @@ class ImportacaoProcessarView(ProcessingErrorsMixin, ImportacaoCommandView):
 
 
 class CargaResultadosPagination(ApiPagination):
-    page_size = 5
+    # Manter o contrato padrão da API: 25 registros por página.
+    page_size = 25
 
 
 class ExecucaoResultadosView(ProcessingErrorsMixin, OwnedReadOnlyMixin, generics.ListAPIView):
