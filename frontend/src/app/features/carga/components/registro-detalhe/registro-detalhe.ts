@@ -59,6 +59,7 @@ export class RegistroDetalhe implements OnChanges {
   expandedOccurrenceKey: string | null = null;
   draftValues: Record<string, string> = {};
   savingOccurrenceKey: string | null = null;
+  pendingRevisionId: string | null = null;
   actionMessage = '';
   actionError = '';
 
@@ -137,11 +138,13 @@ export class RegistroDetalhe implements OnChanges {
       valores: { [occurrence.campo]: value },
     }).subscribe({
       next: (revision) => {
+        this.pendingRevisionId = revision.id;
         this.actionMessage = 'Correção registrada. Revalidando os registros da execução…';
         this.cdr.markForCheck();
         this.cargaService.revalidate(this.executionId, { revisao_id: revision.id }).subscribe({
           next: (result) => {
             this.savingOccurrenceKey = null;
+            this.pendingRevisionId = null;
             this.actionMessage = result.pendentes > 0
               ? 'Revalidação concluída. Confira as pendências que permaneceram.'
               : 'Revalidação concluída com sucesso.';
@@ -154,7 +157,7 @@ export class RegistroDetalhe implements OnChanges {
             this.actionMessage = '';
             this.actionError = this.getErrorMessage(
               error,
-              'A correção foi registrada, mas não foi possível concluir a revalidação. Atualize os dados antes de tentar novamente.',
+              'A correção foi registrada, mas a revalidação não foi concluída. Você pode tentar novamente.',
             );
             this.loadDetail();
             this.cdr.markForCheck();
@@ -170,6 +173,32 @@ export class RegistroDetalhe implements OnChanges {
     });
   }
 
+  retryRevalidation(): void {
+    if (!this.pendingRevisionId || this.savingOccurrenceKey) return;
+    this.savingOccurrenceKey = 'revalidation';
+    this.actionError = '';
+    this.actionMessage = 'Tentando revalidar os registros da execução…';
+    this.cdr.markForCheck();
+
+    this.cargaService.revalidate(this.executionId, { revisao_id: this.pendingRevisionId }).subscribe({
+      next: (result) => {
+        this.savingOccurrenceKey = null;
+        this.pendingRevisionId = null;
+        this.actionMessage = result.pendentes > 0
+          ? 'Revalidação concluída. Confira as pendências que permaneceram.'
+          : 'Revalidação concluída com sucesso.';
+        this.loadDetail();
+        this.updated.emit();
+        this.cdr.markForCheck();
+      },
+      error: (error: unknown) => {
+        this.savingOccurrenceKey = null;
+        this.actionMessage = '';
+        this.actionError = this.getErrorMessage(error, 'Não foi possível concluir a revalidação. Tente novamente.');
+        this.cdr.markForCheck();
+      },
+    });
+  }
   private loadDetail(): void {
     this.isLoading = true;
     this.errorMessage = '';
