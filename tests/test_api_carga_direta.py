@@ -254,6 +254,25 @@ def test_direct_correction_api_rejects_unknown_fields_and_other_owner(
     assert hidden.status_code == 404
 
 
+def test_direct_correction_api_rejects_blank_values(
+    authenticated_client, imported_factory, treatment_row, user
+):
+    document, _ = imported_factory(rows=[treatment_row])
+    execution = process_import(arquivo_id=document.pk, user=user)
+    client = execution.clientes_tratados.get()
+
+    for value in ("", "   ", None):
+        response = authenticated_client.post(
+            correction_endpoint(execution.pk, client.pk),
+            json.dumps({"valores": {"cnpj": value}}),
+            content_type="application/json",
+        )
+        assert response.status_code == 400, response.content
+        assert "vazio" in response.content.decode("utf-8").lower()
+
+    assert RevisaoRegistro.objects.filter(cliente=client).count() == 0
+
+
 def test_direct_revalidation_api_revalidates_latest_revision(
     authenticated_client, imported_factory, treatment_row, user
 ):
