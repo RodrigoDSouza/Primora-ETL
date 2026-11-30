@@ -8,8 +8,8 @@
   <header class="validation-heading">
     <div>
       <span class="eyebrow">IMPORTAÇÕES / CARGA</span>
-      <h1>Tratamento e revisão dos dados</h1>
-      <p>Confira os registros tratados, acompanhe alertas e resolva as pendências que exigem decisão humana.</p>
+      <h1>Tratamento dos dados</h1>
+      <p>Confira os registros tratados, as transformações aplicadas e os alertas identificados.</p>
     </div>
     @if (execution) {
       <span class="validation-status">{{ statusLabel }}</span>
@@ -137,15 +137,10 @@
     <section class="validation-records panel" aria-labelledby="validation-records-title">
       <div class="validation-records-heading">
         <div>
-          <h2 id="validation-records-title">Dados tratados e revisão humana</h2>
-          <p>Consulte os valores originais, as transformações aplicadas e as propostas que aguardam decisão.</p>
+          <h2 id="validation-records-title">Dados tratados</h2>
+          <p>Consulte os valores originais, as transformações aplicadas e os alertas identificados.</p>
         </div>
         <span class="validation-count">{{ resultCount }} registros</span>
-      </div>
-
-      <div class="validation-tabs" role="tablist" aria-label="Visualização dos registros">
-        <button type="button" class="validation-tab" [class.validation-tab-active]="activeTab === 'todos'" role="tab" [attr.aria-selected]="activeTab === 'todos'" (click)="setActiveTab('todos')">Todos os registros <span>{{ resultCount }}</span></button>
-        <button type="button" class="validation-tab" [class.validation-tab-active]="activeTab === 'revisao'" role="tab" [attr.aria-selected]="activeTab === 'revisao'" (click)="setActiveTab('revisao')">Revisão humana <span>{{ reviewRecordsCount }}</span></button>
       </div>
 
       @if (isLoadingResults) {
@@ -219,36 +214,6 @@
                       </article>
                     }
                   </div>
-
-                  @if (record.reviewItems.length > 0) {
-                    <section class="record-review-items" aria-label="Pendências de revisão humana">
-                      <div class="record-review-heading">
-                        <div><strong>Revisão humana</strong><span>{{ record.reviewItems.length }} pendência(s) vinculada(s) a este registro</span></div>
-                        <a class="text-link" [routerLink]="['/importacoes', importId, 'tratamento', 'execucoes', executionId, 'revisao']" [queryParams]="{ resultadoPagina: currentPage }">Abrir fila de revisão</a>
-                      </div>
-                      @for (pending of record.reviewItems; track pending.id) {
-                        <article class="record-review-item">
-                          <div class="record-review-item-heading">
-                            <strong>{{ pending.validacao_origem.mensagem }}</strong>
-                            <span class="review-status" [class.review-status-open]="pending.situacao === 'aberta'">{{ pending.situacao }}</span>
-                          </div>
-                          @for (fieldName of pending.campos; track fieldName) {
-                            <div class="record-review-values">
-                              <div><small>{{ fieldName }} · Original</small><span>{{ pending.valores_anteriores[fieldName] ?? '—' }}</span></div>
-                              <div><small>{{ fieldName }} · Proposto</small><span>{{ pending.valores_propostos[fieldName] ?? '—' }}</span></div>
-                            </div>
-                          }
-                          @if (pending.decisao) {
-                            <div class="record-review-decision">
-                              <strong>Decisão: {{ pending.decisao.resultado }}</strong>
-                              <span>{{ pending.decisao.justificativa }}</span>
-                              <small>{{ pending.decisao.usuario.nome_exibicao }} · {{ pending.decisao.decidido_em | date:'short' }}</small>
-                            </div>
-                          }
-                        </article>
-                      }
-                    </section>
-                  }
 
                   <details class="validation-audit">
                     <summary>Ver alterações automáticas auditadas ({{ record.changes.length }})</summary>
