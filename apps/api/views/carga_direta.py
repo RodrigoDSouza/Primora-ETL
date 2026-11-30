@@ -374,7 +374,6 @@ class RegistroCargaDiretaCorrecaoView(CargaDiretaWriteMixin, APIView):
                 registro_bruto__execucao__arquivo_id=execution.arquivo_id,
             )
         )
-        self.check_object_permissions(request, client)
         serializer = CorrecaoDiretaInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
