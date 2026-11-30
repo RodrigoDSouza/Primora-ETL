@@ -204,3 +204,9 @@
   .registro-occurrence-trigger { align-items: flex-start; }
   .registro-occurrence-side { gap: 5px; }
 }
+
+.registro-retry-row {
+  display: flex;
+  justify-content: flex-end;
+  margin: 10px 0 18px;
+}
