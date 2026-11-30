@@ -25,6 +25,7 @@ export class Carga {
   private readonly cdr = inject(ChangeDetectorRef);
 
   readonly importId = this.route.snapshot.paramMap.get('id') ?? '';
+  readonly pageSize = 25;
   executionId = this.route.snapshot.paramMap.get('executionId') ?? '';
 
   execution: CargaExecution | null = null;
@@ -68,11 +69,11 @@ export class Carga {
   }
 
   get pageStart(): number {
-    return this.resultCount === 0 ? 0 : (this.currentPage - 1) * 25 + 1;
+    return this.resultCount === 0 ? 0 : (this.currentPage - 1) * this.pageSize;
   }
 
   get pageEnd(): number {
-    return Math.min(this.currentPage * 25, this.resultCount);
+    return Math.min(this.currentPage * this.pageSize, this.resultCount);
   }
 
   get canLoadPreviousPage(): boolean {
@@ -92,6 +93,10 @@ export class Carga {
     this.selectedSituation = situation;
     this.currentPage = 1;
     this.loadRecords(1);
+  }
+
+  refreshExecution(): void {
+    if (this.executionId && !this.isLoadingExecution) this.loadExecution();
   }
 
   refreshRecords(): void {
@@ -121,10 +126,6 @@ export class Carga {
     if (cnpj !== null && cnpj !== undefined && cnpj !== '') return `CNPJ: ${cnpj}`;
     if (clientId !== null && clientId !== undefined && clientId !== '') return `ID: ${clientId}`;
     return `Registro ${record.cliente_id}`;
-  }
-
-  trackRecord(_index: number, record: CargaRecord): number {
-    return record.cliente_id;
   }
 
   private restoreLatestExecution(): void {
