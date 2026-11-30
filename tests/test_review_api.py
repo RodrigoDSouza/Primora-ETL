@@ -141,7 +141,7 @@ def test_api_accepts_allowlisted_existing_value_correction_without_changing_audi
     invalid = response_json(
         post(authenticated_client, path, {"valores_propostos": {"cnpj": "11111111111111"}}), 400
     )
-    assert "tecnicamente invÃ¡lido" in str(invalid).lower()
+    assert "tecnicamente inválido" in str(invalid).lower()
     assert not PendenciaRevisao.objects.exists()
 
     body = response_json(
@@ -355,7 +355,7 @@ def test_bad_or_missing_uuid_returns_json_404(authenticated_client, bad_id):
 
 
 @pytest.mark.parametrize(
-    "bad_id", ["invalido", str(uuid.uuid4()), "0", "-1", str(2**63), "99999999"]
+    "bad_id", ["invalido", "3077a0c4-f02a-4779-afc6-35b2eba34583", "0", "-1", str(2**63), "99999999"]
 )
 def test_validation_id_is_positive_bigint_and_scoped(authenticated_client, bad_id):
     response_json(

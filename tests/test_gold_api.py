@@ -315,7 +315,7 @@ def test_other_owner_is_inaccessible_even_with_global_audit(
     assert not EventoAuditoria.objects.filter(operacao="exportacao_gerada").exists()
 
 
-@pytest.mark.parametrize("identifier", ["invalid-uuid", str(uuid4())])
+@pytest.mark.parametrize("identifier", ["invalid-uuid", "37549b05-8e14-4566-ad67-7f3f7e0a179b"])
 def test_invalid_and_missing_executions_are_404(browser, identifier):
     assert browser.get(route(identifier)).status_code == 404
     assert (

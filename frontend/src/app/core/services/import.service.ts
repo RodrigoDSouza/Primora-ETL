@@ -1,6 +1,6 @@
 
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 
 export interface ImportacaoUpload {
@@ -32,6 +32,29 @@ export interface ImportacaoDetalhe {
   mensagem_validacao: string | null;
 }
 
+export interface ImportacaoAlerta {
+  codigo: string;
+  tipo: 'alerta' | 'erro';
+  campo: string;
+  mensagem: string;
+}
+
+export interface ImportacaoAlertaPorLinha {
+  numero_linha: number;
+  status: 'com_alerta';
+  alertas: ImportacaoAlerta[];
+}
+
+export interface ImportacaoValidacao {
+  total_registros: number;
+  registros_com_alertas: number;
+  registros_sem_alertas: number;
+  total_alertas: number;
+  limite_detalhes: number;
+  detalhes_limitados: boolean;
+  alertas_por_linha: ImportacaoAlertaPorLinha[];
+}
+
 export interface ImportacaoPrevia {
   arquivo_id: string;
   status_validacao: string;
@@ -39,6 +62,15 @@ export interface ImportacaoPrevia {
   limite_previa: number;
   colunas: string[];
   registros: Record<string, string | number | boolean | null>[];
+  validacao?: ImportacaoValidacao;
+}
+
+export interface ImportacaoUploadTemporaria extends ImportacaoUpload {
+  access_token: string;
+}
+
+export interface ImportacaoVinculoTemporario extends ImportacaoUpload {
+  vinculada: boolean;
 }
 
 export interface ImportacaoConfirmacao {
@@ -53,6 +85,49 @@ export interface ImportacaoConfirmacao {
 })
 export class ImportService {
   private readonly http = inject(HttpClient);
+
+  uploadTemporario(
+    file: File,
+    delimiter: string,
+    sheetName: string,
+  ): Observable<ImportacaoUploadTemporaria> {
+    const formData = new FormData();
+    formData.append('arquivo', file);
+    formData.append('delimitador', delimiter);
+    formData.append('aba', sheetName);
+
+    return this.http.post<ImportacaoUploadTemporaria>(
+      '/api/v1/importacoes/upload-temporario/',
+      formData,
+    );
+  }
+
+  vincularTemporaria(id: string, accessToken: string): Observable<ImportacaoVinculoTemporario> {
+    return this.http.post<ImportacaoVinculoTemporario>(
+      `/api/v1/importacoes/${id}/vincular-temporaria/`,
+      {},
+      { headers: new HttpHeaders({ 'X-Import-Access': accessToken }) },
+    );
+  }
+
+  prevalidarTemporaria(
+    id: string,
+    aba: string,
+    accessToken: string,
+  ): Observable<ImportacaoUpload> {
+    return this.http.post<ImportacaoUpload>(
+      `/api/v1/importacoes/${id}/prevalidar-temporaria/`,
+      { aba },
+      { headers: new HttpHeaders({ 'X-Import-Access': accessToken }) },
+    );
+  }
+
+  getPreviaTemporaria(id: string, accessToken: string): Observable<ImportacaoPrevia> {
+    return this.http.get<ImportacaoPrevia>(
+      `/api/v1/importacoes/${id}/previa-temporaria/`,
+      { headers: new HttpHeaders({ 'X-Import-Access': accessToken }) },
+    );
+  }
 
   upload(
     file: File,

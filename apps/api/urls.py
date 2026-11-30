@@ -1,5 +1,12 @@
 from django.urls import path
 
+from apps.api.views.carga import ExecucaoCargaResumoView
+from apps.api.views.carga_direta import (
+    ExecucaoCargaDiretaRevalidarView,
+    ExecucaoRegistroCargaDiretaDetailView,
+    ExecucaoRegistrosCargaDiretaView,
+    RegistroCargaDiretaCorrecaoView,
+)
 from apps.api.views.auditoria import (
     AuditEventDetailView,
     AuditEventListView,
@@ -9,10 +16,14 @@ from apps.api.views.auth import CsrfView, LoginView, LogoutView, MeView
 from apps.api.views.execucoes import ExecucaoDetailView, ExecucaoListView
 from apps.api.views.gold import ExecucaoExportView, ExecucaoGoldView
 from apps.api.views.health import HealthView
+from apps.api.views.importacao_claim import ImportacaoVincularTemporariaView
 from apps.api.views.importacao_commands import (
     ImportacaoConfirmarView,
     ImportacaoPrevalidarView,
+    ImportacaoPrevalidarTemporariaView,
+    ImportacaoPreviewTemporariaView,
     ImportacaoPreviewView,
+    ImportacaoUploadTemporarioView,
     ImportacaoUploadView,
 )
 from apps.api.views.importacoes import ImportacaoDetailView, ImportacaoListView
@@ -27,6 +38,31 @@ from apps.api.views.revisao import (
 app_name = "api"
 
 urlpatterns = [
+    path(
+        "execucoes/<str:pk>/carga/revalidar/",
+        ExecucaoCargaDiretaRevalidarView.as_view(),
+        name="execucao-carga-direta-revalidar",
+    ),
+    path(
+        "execucoes/<str:pk>/carga/registros/<int:cliente_id>/correcoes/",
+        RegistroCargaDiretaCorrecaoView.as_view(),
+        name="execucao-carga-registro-direto-correcao",
+    ),
+    path(
+        "execucoes/<str:pk>/carga/registros/<int:cliente_id>/",
+        ExecucaoRegistroCargaDiretaDetailView.as_view(),
+        name="execucao-carga-registro-direto-detail",
+    ),
+    path(
+        "execucoes/<str:pk>/carga/registros/",
+        ExecucaoRegistrosCargaDiretaView.as_view(),
+        name="execucao-carga-registros-diretos",
+    ),
+    path(
+        "execucoes/<str:pk>/carga/resumo/",
+        ExecucaoCargaResumoView.as_view(),
+        name="execucao-carga-resumo",
+    ),
     path("execucoes/<str:pk>/gold/", ExecucaoGoldView.as_view(), name="execucao-gold"),
     path(
         "execucoes/<str:pk>/exportacoes/", ExecucaoExportView.as_view(), name="execucao-exportacoes"
@@ -57,6 +93,26 @@ urlpatterns = [
         "importacoes/upload/",
         ImportacaoUploadView.as_view(),
         name="importacao-upload",
+    ),
+    path(
+        "importacoes/<str:pk>/vincular-temporaria/",
+        ImportacaoVincularTemporariaView.as_view(),
+        name="importacao-vincular-temporaria",
+    ),
+    path(
+        "importacoes/upload-temporario/",
+        ImportacaoUploadTemporarioView.as_view(),
+        name="importacao-upload-temporario",
+    ),
+    path(
+        "importacoes/<str:pk>/prevalidar-temporaria/",
+        ImportacaoPrevalidarTemporariaView.as_view(),
+        name="importacao-prevalidar-temporaria",
+    ),
+    path(
+        "importacoes/<str:pk>/previa-temporaria/",
+        ImportacaoPreviewTemporariaView.as_view(),
+        name="importacao-previa-temporaria",
     ),
     path(
         "importacoes/<str:pk>/prevalidar/",

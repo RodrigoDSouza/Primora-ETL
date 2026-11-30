@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { ImportService } from '../../core/services/import.service';
+import { LoadService } from '../../core/services/load.service';
 import { ProcessingService, ProcessingValidation } from '../../core/services/processing.service';
 import { ReviewService } from '../../core/services/review.service';
 import { Processing } from './processing';
@@ -21,6 +22,7 @@ describe('Processing review integration', () => {
   let reviewService: { createProposal: ReturnType<typeof vi.fn> };
   let processingService: { getResults: ReturnType<typeof vi.fn>; getExecutions: ReturnType<typeof vi.fn>; reprocess: ReturnType<typeof vi.fn> };
   let router: { navigate: ReturnType<typeof vi.fn> };
+  let loadService: { getSummary: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     reviewService = { createProposal: vi.fn().mockReturnValue(of({ id: 'pending-id' })) };
@@ -43,6 +45,15 @@ describe('Processing review integration', () => {
       reprocess: vi.fn().mockReturnValue(of(execution)),
     };
     router = { navigate: vi.fn().mockResolvedValue(true) };
+    loadService = {
+      getSummary: vi.fn().mockReturnValue(of({
+        execucao_id: execution.id,
+        status_execucao: 'concluido_com_alertas',
+        dados_tratados: { total: 1 },
+        alertas: { ocorrencias: 1, registros_afetados: 1, erros: { ocorrencias: 0, registros_afetados: 0 } },
+        pendencias: { total: 1, abertas: 1, aprovadas: 0, rejeitadas: 0 },
+      })),
+    };
     TestBed.configureTestingModule({
       imports: [Processing],
       providers: [
@@ -56,6 +67,7 @@ describe('Processing review integration', () => {
         },
         { provide: ProcessingService, useValue: processingService },
         { provide: ReviewService, useValue: reviewService },
+        { provide: LoadService, useValue: loadService },
         { provide: Router, useValue: router },
       ],
     });
@@ -73,6 +85,28 @@ describe('Processing review integration', () => {
       metricas: {},
       erro: null,
     };
+  });
+
+  it('loads the Carga summary for the execution restored from the route', () => {
+    expect(loadService.getSummary).toHaveBeenCalledTimes(1);
+    expect(loadService.getSummary).toHaveBeenCalledWith(component.executionId);
+    expect(component.loadSummary?.dados_tratados.total).toBe(1);
+    expect(component.loadSummary?.pendencias.abertas).toBe(1);
+  });
+
+  it('filters the current results to records with human-review items', () => {
+    component.records = [
+      { line: 1, reviewItems: [], hasAttention: false } as never,
+      { line: 2, reviewItems: [{ id: 'pending-1' }] as never[], hasAttention: true } as never,
+    ];
+    expect(component.visibleRecords).toHaveLength(2);
+    expect(component.reviewRecordsCount).toBe(1);
+
+    component.expandedRecordLine = 2;
+    component.setActiveTab('revisao');
+    expect(component.visibleRecords).toHaveLength(1);
+    expect(component.visibleRecords[0].line).toBe(2);
+    expect(component.expandedRecordLine).toBeNull();
   });
 
   it('expands and collapses one record at a time', () => {

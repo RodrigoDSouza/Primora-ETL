@@ -140,6 +140,28 @@ def test_formats_export_effective_gold_and_persist_receipt(gold_factory, user, f
     assert execution.arquivo.arquivo.name not in json.dumps(event.metadados)
 
 
+
+
+@pytest.mark.parametrize("format", FORMATS)
+def test_all_export_formats_use_directly_corrected_gold_values(
+    gold_factory, user, format
+):
+    execution = gold_factory()
+    client = execution.clientes_tratados.get()
+    fixtures.correct_and_validate(
+        execution, client, user, {"email": "exportado@example.com"}
+    )
+    projection = project_gold(execucao_id=execution.pk, user=user)
+
+    result = generate(
+        execution, user, format, reference=projection["referencia"]
+    )
+
+    exported = records(result, format)
+    assert len(exported) == 1
+    assert exported[0]["email"] == "exportado@example.com"
+
+
 @pytest.mark.parametrize("format", FORMATS)
 def test_eligibility_selection_is_explicit_and_exclusions_are_counted(
     gold_factory, gold_row, user, format

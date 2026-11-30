@@ -4,9 +4,7 @@ import { Router } from '@angular/router';
 import { ActivatedRoute } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ImportService } from '../../core/services/import.service';
-import { AuthService } from '../../core/services/auth.service';
 import { PendingUpload, PendingUploadService } from '../../core/services/pending-upload.service';
-import { LocalFilePreviewService } from '../../core/services/local-file-preview.service';
 
 @Component({
   selector: 'app-upload',
@@ -17,7 +15,6 @@ export class Upload implements OnInit {
   isUploading = false;
   isPreparingUpload = false;
   isPendingUpload = false;
-  isReadingFile = false;
   isDragOver = false;
   apiError = '';
   fileError = '';
@@ -27,7 +24,6 @@ export class Upload implements OnInit {
   sheetName = '';
   selectedFile: File | null = null;
   importName = '';
-  private readRevision = 0;
 
   readonly maxFileSize = 10 * 1024 * 1024;
   readonly requiredColumns = [
@@ -39,37 +35,21 @@ export class Upload implements OnInit {
     private readonly router: Router,
     private readonly route: ActivatedRoute,
     private readonly importService: ImportService,
-    private readonly authService: AuthService,
     private readonly pendingUpload: PendingUploadService,
-    private readonly filePreviewService: LocalFilePreviewService,
     private readonly cdr: ChangeDetectorRef,
   ) {}
 
   ngOnInit(): void {
-    if (this.route.snapshot.queryParamMap.get('aviso') === 'previa-ausente') {
+    const aviso = this.route.snapshot.queryParamMap.get('aviso');
+    if (aviso === 'previa-ausente') {
       this.feedback = 'A prévia não está mais disponível nesta sessão do navegador. Selecione o arquivo para gerar uma nova.';
+    } else if (aviso === 'importacao-ja-enviada') {
+      this.feedback = 'Esta importação já foi enviada. Para iniciar outro processo, selecione um novo arquivo.';
     }
     const pending = this.pendingUpload.get();
     if (pending) {
       this.restoreSelection(pending, true);
-      this.isPreparingUpload = true;
-      this.authService.checkSession().subscribe({
-        next: (authenticated) => {
-          this.isPreparingUpload = false;
-          if (authenticated) this.startUpload(pending);
-          else {
-            this.feedback = 'Entre para continuar o envio oficial do arquivo preservado.';
-            this.cdr.markForCheck();
-            this.navigateToLogin();
-          }
-          this.cdr.markForCheck();
-        },
-        error: () => {
-          this.isPreparingUpload = false;
-          this.apiError = 'NÃ£o foi possÃ­vel confirmar sua sessÃ£o. O arquivo foi preservado; tente novamente.';
-          this.cdr.markForCheck();
-        },
-      });
+      this.startUpload(pending);
       return;
     }
 
@@ -118,7 +98,6 @@ export class Upload implements OnInit {
     this.apiError = '';
     this.sheetNames = [];
     this.sheetName = '';
-    this.readRevision += 1;
 
     if (!this.selectedFile) {
       this.pendingUpload.clearSelection();
@@ -140,7 +119,6 @@ export class Upload implements OnInit {
     }
 
     this.persistSelection();
-    if (['xls', 'xlsx'].includes(extension)) this.inspectSheets(this.selectedFile);
   }
 
   onDelimiterChange(): void {
@@ -152,29 +130,23 @@ export class Upload implements OnInit {
     this.persistSelection();
   }
 
-  async viewPreview(): Promise<void> {
-    this.feedback = '';
-    this.apiError = '';
-    const file = this.selectedFile;
-    if (!file || this.fileError || this.isReadingFile || this.isPendingUpload) return;
-    this.isReadingFile = true;
-    this.cdr.markForCheck();
-    try {
-      const preview = await this.filePreviewService.read(file, this.delimiter, this.sheetName);
-      this.pendingUpload.saveSelection({ file, delimiter: this.delimiter, sheetName: this.sheetName });
-      this.pendingUpload.saveLocalPreview(preview);
-      await this.router.navigateByUrl('/importacoes/previa');
-    } catch (error: unknown) {
-      this.fileError = error instanceof Error ? error.message : 'NÃ£o foi possÃ­vel ler o arquivo localmente.';
-    } finally {
-      this.isReadingFile = false;
-      this.cdr.markForCheck();
+  startOfficialUpload(): void {
+    if (!this.selectedFile || this.fileError || this.isUploading || this.isPreparingUpload) return;
+    const draft: PendingUpload = {
+      file: this.selectedFile,
+      delimiter: this.delimiter,
+      sheetName: this.sheetName,
+    };
+    if (!this.pendingUpload.save(draft)) {
+      this.apiError = 'Não foi possível preparar o envio. Tente novamente.';
+      return;
     }
+    this.startUpload(draft);
   }
 
   retryOfficialUpload(): void {
     const pending = this.pendingUpload.get();
-    if (pending && !this.isUploading && !this.isPreparingUpload) this.checkSessionAndUpload(pending);
+    if (pending && !this.isUploading && !this.isPreparingUpload) this.startUpload(pending);
   }
 
   cancelPendingUpload(fileInput: HTMLInputElement): void {
@@ -191,31 +163,11 @@ export class Upload implements OnInit {
     this.cdr.markForCheck();
   }
 
-  private checkSessionAndUpload(draft: PendingUpload): void {
-    this.isPreparingUpload = true;
-    this.authService.checkSession().subscribe({
-      next: (authenticated) => {
-        this.isPreparingUpload = false;
-        if (authenticated) this.startUpload(draft);
-        else {
-          this.cdr.markForCheck();
-          this.navigateToLogin();
-        }
-      },
-      error: () => {
-        this.isPreparingUpload = false;
-        this.apiError = 'NÃ£o foi possÃ­vel confirmar sua sessÃ£o. O arquivo foi preservado; tente novamente.';
-        this.cdr.markForCheck();
-      },
-    });
-  }
-
   private restoreSelection(draft: PendingUpload, pending: boolean): void {
     this.selectedFile = draft.file;
     this.delimiter = draft.delimiter;
     this.sheetName = draft.sheetName;
     this.isPendingUpload = pending;
-    if (pending) this.inspectSheets(draft.file);
     this.cdr.markForCheck();
   }
 
@@ -229,27 +181,6 @@ export class Upload implements OnInit {
     }
   }
 
-  private inspectSheets(file: File): void {
-    const revision = ++this.readRevision;
-    this.isReadingFile = true;
-    this.filePreviewService.inspectSheetNames(file).then(
-      (sheets) => {
-        if (revision !== this.readRevision) return;
-        this.sheetNames = sheets;
-        if (!sheets.includes(this.sheetName)) this.sheetName = sheets[0] ?? '';
-        this.persistSelection();
-        this.isReadingFile = false;
-        this.cdr.markForCheck();
-      },
-      (error: unknown) => {
-        if (revision !== this.readRevision) return;
-        this.fileError = error instanceof Error ? error.message : 'NÃ£o foi possÃ­vel verificar as abas.';
-        this.isReadingFile = false;
-        this.cdr.markForCheck();
-      },
-    );
-  }
-
   private startUpload(draft: PendingUpload): void {
     if (!this.pendingUpload.beginUpload()) {
       this.feedback = 'O envio deste arquivo jÃ¡ estÃ¡ em andamento.';
@@ -261,8 +192,21 @@ export class Upload implements OnInit {
     this.apiError = '';
     this.cdr.markForCheck();
 
-    this.importService.upload(draft.file, draft.delimiter, draft.sheetName).subscribe({
+    this.importService.uploadTemporario(draft.file, draft.delimiter, draft.sheetName).subscribe({
       next: (response) => {
+        this.pendingUpload.saveTemporaryImport({
+          id: response.id,
+          accessToken: response.access_token,
+          nome_original: response.nome_original,
+          formato: response.formato,
+          tamanho_bytes: response.tamanho_bytes,
+          status_validacao: response.status_validacao,
+          mensagem_validacao: response.mensagem_validacao,
+          colunas: response.colunas,
+          total_linhas: response.total_linhas,
+          abas: response.abas,
+          aba_selecionada: response.aba_selecionada,
+        });
         this.pendingUpload.complete();
         this.isUploading = false;
         this.isPendingUpload = false;
@@ -281,44 +225,11 @@ export class Upload implements OnInit {
       },
       error: (error: unknown) => {
         this.isUploading = false;
-        if (error instanceof HttpErrorResponse && (error.status === 401 || error.status === 403)) {
-          this.confirmSessionAfterRejection(error);
-          return;
-        }
         this.pendingUpload.finishUpload();
         this.apiError = this.getUploadErrorMessage(error);
         this.cdr.markForCheck();
       },
     });
-  }
-
-  private confirmSessionAfterRejection(uploadError: unknown): void {
-    this.isPreparingUpload = true;
-    this.authService.refreshSession().subscribe({
-      next: (authenticated) => {
-        this.isPreparingUpload = false;
-        this.pendingUpload.finishUpload();
-        if (!authenticated) {
-          this.feedback = 'Sua sessÃ£o expirou. O arquivo foi preservado para continuar apÃ³s o login.';
-          this.cdr.markForCheck();
-          this.navigateToLogin();
-          return;
-        }
-        this.apiError = this.getUploadErrorMessage(uploadError);
-        this.feedback = 'A sessÃ£o continua ativa. A API recusou o envio; revise a mensagem antes de tentar novamente.';
-        this.cdr.markForCheck();
-      },
-      error: () => {
-        this.isPreparingUpload = false;
-        this.pendingUpload.finishUpload();
-        this.apiError = 'NÃ£o foi possÃ­vel confirmar sua sessÃ£o apÃ³s a recusa. O arquivo foi preservado; tente novamente.';
-        this.cdr.markForCheck();
-      },
-    });
-  }
-
-  private navigateToLogin(): void {
-    void this.router.navigate(['/entrar'], { queryParams: { returnUrl: '/importacoes/nova' } });
   }
 
   private getUploadErrorMessage(error: unknown): string {

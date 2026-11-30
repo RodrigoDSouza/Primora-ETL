@@ -16,6 +16,7 @@ from django.test.utils import CaptureQueriesContext
 from apps.etl.models import (
     AlteracaoAuditada,
     ArquivoImportado,
+    AvaliacaoRegistro,
     ClienteTratado,
     ConsultaCEP,
     DecisaoRevisao,
@@ -26,6 +27,8 @@ from apps.etl.models import (
     ResultadoValidacao,
 )
 from apps.etl.services import gold
+from apps.etl.services.direct_corrections import registrar_correcao_direta
+from apps.etl.services.direct_validation import revalidar_lote_correcao_direta
 from apps.etl.services.gold import project_gold
 from apps.etl.services.imports import confirm_import, receive_upload
 from apps.etl.services.processing import process_import
@@ -629,6 +632,99 @@ def test_approval_requires_compatible_postal_evidence(pending_factory, user, cor
     assert not record["elegivel"]
     assert record["valores_efetivos"]["bairro_informado"] == "Bairro informado"
     assert {"GOLD_DECISAO_INAPLICAVEL", "GOLD_EVIDENCIA_POSTAL_INVALIDA"} <= codes(record)
+
+
+
+
+def correct_and_validate(execution, client, user, values):
+    revision = registrar_correcao_direta(
+        cliente_id=client.pk, user=user, valores=values
+    )
+    result = revalidar_lote_correcao_direta(
+        execucao_id=execution.pk, user=user, revisao_id=revision.pk
+    )
+    return revision, result
+
+
+def test_gold_uses_revalidated_direct_values_without_mutating_etl_snapshot(
+    gold_factory, user
+):
+    execution = gold_factory()
+    client = execution.clientes_tratados.get()
+    snapshot_email = client.email
+    revision, validation = correct_and_validate(
+        execution, client, user, {"email": "revisado@example.com"}
+    )
+
+    projection = run(execution, user)
+    record = projection["registros"][0]
+
+    client.refresh_from_db()
+    assessment = AvaliacaoRegistro.objects.get(
+        lote_id=validation["lote_id"], cliente=client
+    )
+    assert assessment.revisao_id == revision.pk
+    assert record["valores_snapshot"]["email"] == snapshot_email
+    assert record["valores_efetivos"]["email"] == "revisado@example.com"
+    assert record["revisao_direta_id"] == str(revision.pk)
+    assert record["avaliacao_direta_id"] == str(assessment.pk)
+    assert client.email == snapshot_email
+    assert projection["referencia"]["versao_politica"] == "gold.2"
+
+
+def test_gold_refuses_direct_correction_without_matching_assessment(gold_factory, user):
+    execution = gold_factory()
+    client = execution.clientes_tratados.get()
+    registrar_correcao_direta(
+        cliente_id=client.pk, user=user, valores={"email": "novo@example.com"}
+    )
+
+    with pytest.raises(ValidationError, match="sem avaliação correspondente"):
+        run(execution, user)
+
+
+def test_gold_refuses_assessment_for_older_direct_revision(gold_factory, user):
+    execution = gold_factory()
+    client = execution.clientes_tratados.get()
+    first, _ = correct_and_validate(
+        execution, client, user, {"email": "primeiro@example.com"}
+    )
+    registrar_correcao_direta(
+        cliente_id=client.pk, user=user, valores={"email": "segundo@example.com"}
+    )
+
+    with pytest.raises(ValidationError, match="sem avaliação correspondente"):
+        run(execution, user)
+
+
+def test_gold_reference_replays_previous_direct_assessment(
+    gold_factory, user
+):
+    execution = gold_factory()
+    client = execution.clientes_tratados.get()
+    correct_and_validate(execution, client, user, {"email": "primeiro@example.com"})
+    first = run(execution, user)
+    correct_and_validate(execution, client, user, {"email": "segundo@example.com"})
+
+    replay = run(execution, user, referencia=first["referencia"])
+    current = run(execution, user)
+    assert replay == first
+    assert current["registros"][0]["valores_efetivos"]["email"] == "segundo@example.com"
+
+
+def test_direct_correction_overrides_legacy_decision_only_for_changed_fields(
+    gold_factory, gold_row, user
+):
+    execution = gold_factory(rows=[{**gold_row, "cnpj": None}])
+    pending = propose(execution, user, "CNPJ_AUSENTE", "cnpj", "12ABC34501DE35")
+    decision = decide(pending, user)
+    client = execution.clientes_tratados.get()
+    correct_and_validate(execution, client, user, {"razao_social": "Razão revisada"})
+
+    record = run(execution, user)["registros"][0]
+    assert record["valores_efetivos"]["razao_social"] == "Razão revisada"
+    assert record["valores_efetivos"]["cnpj"] == "12ABC34501DE35"
+    assert record["decisoes_aplicadas"] == [str(decision.pk)]
 
 
 @pytest.mark.django_db(transaction=True)

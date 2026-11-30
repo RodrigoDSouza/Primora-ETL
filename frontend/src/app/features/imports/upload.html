@@ -2,7 +2,7 @@
   <div class="page-heading extraction-page-heading">
     <span class="eyebrow">IMPORTAÇÕES / NOVA</span>
     <h1>Nova importação</h1>
-    <p>Envie um arquivo e confira os dados antes de confirmar a entrada no sistema.</p>
+    <p>Envie o arquivo para validação oficial antes de confirmar a entrada no sistema.</p>
   </div>
 
   <ol class="etl-stepper" aria-label="Etapas do fluxo ETL">
@@ -76,7 +76,7 @@
               <span class="extraction-dropzone-formats">CSV, XLS, XLSX ou JSON · até 10 MiB</span>
             </label>
           }
-          <p class="field-help" id="arquivo-ajuda">O arquivo original será preservado. Você poderá conferir os dados antes de confirmar a importação.</p>
+          <p class="field-help" id="arquivo-ajuda">O arquivo original será preservado. Os dados serão apresentados na etapa de validação.</p>
           @if (selectedFile) {
             <p class="field-help selected-file" aria-live="polite">
               Arquivo selecionado: <strong>{{ selectedFile.name }}</strong> · {{ selectedFileSize }}
@@ -118,28 +118,8 @@
             </div>
           }
 
-          @if (sheetNames.length > 1) {
-            <div class="form-field extraction-sheet-field">
-              <label for="aba">Aba da planilha</label>
-              <select
-                id="aba"
-                name="aba"
-                class="form-select"
-                [(ngModel)]="sheetName"
-                (ngModelChange)="onSheetChange($event)"
-                [disabled]="isReadingFile || isPendingUpload"
-              >
-                @for (sheet of sheetNames; track sheet) {
-                  <option [value]="sheet">{{ sheet }}</option>
-                }
-              </select>
-            </div>
-          }
-        </div>
 
-        @if (isReadingFile) {
-          <div class="notice notice-info" role="status" aria-live="polite">Lendo informações do arquivo localmente…</div>
-        }
+        </div>
 
         @if (isPendingUpload) {
           <div class="notice notice-info" role="status">O envio oficial está pendente. O arquivo e as opções foram preservados.</div>
@@ -158,11 +138,13 @@
               </button>
             </div>
           } @else {
-            <button type="button" class="button button-primary" [disabled]="!selectedFile || !!fileError || isReadingFile" (click)="viewPreview()">
-              Enviar e validar arquivo <span aria-hidden="true">→</span>
+            <button type="button" class="button button-primary" [disabled]="!selectedFile || !!fileError || isUploading || isPreparingUpload" (click)="startOfficialUpload()">
+              @if (isPreparingUpload) { Verificando sessão… }
+              @else if (isUploading) { Enviando… }
+              @else { Enviar para validação oficial <span aria-hidden="true">→</span> }
             </button>
           }
-          <span class="extraction-confirmation-note">Nada é gravado antes da sua confirmação.</span>
+          <span class="extraction-confirmation-note">O arquivo será analisado pelo Django após o envio.</span>
         </div>
       </form>
 

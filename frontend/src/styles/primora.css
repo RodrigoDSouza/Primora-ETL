@@ -526,3 +526,46 @@ body{background:var(--flow-bg);color:var(--flow-fg);font-family:"Plus Jakarta Sa
  .validation-pagination{flex-wrap:wrap}
  .validation-pagination .button{flex:1}
 }
+
+
+/* Extração — separar visualmente as ações da conferência local. */
+.extraction-workspace .extraction-form-footer{
+  position:relative;
+  z-index:1;
+  margin-bottom:24px;
+  padding-bottom:2px;
+}
+.extraction-workspace .local-preview-inline{
+  position:relative;
+  margin-top:0;
+  clear:both;
+}
+.extraction-workspace .extraction-form-footer .import-selection-actions{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:10px;
+}
+.extraction-workspace .extraction-form-footer .button-primary{
+  min-width:210px;
+}
+@media(max-width:700px){
+  .extraction-workspace .extraction-form-footer .button-primary{
+    min-width:0;
+  }
+}
+
+
+/* Validação temporária — cartões expansíveis e paginação da amostra. */
+.validation-alert-list{display:grid;gap:7px;padding:14px 0 2px}
+.validation-record-detail .validation-fields-grid{padding-top:14px}
+.validation-field-issue{border-color:#e5c18d;background:#fffaf2}
+.validation-pagination-actions{display:flex;align-items:center;gap:10px}
+.validation-pagination-actions>span{min-width:104px;text-align:center;color:var(--muted);font-size:.7rem}
+.validation-pagination-actions .button{min-height:34px;padding:7px 12px;font-size:.7rem}
+@media(max-width:560px){
+ .validation-pagination{align-items:stretch;flex-direction:column}
+ .validation-pagination-actions{justify-content:space-between;gap:7px}
+ .validation-pagination-actions .button{flex:1}
+ .validation-pagination-actions>span{min-width:95px}
+}

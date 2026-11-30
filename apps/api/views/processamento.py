@@ -5,13 +5,14 @@ from uuid import UUID
 
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.db import DatabaseError, transaction
-from django.db.models import F, Prefetch
+from django.db.models import Exists, F, OuterRef, Prefetch, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
 from rest_framework.exceptions import APIException, NotFound, ValidationError
 from rest_framework.response import Response
 
+from apps.api.pagination import ApiPagination
 from apps.api.parsers import StrictJSONParser
 from apps.api.serializers.processamento import (
     ProcessamentoInputSerializer,
@@ -25,6 +26,7 @@ from apps.etl.models import (
     ClienteTratado,
     EventoAuditoria,
     ExecucaoETL,
+    PendenciaRevisao,
     RegistroBruto,
     ResultadoValidacao,
 )
@@ -151,8 +153,14 @@ class ImportacaoProcessarView(ProcessingErrorsMixin, ImportacaoCommandView):
         return execution_response(execution)
 
 
+class CargaResultadosPagination(ApiPagination):
+    # Manter o contrato padrão da API: 25 registros por página.
+    page_size = 25
+
+
 class ExecucaoResultadosView(ProcessingErrorsMixin, OwnedReadOnlyMixin, generics.ListAPIView):
     serializer_class = RegistroResultadoSerializer
+    pagination_class = CargaResultadosPagination
 
     def list(self, request, *args, **kwargs):
         try:
@@ -174,10 +182,29 @@ class ExecucaoResultadosView(ProcessingErrorsMixin, OwnedReadOnlyMixin, generics
         )
         # Conferir também os vínculos: escritas privilegiadas incoerentes não
         # podem expor registros de outro proprietário ou snapshot.
+        pending_items = PendenciaRevisao.objects.filter(
+            execucao=execution,
+            execucao__arquivo__usuario=request.user,
+            cliente__execucao_id=F("execucao_id"),
+            cliente__registro_bruto_id=F("registro_bruto_id"),
+            validacao_origem__cliente_id=F("cliente_id"),
+            validacao_origem__execucao_id=F("execucao_id"),
+            registro_bruto__execucao_id=F("execucao__execucao_origem_id"),
+            registro_bruto__execucao__arquivo_id=F("execucao__arquivo_id"),
+        ).filter(
+            Q(consulta_cep__isnull=True) | Q(consulta_cep__execucao_id=F("execucao_id"))
+        ).select_related(
+            "execucao__arquivo",
+            "validacao_origem",
+            "proposta_por",
+            "decisao__usuario",
+        ).order_by("criado_em", "pk")
         clients = ClienteTratado.objects.filter(
             execucao=execution,
             registro_bruto__execucao_id=source_id,
             registro_bruto__execucao__arquivo_id=execution.arquivo_id,
+        ).annotate(
+            api_has_pendencias=Exists(pending_items.filter(cliente_id=OuterRef("pk")))
         ).prefetch_related(
             Prefetch(
                 "alteracoes",
@@ -199,6 +226,20 @@ class ExecucaoResultadosView(ProcessingErrorsMixin, OwnedReadOnlyMixin, generics
             )
         )
         page = self.paginate_queryset(records)
+        page_clients = [
+            client
+            for raw in page
+            for client in raw.api_tratados
+        ]
+        clients_with_pending = [
+            client.pk for client in page_clients if client.api_has_pendencias
+        ]
+        pending_by_client = {}
+        if clients_with_pending:
+            for pending in pending_items.filter(cliente_id__in=clients_with_pending):
+                pending_by_client.setdefault(pending.cliente_id, []).append(pending)
+        for client in page_clients:
+            client.api_pendencias = pending_by_client.get(client.pk, [])
         response = self.get_paginated_response(self.get_serializer(page, many=True).data)
         response.data["execucao"] = ResultadoExecucaoSerializer(execution).data
         return response

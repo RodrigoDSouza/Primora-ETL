@@ -9,43 +9,44 @@ describe('PendingUploadService', () => {
     service = TestBed.inject(PendingUploadService);
   });
 
-  it('keeps the file and options in memory until explicit clear', () => {
+  it('keeps the selected file and options in memory until cleared', () => {
     const file = new File(['rows'], 'clients.csv', { type: 'text/csv' });
-    expect(service.save({ file, delimiter: ',', sheetName: 'Clientes' })).toBe(true);
-    expect(service.get()).toEqual({ file, delimiter: ',', sheetName: 'Clientes' });
-    expect(service.hasPendingUpload()).toBe(true);
+    const selection = { file, delimiter: ',', sheetName: '' };
 
-    service.clear();
-    expect(service.get()).toBeNull();
-    expect(service.hasPendingUpload()).toBe(false);
+    service.saveSelection(selection);
+
+    expect(service.getSelection()).toEqual(selection);
+    service.clearSelection();
     expect(service.getSelection()).toBeNull();
-    expect(service.getLocalPreview()).toBeNull();
   });
 
-  it('clears the upload ticket while preserving the selected file and local preview for the next stage', () => {
+  it('completes the temporary upload while preserving the selection for the validation stage', () => {
     const file = new File(['10'], 'clients.csv', { type: 'text/csv' });
-    const preview = {
-      columns: ['id_cliente'],
-      rows: [['10']],
-      recordCount: 1,
-      sampleRows: [['10']],
-      sheetNames: [],
-      selectedSheet: '',
-      missingRequiredColumns: [],
-      emptyFieldCount: 0,
-    };
     const selection = { file, delimiter: ';', sheetName: '' };
+    service.save(selection);
 
-    expect(service.save(selection)).toBe(true);
-    service.saveLocalPreview(preview);
+    expect(service.get()).toEqual(selection);
     expect(service.beginUpload()).toBe(true);
 
+    service.saveTemporaryImport({
+      id: 'temporary-id',
+      accessToken: 'one-time-secret',
+      nome_original: 'clients.csv',
+      formato: 'csv',
+      tamanho_bytes: file.size,
+      status_validacao: 'pendente',
+      mensagem_validacao: null,
+      colunas: ['id_cliente'],
+      total_linhas: 1,
+      abas: [],
+      aba_selecionada: '',
+    });
     service.complete();
 
     expect(service.get()).toBeNull();
     expect(service.hasPendingUpload()).toBe(false);
     expect(service.getSelection()?.file).toBe(file);
-    expect(service.getLocalPreview()).toBe(preview);
+    expect(service.getTemporaryImport('temporary-id')?.accessToken).toBe('one-time-secret');
     expect(service.beginUpload()).toBe(true);
   });
 
@@ -53,7 +54,7 @@ describe('PendingUploadService', () => {
     const first = new File(['first'], 'first.csv', { type: 'text/csv' });
     const second = new File(['second'], 'second.csv', { type: 'text/csv' });
     expect(service.save({ file: first, delimiter: ';', sheetName: '' })).toBe(true);
-    expect(service.save({ file: second, delimiter: ',', sheetName: 'Other' })).toBe(false);
+    expect(service.save({ file: second, delimiter: ',', sheetName: '' })).toBe(false);
 
     expect(service.beginUpload()).toBe(true);
     expect(service.beginUpload()).toBe(false);

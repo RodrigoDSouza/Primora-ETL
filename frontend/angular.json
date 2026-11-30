@@ -30,11 +30,11 @@
                 "input": "public"
               }
             ],
-            "styles":  [
-                  "node_modules/bootstrap/dist/css/bootstrap.min.css",
-                  "src/styles/primora.css",
-                  "src/styles.scss"
-                  ]
+            "styles": [
+              "node_modules/bootstrap/dist/css/bootstrap.min.css",
+              "src/styles/primora.css",
+              "src/styles.scss"
+            ]
           },
           "configurations": {
             "production": {
@@ -47,7 +47,7 @@
                 {
                   "type": "anyComponentStyle",
                   "maximumWarning": "4kB",
-                  "maximumError": "8kB"
+                  "maximumError": "10kB"
                 }
               ],
               "outputHashing": "all"

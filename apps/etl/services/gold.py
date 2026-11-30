@@ -22,6 +22,8 @@ from apps.etl.models import (
     ExecucaoETL,
     PendenciaRevisao,
     ResultadoValidacao,
+    RevisaoRegistro,
+    AvaliacaoRegistro,
 )
 
 from . import cep_enrichment, normalization, review
@@ -29,7 +31,7 @@ from .audit import operation_context
 from .cep import Address, Attempt
 from .cep.lookup import LookupResult
 
-POLICY_VERSION = "gold.1"
+POLICY_VERSION = "gold.2"
 LOCAL_VERSION = "2.0.1"
 REVIEW_VERSION = "5a.1"
 POSTAL_VERSION = "3a.1+local2.0.1"
@@ -87,6 +89,8 @@ REFERENCE_KEYS = frozenset(
         "versao_revisao",
         "pendencias_ids",
         "decisoes_ids",
+        "revisoes_diretas_ids",
+        "avaliacao_lote_id",
         "sha256_base",
         "sha256_revisoes",
         "dependencias",
@@ -219,11 +223,64 @@ def _capture(execucao_id, user):
     pending_map = {item.pk: item for item in pendings}
     for item in decisions:
         item.pendencia = pending_map[item.pendencia_id]
+    # Revisões diretas são capturadas depois dos locks de ClienteTratado, na
+    # mesma ordem usada pelos comandos de correção e revalidação.
+    direct_revisions = list(
+        RevisaoRegistro.objects.filter(execucao=execution, cliente_id__in=ids)
+        .select_related("evento")
+        .order_by("cliente_id", "versao", "criado_em", "pk")
+    )
+    if any(
+        item.usuario_id != execution.arquivo.usuario_id
+        or item.execucao_id != execution.pk
+        or item.cliente_id not in client_map
+        or item.evento.execucao_id != execution.pk
+        or item.evento.registro_id != str(item.cliente_id)
+        or item.evento.operacao != "correcao_manual"
+        or item.evento.resultado != "sucesso"
+        or item.evento.codigo_regra != "REVISAO_DIRETA"
+        for item in direct_revisions
+    ):
+        raise ValidationError("Evidências de correção direta incompatíveis com a execução.")
+    # Uma avaliação direta só pode existir como parte de um lote iniciado
+    # por ao menos uma revisão direta. Sem revisões, não há lote válido a
+    # capturar e evitamos uma consulta que necessariamente retornaria vazio.
+    direct_assessments = (
+        list(
+            AvaliacaoRegistro.objects.filter(execucao=execution)
+            .select_related("revisao")
+            .order_by("criado_em", "lote_id", "cliente_id")
+        )
+        if direct_revisions
+        else []
+    )
+    if any(
+        item.execucao_id != execution.pk
+        or item.cliente_id not in client_map
+        or item.revisao_id is not None and (
+            item.revisao.execucao_id != execution.pk
+            or item.revisao.cliente_id != item.cliente_id
+        )
+        or item.situacao not in AvaliacaoRegistro.Situacao.values
+        or not isinstance(item.valores_efetivos, dict)
+        or not isinstance(item.ocorrencias, list)
+        or any(
+            not isinstance(issue, dict)
+            or not {"campo", "codigo", "severidade", "mensagem"}.issubset(issue)
+            or issue["severidade"] not in {"erro", "alerta"}
+            for issue in item.ocorrencias
+        )
+        for item in direct_assessments
+    ):
+        raise ValidationError("Avaliação da revisão direta incompatível com a execução.")
     clients.sort(key=lambda item: (item.registro_bruto.numero_linha, item.pk))
-    return execution, clients, validations, pendings, decisions
+    return execution, clients, validations, pendings, decisions, direct_revisions, direct_assessments
 
 
-def _reference(execution, clients, validations, pendings, decisions, reference):
+def _reference(
+    execution, clients, validations, pendings, decisions,
+    direct_revisions, direct_assessments, reference,
+):
     base_hash = _digest(
         {
             "execucao": _model_data(execution),
@@ -255,7 +312,7 @@ def _reference(execution, clients, validations, pendings, decisions, reference):
             raise ValidationError(
                 "Referência Gold incompatível com a execução, política ou evidências."
             )
-        for key in ("pendencias_ids", "decisoes_ids"):
+        for key in ("pendencias_ids", "decisoes_ids", "revisoes_diretas_ids"):
             values = reference[key]
             if (
                 not isinstance(values, list)
@@ -264,14 +321,38 @@ def _reference(execution, clients, validations, pendings, decisions, reference):
             ):
                 raise ValidationError("Recorte Gold inválido.")
         pending_ids, decision_ids = set(reference["pendencias_ids"]), set(reference["decisoes_ids"])
+        direct_revision_ids = set(reference["revisoes_diretas_ids"])
+        assessment_batch_id = reference["avaliacao_lote_id"]
+        if assessment_batch_id is not None and not isinstance(assessment_batch_id, str):
+            raise ValidationError("Lote de avaliação direta inválido.")
+        direct_assessments = [
+            item for item in direct_assessments
+            if str(item.lote_id) == assessment_batch_id
+        ] if assessment_batch_id is not None else []
         pendings = [item for item in pendings if str(item.pk) in pending_ids]
         decisions = [item for item in decisions if str(item.pk) in decision_ids]
+        direct_revisions = [item for item in direct_revisions if str(item.pk) in direct_revision_ids]
         if (
             {str(item.pk) for item in pendings} != pending_ids
             or {str(item.pk) for item in decisions} != decision_ids
+            or {str(item.pk) for item in direct_revisions} != direct_revision_ids
+            or reference["avaliacao_lote_id"] != (str(direct_assessments[0].lote_id) if direct_assessments else None)
             or any(str(item.pendencia_id) not in pending_ids for item in decisions)
         ):
             raise ValidationError("O recorte contém referências indisponíveis nesta execução.")
+    else:
+        latest_batch = (
+            max(direct_assessments, key=lambda item: (item.criado_em, str(item.lote_id))).lote_id
+            if direct_assessments else None
+        )
+        direct_assessments = [
+            item for item in direct_assessments if item.lote_id == latest_batch
+        ] if latest_batch else []
+    if direct_assessments and (
+        len(direct_assessments) != len(clients)
+        or {item.cliente_id for item in direct_assessments} != {item.pk for item in clients}
+    ):
+        raise ValidationError("O último lote de avaliação direta não contém todos os registros.")
     revision_hash = _digest(
         {
             # Situação atual é mutável: o estado do recorte vem das decisões incluídas.
@@ -279,6 +360,13 @@ def _reference(execution, clients, validations, pendings, decisions, reference):
             "decisoes": [
                 {"decisao": _model_data(item), "evento": _model_data(item.evento)}
                 for item in decisions
+            ],
+            "revisoes_diretas": [
+                {"revisao": _model_data(item), "evento": _model_data(item.evento)}
+                for item in direct_revisions
+            ],
+            "avaliacoes_diretas": [
+                _model_data(item) for item in direct_assessments
             ],
         }
     )
@@ -288,10 +376,12 @@ def _reference(execution, clients, validations, pendings, decisions, reference):
         "sha256_revisoes": revision_hash,
         "pendencias_ids": [str(item.pk) for item in pendings],
         "decisoes_ids": [str(item.pk) for item in decisions],
+        "revisoes_diretas_ids": [str(item.pk) for item in direct_revisions],
+        "avaliacao_lote_id": str(direct_assessments[0].lote_id) if direct_assessments else None,
     }
     if reference is not None and result != reference:
         raise ValidationError("As evidências do recorte Gold não correspondem à referência.")
-    return result, pendings, decisions
+    return result, pendings, decisions, direct_revisions, direct_assessments
 
 
 def _valid_decision(decision, current, owner_id):
@@ -462,9 +552,15 @@ def project_gold(*, execucao_id, user, versao_politica=POLICY_VERSION, referenci
         or cep_enrichment.RULE_VERSION != POSTAL_VERSION
     ):
         raise ValidationError("Versão de política Gold ou de suas regras não suportada.")
-    execution, clients, validations, pendings, decisions = _capture(execucao_id, user)
-    reference, pendings, decisions = _reference(
-        execution, clients, validations, pendings, decisions, referencia
+    (
+        execution, clients, validations, pendings, decisions,
+        direct_revisions, direct_assessments,
+    ) = _capture(execucao_id, user)
+    (
+        reference, pendings, decisions, direct_revisions, direct_assessments,
+    ) = _reference(
+        execution, clients, validations, pendings, decisions,
+        direct_revisions, direct_assessments, referencia,
     )
     client_values = {item.pk: review._snapshot(item) for item in clients}
     applied, rejected, invalid = {}, {}, {}
@@ -477,6 +573,39 @@ def project_gold(*, execucao_id, user, versao_politica=POLICY_VERSION, referenci
             applied[decision.pendencia_id] = decision
         else:
             rejected[decision.pendencia_id] = decision
+    revisions_by_client = _by_client(direct_revisions)
+    latest_direct_revision = {
+        client_id: items[-1] for client_id, items in revisions_by_client.items()
+    }
+    direct_fields_by_client = {
+        client_id: {field for item in items for field in item.campos_alterados}
+        for client_id, items in revisions_by_client.items()
+    }
+    assessments_by_client = {item.cliente_id: item for item in direct_assessments}
+    for client in clients:
+        latest = latest_direct_revision.get(client.pk)
+        if latest is None:
+            continue
+        assessment = assessments_by_client.get(client.pk)
+        if (
+            assessment is None
+            or assessment.revisao_id != latest.pk
+            or not isinstance(latest.valores_efetivos, dict)
+            or not isinstance(latest.campos_alterados, list)
+            or any(
+                field not in review._snapshot(client)
+                or field not in assessment.valores_efetivos
+                for field in direct_fields_by_client[client.pk]
+            )
+        ):
+            raise ValidationError(
+                "Existe correção direta sem avaliação correspondente; a Gold não pode publicar valores desatualizados."
+            )
+        # A elegibilidade é recalculada sobre os valores compostos mais abaixo.
+        # Mesmo uma avaliação PENDENTE pode ter seu bloqueio complementado por
+        # uma decisão legada válida em campo que não foi alterado diretamente.
+        for field in direct_fields_by_client[client.pk]:
+            client_values[client.pk][field] = copy.deepcopy(assessment.valores_efetivos[field])
     local_rows = normalization.normalize_records([client_values[item.pk] for item in clients])
     validations_by_client = _by_client(validations)
     pending_by_client = _by_client(pendings)
@@ -513,7 +642,10 @@ def project_gold(*, execucao_id, user, versao_politica=POLICY_VERSION, referenci
             )
         client_approved = applied_by_client.get(client.pk, [])
         client_rejected = rejected_by_client.get(client.pk, [])
-        corrected = {field for item in client_approved for field in item.valores_aprovados}
+        corrected = (
+            {field for item in client_approved for field in item.valores_aprovados}
+            | direct_fields_by_client.get(client.pk, set())
+        )
         recalculated = {(item["campo"], item["codigo"]) for item in issues}
         for item in client_validations:
             if item.codigo_regra in LOCAL_CODES:
@@ -538,6 +670,12 @@ def project_gold(*, execucao_id, user, versao_politica=POLICY_VERSION, referenci
                         item.detalhes,
                     )
                 )
+        # A avaliação direta comprova que a revisão foi submetida à validação
+        # completa. A elegibilidade é recalculada abaixo sobre os valores Gold
+        # compostos (decisões legadas + campos corrigidos), não copiada do status
+        # isolado da avaliação, que pode divergir quando uma decisão legada
+        # complementa um campo que não foi alterado diretamente.
+        direct_assessment = assessments_by_client.get(client.pk)
         pending_states = []
         for pending in pending_by_client.get(client.pk, []):
             state = (
@@ -588,6 +726,10 @@ def project_gold(*, execucao_id, user, versao_politica=POLICY_VERSION, referenci
                 "pendencias": pending_states,
                 "decisoes_aplicadas": [str(item.pk) for item in client_approved],
                 "decisoes_rejeitadas": [str(item.pk) for item in client_rejected],
+                "revisao_direta_id": str(latest_direct_revision[client.pk].pk)
+                if client.pk in latest_direct_revision else None,
+                "avaliacao_direta_id": str(direct_assessment.pk) if direct_assessment else None,
+                "situacao_revisao_direta": direct_assessment.situacao if direct_assessment else None,
             }
         )
     blockers = Counter(

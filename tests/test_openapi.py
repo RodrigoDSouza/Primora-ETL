@@ -54,7 +54,7 @@ def schema_validator(spec, component, field):
     )
 
 
-def test_schema_has_exclusively_24_real_operations_and_valid_oas(spec):
+def test_schema_has_exclusively_29_real_operations_and_valid_oas(spec):
     assert spec["openapi"] == "3.0.3"
     validate_schema(spec)
     expected = {
@@ -68,7 +68,7 @@ def test_schema_has_exclusively_24_real_operations_and_valid_oas(spec):
         for path, item in spec["paths"].items()
         for method in item.keys() & HTTP_OPERATIONS
     }
-    assert len(actual) == len(expected) == 24
+    assert len(actual) == len(expected) == 29
     assert actual == expected
     assert {
         item["tags"][0] for path, method in actual for item in [spec["paths"][path][method]]
@@ -83,7 +83,7 @@ def test_schema_has_exclusively_24_real_operations_and_valid_oas(spec):
         "Auditoria",
         "Monitoramento",
     }
-    assert len({spec["paths"][path][method]["operationId"] for path, method in actual}) == 24
+    assert len({spec["paths"][path][method]["operationId"] for path, method in actual}) == 29
 
 
 @pytest.mark.parametrize("value", [None, "original", 42, 0.25, False])

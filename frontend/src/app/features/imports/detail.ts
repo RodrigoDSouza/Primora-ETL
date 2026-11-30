@@ -4,12 +4,14 @@ import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../core/services/auth.service';
 
 import {
   ImportService,
   ImportacaoDetalhe,
   ImportacaoPrevia,
 } from '../../core/services/import.service';
+import { PendingUploadService } from '../../core/services/pending-upload.service';
 import {
   ProcessingExecution,
   ProcessingService,
@@ -27,11 +29,18 @@ export class ImportDetail {
   previa: ImportacaoPrevia | null = null;
 
   selectedSheet = '';
+  alertFilter: 'all' | 'alerts' = 'all';
+  readonly temporaryPageSize = 5;
+  temporaryPage = 1;
+  expandedTemporaryLines = new Set<number>();
 
   isLoading = true;
   isValidating = false;
   isConfirming = false;
   isStartingTreatment = false;
+  isLinkingTemporaryImport = false;
+  private resumeTemporaryLoadAfterLogin = false;
+  isRedirectingToLoad = false;
   confirmationUncertain = false;
   treatmentStartFailed = false;
   importExecutionId: string | null = null;
@@ -44,16 +53,116 @@ export class ImportDetail {
     private readonly router: Router,
     private readonly importService: ImportService,
     private readonly processingService: ProcessingService,
+    private readonly pendingUpload: PendingUploadService,
+    private readonly authService: AuthService,
     private readonly cdr: ChangeDetectorRef,
   ) {
     this.importId = this.route.snapshot.paramMap.get('id') ?? '';
+    this.resumeTemporaryLoadAfterLogin = this.route.snapshot.queryParamMap.get('continuarCarga') === '1';
+    this.isRedirectingToLoad = this.resumeTemporaryLoadAfterLogin;
 
     if (!this.importId) {
       this.apiError = 'Identificador da importação não informado.';
       this.isLoading = false;
+    } else if (this.temporarySession) {
+      this.loadData(this.resumeTemporaryLoadAfterLogin ? () => this.resumeAfterLogin() : undefined);
     } else {
-      this.loadData();
+      // A rota de detalhes existe apenas durante a sessão temporária de validação.
+      // Importações já vinculadas devem ser acessadas pela tela de Carga, não por este resumo legado.
+      this.authService.checkSession().subscribe({
+        next: (authenticated) => {
+          if (authenticated) {
+            void this.router.navigate(['/importacoes/nova'], {
+              queryParams: { aviso: 'importacao-ja-enviada' },
+            });
+            return;
+          }
+          this.loadData(this.resumeTemporaryLoadAfterLogin ? () => this.resumeAfterLogin() : undefined);
+        },
+        error: () => this.loadData(this.resumeTemporaryLoadAfterLogin ? () => this.resumeAfterLogin() : undefined),
+      });
     }
+  }
+
+  get temporarySession() {
+    return this.pendingUpload.getTemporaryImport(this.importId);
+  }
+
+  get isTemporaryImport(): boolean {
+    return this.temporarySession !== null;
+  }
+
+  get temporarySampleAlertCount(): number {
+    return this.previa?.validacao?.alertas_por_linha.length ?? 0;
+  }
+
+  get visibleTemporaryRecords(): Array<{
+    numeroLinha: number;
+    registro: Record<string, string | number | boolean | null>;
+    alertas: Array<{ campo: string; mensagem: string; tipo: 'alerta' | 'erro'; codigo: string }>;
+  }> {
+    const records = this.previa?.registros ?? [];
+    const alertsByLine = new Map(
+      (this.previa?.validacao?.alertas_por_linha ?? []).map((item) => [
+        item.numero_linha,
+        item.alertas,
+      ]),
+    );
+    return records
+      .map((registro, index) => ({
+        numeroLinha: index + 1,
+        registro,
+        alertas: alertsByLine.get(index + 1) ?? [],
+      }))
+      .filter((item) => this.alertFilter === 'all' || item.alertas.length > 0);
+  }
+
+  get temporaryTotalPages(): number {
+    return Math.max(1, Math.ceil(this.visibleTemporaryRecords.length / this.temporaryPageSize));
+  }
+
+  get paginatedTemporaryRecords(): typeof this.visibleTemporaryRecords {
+    const start = (this.temporaryPage - 1) * this.temporaryPageSize;
+    return this.visibleTemporaryRecords.slice(start, start + this.temporaryPageSize);
+  }
+
+  get temporaryPageStart(): number {
+    return this.visibleTemporaryRecords.length === 0
+      ? 0
+      : (this.temporaryPage - 1) * this.temporaryPageSize + 1;
+  }
+
+  get temporaryPageEnd(): number {
+    return Math.min(
+      this.temporaryPage * this.temporaryPageSize,
+      this.visibleTemporaryRecords.length,
+    );
+  }
+
+  setTemporaryAlertFilter(filter: 'all' | 'alerts'): void {
+    this.alertFilter = filter;
+    this.temporaryPage = 1;
+    this.expandedTemporaryLines.clear();
+  }
+
+  toggleTemporaryRecord(numeroLinha: number): void {
+    const expanded = new Set(this.expandedTemporaryLines);
+    if (expanded.has(numeroLinha)) {
+      expanded.delete(numeroLinha);
+    } else {
+      expanded.add(numeroLinha);
+    }
+    this.expandedTemporaryLines = expanded;
+  }
+
+  changeTemporaryPage(page: number): void {
+    if (page < 1 || page > this.temporaryTotalPages) return;
+    this.temporaryPage = page;
+    this.expandedTemporaryLines.clear();
+  }
+
+  hasTemporaryAlert(item: { alertas: Array<{ campo: string }> }, column: string): boolean {
+    return item.alertas.some((alerta) => alerta.campo === column);
   }
 
   get fileFormat(): string {
@@ -91,10 +200,52 @@ export class ImportDetail {
     this.isLoading = true;
     this.apiError = '';
     this.previa = null;
-
     this.cdr.markForCheck();
 
-    // Primeiro, carrega os detalhes da importação.
+    const temporary = this.temporarySession;
+    if (temporary) {
+      this.importacao = {
+        id: temporary.id,
+        nome_original: temporary.nome_original,
+        formato: temporary.formato,
+        status_validacao: temporary.status_validacao,
+        enviado_em: '',
+        responsavel: null,
+        total_linhas: temporary.total_linhas,
+        abas: temporary.abas,
+        aba_selecionada: temporary.aba_selecionada,
+        mensagem_validacao: temporary.mensagem_validacao,
+      };
+      this.selectedSheet = temporary.aba_selecionada;
+      if (temporary.status_validacao !== 'valido') {
+        this.isLoading = false;
+        this.cdr.markForCheck();
+        afterLoad?.();
+        return;
+      }
+      this.importService.getPreviaTemporaria(this.importId, temporary.accessToken).subscribe({
+        next: (previa) => {
+          this.previa = previa;
+          this.temporaryPage = 1;
+          this.expandedTemporaryLines.clear();
+          this.isLoading = false;
+          this.cdr.markForCheck();
+          afterLoad?.();
+        },
+        error: (error: unknown) => {
+          this.isLoading = false;
+          this.apiError = this.getErrorMessage(
+            error,
+            'Não foi possível consultar a prévia temporária desta importação.',
+          );
+          this.cdr.markForCheck();
+          afterLoad?.();
+        },
+      });
+      return;
+    }
+
+    // Fluxo autenticado legado: carrega os detalhes da importação.
     this.importService.getImportacao(this.importId).subscribe({
       next: (importacao) => {
         this.importacao = importacao;
@@ -152,14 +303,32 @@ export class ImportDetail {
 
     this.cdr.markForCheck();
 
-    this.importService
-      .prevalidar(this.importId, this.selectedSheet.trim())
-      .subscribe({
+    const temporary = this.temporarySession;
+    const request = temporary
+      ? this.importService.prevalidarTemporaria(
+          this.importId,
+          this.selectedSheet.trim(),
+          temporary.accessToken,
+        )
+      : this.importService.prevalidar(this.importId, this.selectedSheet.trim());
+
+    request.subscribe({
         next: (response) => {
           this.isValidating = false;
 
           this.feedback =
             `Pré-validação concluída. Estado retornado: ${response.status_validacao}.`;
+          if (temporary) {
+            this.pendingUpload.saveTemporaryImport({
+              ...temporary,
+              status_validacao: response.status_validacao,
+              mensagem_validacao: response.mensagem_validacao,
+              colunas: response.colunas,
+              total_linhas: response.total_linhas,
+              abas: response.abas,
+              aba_selecionada: response.aba_selecionada,
+            });
+          }
 
           this.cdr.markForCheck();
 
@@ -179,6 +348,90 @@ export class ImportDetail {
       });
   }
 
+  continueToLoad(): void {
+    if (!this.isTemporaryImport || this.isLinkingTemporaryImport) return;
+    const session = this.temporarySession;
+    if (!session?.accessToken) {
+      this.isRedirectingToLoad = false;
+      this.apiError = 'A credencial temporária não está mais disponível. Para continuar, será necessário enviar o arquivo novamente.';
+      this.cdr.markForCheck();
+      return;
+    }
+
+    this.isLinkingTemporaryImport = true;
+    this.isRedirectingToLoad = true;
+    this.apiError = '';
+    this.feedback = '';
+    this.cdr.markForCheck();
+
+    this.authService.checkSession().subscribe({
+      next: (authenticated) => {
+        if (!authenticated) {
+          this.isLinkingTemporaryImport = false;
+          this.isRedirectingToLoad = false;
+          const returnUrl = this.router.createUrlTree(
+            ['/importacoes', this.importId],
+            { queryParams: { continuarCarga: '1' } },
+          ).toString();
+          void this.router.navigate(['/entrar'], { queryParams: { returnUrl } });
+          return;
+        }
+        this.linkTemporaryImport(session.accessToken);
+      },
+      error: (error: unknown) => {
+        this.isLinkingTemporaryImport = false;
+        this.isRedirectingToLoad = false;
+        this.apiError = this.getErrorMessage(
+          error,
+          'Não foi possível confirmar sua sessão. Tente novamente.',
+        );
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  private resumeAfterLogin(): void {
+    if (!this.resumeTemporaryLoadAfterLogin) return;
+    this.resumeTemporaryLoadAfterLogin = false;
+    this.continueToLoad();
+  }
+
+  private linkTemporaryImport(accessToken: string): void {
+    const temporary = this.temporarySession;
+    this.importService.vincularTemporaria(this.importId, accessToken).subscribe({
+      next: () => {
+        if (temporary) {
+          this.importacao = {
+            id: temporary.id,
+            nome_original: temporary.nome_original,
+            formato: temporary.formato,
+            status_validacao: 'valido',
+            enviado_em: '',
+            responsavel: null,
+            total_linhas: temporary.total_linhas,
+            abas: temporary.abas,
+            aba_selecionada: temporary.aba_selecionada,
+            mensagem_validacao: temporary.mensagem_validacao,
+          };
+        }
+        this.pendingUpload.clearTemporaryImport();
+        this.isLinkingTemporaryImport = false;
+        this.feedback = 'Arquivo vinculado à sua conta. Confirmando os dados brutos e iniciando a carga...';
+        this.cdr.markForCheck();
+        this.confirmImportAndStartTreatment();
+      },
+      error: (error: unknown) => {
+        this.isLinkingTemporaryImport = false;
+        this.isRedirectingToLoad = false;
+        this.apiError = this.getErrorMessage(
+          error,
+          'Não foi possível vincular a importação à sua conta.',
+        );
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
   confirmImportAndStartTreatment(): void {
     if (!this.canConfirm || this.isConfirming) return;
     this.isConfirming = true;
@@ -188,6 +441,7 @@ export class ImportDetail {
 
     this.cdr.markForCheck();
 
+    this.isLinkingTemporaryImport = false;
     this.importService.confirmar(this.importId).subscribe({
       next: (confirmation) => {
         this.isConfirming = false;

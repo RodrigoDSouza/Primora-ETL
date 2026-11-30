@@ -40,7 +40,6 @@ from apps.api.serializers.revisao import (
     PropostaInputSerializer,
     StrictSerializer,
 )
-from apps.api.urls import urlpatterns as api_patterns
 from apps.api.views.auth import PUBLIC_PERMISSIONS, LoginInputSerializer
 from apps.api.views.importacao_commands import SheetSelectionSerializer
 from apps.etl.models import ArquivoImportado, EventoAuditoria, ExecucaoETL
@@ -364,12 +363,51 @@ OPERATIONS = {
         request={"multipart/form-data": UPLOAD},
         errors=(400, 413, 415),
     ),
+    "importacao-upload-temporario": Operation(
+        IMPORT,
+        "Receber importação temporária sem autenticação",
+        obj({**IMPORT_PAYLOAD["properties"], "access_token": TEXT}),
+        status=201,
+        request={"multipart/form-data": UPLOAD},
+        errors=(400, 413, 415, 429, 503),
+    ),
+    "importacao-vincular-temporaria": Operation(
+        IMPORT,
+        "Vincular importação temporária à conta autenticada",
+        obj({**IMPORT_PAYLOAD["properties"], "vinculada": {"type": "boolean"}}),
+        params=(
+            OpenApiParameter(
+                "X-Import-Access",
+                str,
+                OpenApiParameter.HEADER,
+                required=True,
+                description="Credencial temporária emitida no upload anônimo.",
+            ),
+        ),
+        errors=(400, 403, 404, 503),
+    ),
     "importacao-prevalidar": Operation(
         IMPORT,
         "Pré-validar aba da planilha",
         IMPORT_PAYLOAD,
         request=SheetSelectionSerializer,
         errors=(400, 415),
+    ),
+    "importacao-prevalidar-temporaria": Operation(
+        IMPORT,
+        "Pré-validar aba de uma importação temporária",
+        IMPORT_PAYLOAD,
+        request=SheetSelectionSerializer,
+        params=(
+            OpenApiParameter(
+                "X-Import-Access",
+                str,
+                OpenApiParameter.HEADER,
+                required=True,
+                description="Credencial temporária emitida no upload anônimo.",
+            ),
+        ),
+        errors=(400, 403, 404, 415, 429),
     ),
     "importacao-confirmar": Operation(
         IMPORT,
@@ -402,6 +440,58 @@ OPERATIONS = {
             }
         ),
     ),
+    "importacao-previa-temporaria": Operation(
+        IMPORT,
+        "Consultar prévia de uma importação temporária",
+        obj(
+            {
+                "arquivo_id": UUID,
+                "status_validacao": IMPORT_STATUS,
+                "total_linhas": COUNT,
+                "limite_previa": COUNT,
+                "colunas": array(TEXT),
+                "registros": array({"type": "object", "additionalProperties": SCALAR}),
+                "validacao": obj(
+                    {
+                        "total_registros": COUNT,
+                        "registros_com_alertas": COUNT,
+                        "registros_sem_alertas": COUNT,
+                        "total_alertas": COUNT,
+                        "limite_detalhes": COUNT,
+                        "detalhes_limitados": {"type": "boolean"},
+                        "alertas_por_linha": array(
+                            obj(
+                                {
+                                    "numero_linha": COUNT,
+                                    "status": {"type": "string", "enum": ["com_alerta"]},
+                                    "alertas": array(
+                                        obj(
+                                            {
+                                                "codigo": TEXT,
+                                                "tipo": {"type": "string", "enum": ["alerta"]},
+                                                "campo": TEXT,
+                                                "mensagem": TEXT,
+                                            }
+                                        )
+                                    ),
+                                }
+                            )
+                        ),
+                    }
+                ),
+            }
+        ),
+        params=(
+            OpenApiParameter(
+                "X-Import-Access",
+                str,
+                OpenApiParameter.HEADER,
+                required=True,
+                description="Credencial temporária emitida no upload anônimo.",
+            ),
+        ),
+        errors=(400, 403, 404, 429),
+    ),
     "importacao-processar": Operation(
         PROCESS,
         "Processar ou reprocessar importação",
@@ -429,6 +519,34 @@ OPERATIONS = {
         params=(PAGE_WITH_LAST,),
         errors=(400,),
         extra={409: PROCESS_ERROR, 500: PROCESS_ERROR, 503: PROCESS_ERROR},
+    ),
+    "execucao-carga-resumo": Operation(
+        PROCESS,
+        "Consultar resumo da etapa Carga",
+        inline_serializer(
+            "ResumoExecucaoCarga",
+            fields={
+                "execucao_id": s.UUIDField(),
+                "status_execucao": s.CharField(),
+                "dados_tratados": s.DictField(child=s.IntegerField()),
+                "alertas": inline_serializer(
+                    "ResumoAlertasCarga",
+                    fields={
+                        "ocorrencias": s.IntegerField(),
+                        "registros_afetados": s.IntegerField(),
+                        "erros": inline_serializer(
+                            "ResumoErrosCarga",
+                            fields={
+                                "ocorrencias": s.IntegerField(),
+                                "registros_afetados": s.IntegerField(),
+                            },
+                        ),
+                    },
+                ),
+                "pendencias": s.DictField(child=s.IntegerField()),
+            },
+        ),
+        errors=(400, 403, 404),
     ),
     "execucao-list": Operation(
         EXECUTION,
@@ -519,7 +637,13 @@ OPERATIONS = {
     ),
 }
 
-ROUTE_BY_VIEW = {pattern.callback.cls: pattern.name for pattern in api_patterns}
+def _route_by_view():
+    """Resolve as rotas somente após urls.py terminar sua inicialização."""
+    from apps.api.urls import urlpatterns
+
+    return {pattern.callback.cls: pattern.name for pattern in urlpatterns}
+
+
 RESPONSE_DESCRIPTIONS = {
     200: "Operação concluída.",
     201: "Arquivo recebido.",
@@ -541,7 +665,7 @@ REVIEW_CONFLICT = obj({"detail": TEXT, "code": {"type": "string", "enum": ["conf
 class AutoSchema(SpectacularAutoSchema):
     @property
     def route(self):
-        return ROUTE_BY_VIEW[type(self.view)]
+        return _route_by_view()[type(self.view)]
 
     @property
     def contract(self):

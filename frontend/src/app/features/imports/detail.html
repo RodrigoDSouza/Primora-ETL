@@ -15,7 +15,231 @@
     </div>
   }
 
-  @if (!isLoading && importacao) {
+  @if (isRedirectingToLoad) {
+    <div class="panel validation-empty" role="status" aria-live="polite">
+      <span class="eyebrow">CARGA</span>
+      <h2>Preparando seus dados para tratamento</h2>
+      <p>Vinculando o arquivo à sua conta, confirmando os registros brutos e iniciando o processamento. Você será direcionado à tela de Carga automaticamente.</p>
+    </div>
+  } @else if (isTemporaryImport && !isLoading && importacao) {
+    <div class="validation-workspace">
+      <ol class="validation-stepper" aria-label="Etapas do fluxo ETL">
+        <li class="validation-step validation-step-complete"><span>1</span><strong>Extração</strong></li>
+        <li class="validation-step validation-step-active" aria-current="step"><span>2</span><strong>Validação</strong></li>
+        <li class="validation-step"><span>3</span><strong>Carga</strong></li>
+      </ol>
+
+      <div class="validation-heading">
+        <div>
+          <span class="eyebrow">VALIDAÇÃO OFICIAL</span>
+          <h1>{{ importacao.nome_original }}</h1>
+          <p>Identificador: {{ importId }} · Arquivo temporário, ainda não vinculado a uma conta</p>
+        </div>
+        <span class="validation-status">{{ statusLabel }}</span>
+      </div>
+
+      @if (importacao.mensagem_validacao) {
+        <div class="notice notice-info validation-feedback" role="status">{{ importacao.mensagem_validacao }}</div>
+      }
+
+      @if (canPrevalidate && importacao.abas.length === 0) {
+        <section class="validation-summary">
+          <h2>Arquivo ainda não validado</h2>
+          <p class="muted">A estrutura do arquivo não foi aprovada e não há uma aba disponível para nova seleção. Confira a mensagem da API e envie uma versão corrigida.</p>
+        </section>
+      }
+
+      @if (canPrevalidate && importacao.abas.length > 0) {
+        <div class="panel column-panel">
+          <h2>Selecione a aba da planilha</h2>
+          <p class="muted">Escolha a aba que contém os dados que deseja validar.</p>
+          <div class="form-field">
+            <label for="aba-temporaria">Aba disponível</label>
+            <select id="aba-temporaria" name="aba-temporaria" class="form-select" [(ngModel)]="selectedSheet">
+              <option value="">Selecione uma aba</option>
+              @for (aba of importacao.abas; track aba) {
+                <option [value]="aba">{{ aba }}</option>
+              }
+            </select>
+          </div>
+          <button type="button" class="button button-primary" (click)="prevalidar()"
+            [disabled]="isValidating || !selectedSheet">
+            @if (isValidating) { Validando... } @else { Validar aba <span aria-hidden="true">→</span> }
+          </button>
+        </div>
+      }
+
+      @if (previa; as preview) {
+        <section class="validation-summary" aria-label="Resumo da validação">
+          <div class="validation-file-heading">
+            <div>
+              <span class="eyebrow">PRÉ-VALIDAÇÃO DOS DADOS ORIGINAIS</span>
+              <h2>Resumo da análise</h2>
+              <p>Os valores originais são preservados. Esta etapa não executa tratamento ETL.</p>
+            </div>
+            <span class="validation-count">{{ preview.registros.length }} linhas na amostra</span>
+          </div>
+          <div class="validation-metrics">
+            <div class="validation-metric">
+              <span>Registros identificados</span>
+              <strong>{{ preview.validacao?.total_registros ?? preview.total_linhas }}</strong>
+            </div>
+            <div class="validation-metric validation-metric-attention">
+              <span>Registros com alertas</span>
+              <strong>{{ preview.validacao?.registros_com_alertas ?? 0 }}</strong>
+            </div>
+            <div class="validation-metric">
+              <span>Total de alertas</span>
+              <strong>{{ preview.validacao?.total_alertas ?? 0 }}</strong>
+            </div>
+          </div>
+        </section>
+
+        <section class="validation-records" aria-labelledby="temporary-validation-title">
+          <div class="validation-records-heading">
+            <div>
+              <h2 id="temporary-validation-title">Registros originais</h2>
+              <p>Consulte os dados principais e expanda uma linha para ver todos os campos e alertas.</p>
+            </div>
+            <span class="validation-count">{{ visibleTemporaryRecords.length }} registros</span>
+          </div>
+
+          <div class="validation-tabs" role="group" aria-label="Filtrar registros">
+            <button type="button" class="validation-tab"
+              [class.validation-tab-active]="alertFilter === 'all'"
+              [attr.aria-pressed]="alertFilter === 'all'"
+              (click)="setTemporaryAlertFilter('all')">
+              Todos ({{ preview.registros.length }})
+            </button>
+            <button type="button" class="validation-tab"
+              [class.validation-tab-active]="alertFilter === 'alerts'"
+              [attr.aria-pressed]="alertFilter === 'alerts'"
+              (click)="setTemporaryAlertFilter('alerts')">
+              Com alertas ({{ temporarySampleAlertCount }})
+            </button>
+          </div>
+          <p class="validation-tab-hint">
+            @if (preview.validacao?.detalhes_limitados) {
+              Os totais consideram o arquivo completo; os detalhes e a paginação abrangem somente a amostra retornada pelo servidor.
+            } @else {
+              A paginação organiza a amostra disponibilizada pelo servidor.
+            }
+          </p>
+
+          @if (paginatedTemporaryRecords.length > 0) {
+            <div class="validation-record-list">
+              @for (item of paginatedTemporaryRecords; track item.numeroLinha) {
+                <article class="validation-record"
+                  [class.validation-record-attention]="item.alertas.length > 0">
+                  <button type="button" class="validation-record-trigger"
+                    [attr.aria-expanded]="expandedTemporaryLines.has(item.numeroLinha)"
+                    [attr.aria-controls]="'temporary-record-detail-' + item.numeroLinha"
+                    (click)="toggleTemporaryRecord(item.numeroLinha)">
+                    <span class="validation-record-main">
+                      <span class="eyebrow">LINHA {{ item.numeroLinha }}</span>
+                      <strong>{{ item.registro['razao_social'] || item.registro['nome'] || item.registro['id_cliente'] || 'Registro sem identificação' }}</strong>
+                      <small>
+                        @if (item.registro['cnpj']) { CNPJ: {{ item.registro['cnpj'] }} }
+                        @else if (item.registro['id_cliente']) { ID: {{ item.registro['id_cliente'] }} }
+                        @else { Consulte os detalhes do registro }
+                      </small>
+                    </span>
+                    <span class="validation-record-state">
+                      @if (item.alertas.length > 0) {
+                        <span class="validation-pill validation-pill-warning">
+                          {{ item.alertas.length }} {{ item.alertas.length === 1 ? 'alerta' : 'alertas' }}
+                        </span>
+                      } @else {
+                        <span class="validation-pill validation-pill-success">Sem alertas</span>
+                      }
+                      <span class="validation-chevron" aria-hidden="true">
+                        {{ expandedTemporaryLines.has(item.numeroLinha) ? '−' : '+' }}
+                      </span>
+                    </span>
+                  </button>
+
+                  @if (expandedTemporaryLines.has(item.numeroLinha)) {
+                    <div class="validation-record-detail" [id]="'temporary-record-detail-' + item.numeroLinha">
+                      @if (item.alertas.length > 0) {
+                        <div class="validation-alert-list" aria-label="Alertas do registro">
+                          @for (alerta of item.alertas; track alerta.campo + alerta.codigo) {
+                            <div class="validation-field-issue-message">
+                              <strong>{{ alerta.campo }}</strong>
+                              <span>{{ alerta.mensagem }}</span>
+                            </div>
+                          }
+                        </div>
+                      }
+                      <div class="validation-fields-grid">
+                        @for (column of preview.colunas; track column) {
+                          <div class="validation-field"
+                            [class.validation-field-issue]="hasTemporaryAlert(item, column)">
+                            <div class="validation-field-heading">
+                              <strong>{{ column }}</strong>
+                              @if (item.alertas.some(alerta => alerta.campo === column)) {
+                                <span class="validation-field-missing-label">Requer atenção</span>
+                              }
+                            </div>
+                            <div class="validation-field-values">
+                              <div>
+                                <small>Valor original</small>
+                                <span>{{ item.registro[column] === null || item.registro[column] === undefined || item.registro[column] === '' ? 'Vazio' : item.registro[column] }}</span>
+                              </div>
+                            </div>
+                          </div>
+                        }
+                      </div>
+                    </div>
+                  }
+                </article>
+              }
+            </div>
+          } @else {
+            <div class="validation-empty-inline">
+              <strong>Nenhum registro encontrado</strong>
+              <p>{{ alertFilter === 'alerts' ? 'Não há registros com alertas nesta amostra.' : 'A amostra não contém registros.' }}</p>
+            </div>
+          }
+
+          <div class="validation-pagination">
+            <span>Exibindo {{ temporaryPageStart }}–{{ temporaryPageEnd }} de {{ visibleTemporaryRecords.length }}</span>
+            <div class="validation-pagination-actions">
+              <button type="button" class="button button-outline"
+                [disabled]="temporaryPage === 1"
+                (click)="changeTemporaryPage(temporaryPage - 1)">Anterior</button>
+              <span>Página {{ temporaryPage }} de {{ temporaryTotalPages }}</span>
+              <button type="button" class="button button-outline"
+                [disabled]="temporaryPage >= temporaryTotalPages"
+                (click)="changeTemporaryPage(temporaryPage + 1)">Próxima</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel confirmation-panel">
+          <div>
+            <span class="eyebrow">PRÓXIMA ETAPA</span>
+            <h2>Enviar arquivo para carga</h2>
+            <p class="muted">
+              A validação foi concluída. Entre na sua conta para vincular esta importação,
+              confirmar os dados brutos e iniciar o tratamento ETL.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="button button-primary"
+            (click)="continueToLoad()"
+            [disabled]="isLinkingTemporaryImport || isConfirming || isStartingTreatment"
+          >
+            @if (isLinkingTemporaryImport || isConfirming || isStartingTreatment) {
+              {{ isLinkingTemporaryImport ? 'Verificando acesso...' : isConfirming ? 'Confirmando importação...' : 'Iniciando tratamento...' }}
+            } @else {
+              Entrar e enviar para carga <span aria-hidden="true">→</span>
+            }
+          </button>
+        </section>
+      }
+    </div>
+  } @else if (!isLoading && importacao) {
     <div class="page-heading detail-heading">
       <div>
         <span class="eyebrow">VALIDAÇÃO OFICIAL</span>

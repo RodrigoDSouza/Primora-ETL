@@ -6,6 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { ImportService } from '../../core/services/import.service';
+import { LoadService, LoadSummary } from '../../core/services/load.service';
 import {
   ProcessingChange,
   ProcessingExecution,
@@ -15,6 +16,7 @@ import {
 } from '../../core/services/processing.service';
 import {
   isReviewCorrectionEligible,
+  ReviewPending,
   ReviewProposalField,
   ReviewService,
 } from '../../core/services/review.service';
@@ -55,6 +57,7 @@ interface DisplayRecord {
   changes: DisplayChange[];
   hasAttention: boolean;
   attentionCount: number;
+  reviewItems: ReviewPending[];
 }
 
 interface MetricItem {
@@ -64,8 +67,9 @@ interface MetricItem {
 
 @Component({
   selector: 'app-processing',
-  imports: [RouterLink, DatePipe, FormsModule],
+  imports: [RouterLink, FormsModule, DatePipe],
   templateUrl: './processing.html',
+  styleUrl: './processing.scss',
 })
 export class Processing {
   readonly importId: string;
@@ -75,8 +79,12 @@ export class Processing {
   fileName = 'Importação';
 
   execution: ProcessingExecution | null = null;
+  loadSummary: LoadSummary | null = null;
+  isLoadingLoadSummary = false;
+  loadSummaryError = '';
   results: ProcessingResult[] = [];
   records: DisplayRecord[] = [];
+  activeTab: 'todos' | 'revisao' = 'todos';
   expandedRecordLine: number | null = null;
   get requiredColumnCount(): number {
     return this.requiredFields.length;
@@ -132,6 +140,7 @@ export class Processing {
   private readonly importService: ImportService,
   private readonly processingService: ProcessingService,
   private readonly reviewService: ReviewService,
+  private readonly loadService: LoadService,
   private readonly router: Router,
   private readonly cdr: ChangeDetectorRef,
 ) {
@@ -169,6 +178,21 @@ export class Processing {
 
   get alertRecordsOnCurrentPage(): number {
     return this.records.filter((record) => record.hasAttention).length;
+  }
+
+  get visibleRecords(): DisplayRecord[] {
+    return this.activeTab === 'revisao'
+      ? this.records.filter((record) => record.reviewItems.length > 0)
+      : this.records;
+  }
+
+  get reviewRecordsCount(): number {
+    return this.records.filter((record) => record.reviewItems.length > 0).length;
+  }
+
+  setActiveTab(tab: 'todos' | 'revisao'): void {
+    this.activeTab = tab;
+    this.expandedRecordLine = null;
   }
 
   get statusLabel(): string {
@@ -511,6 +535,7 @@ export class Processing {
           return;
         }
         this.execution = response.execucao;
+        this.loadExecutionSummary(executionId);
         this.results = response.results;
         this.resultCount = response.count;
         this.currentPage = page;
@@ -541,6 +566,39 @@ export class Processing {
       },
     });
 }
+
+
+  private loadExecutionSummary(executionId: string): void {
+    if (!executionId) return;
+
+    this.isLoadingLoadSummary = true;
+    this.loadSummaryError = '';
+    this.cdr.markForCheck();
+
+    this.loadService.getSummary(executionId).subscribe({
+      next: (summary) => {
+        if (summary.execucao_id !== executionId) {
+          this.loadSummary = null;
+          this.loadSummaryError =
+            'O resumo retornado não corresponde à execução atual.';
+        } else {
+          this.loadSummary = summary;
+        }
+
+        this.isLoadingLoadSummary = false;
+        this.cdr.markForCheck();
+      },
+      error: (error: unknown) => {
+        this.loadSummary = null;
+        this.isLoadingLoadSummary = false;
+        this.loadSummaryError = this.getErrorMessage(
+          error,
+          'Não foi possível carregar o resumo da carga.',
+        );
+        this.cdr.markForCheck();
+      },
+    });
+  }
 
   private mapRecord(record: ProcessingResult): DisplayRecord {
     const treated = record.tratado;
@@ -624,6 +682,7 @@ export class Processing {
       ),
       hasAttention,
       attentionCount,
+      reviewItems: treated?.pendencias_revisao ?? [],
     };
   }
 
