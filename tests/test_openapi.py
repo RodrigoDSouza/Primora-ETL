@@ -83,7 +83,7 @@ def test_schema_has_exclusively_29_real_operations_and_valid_oas(spec):
         "Auditoria",
         "Monitoramento",
     }
-    assert len({spec["paths"][path][method]["operationId"] for path, method in actual}) == 24
+    assert len({spec["paths"][path][method]["operationId"] for path, method in actual}) == 29
 
 
 @pytest.mark.parametrize("value", [None, "original", 42, 0.25, False])
