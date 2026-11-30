@@ -516,7 +516,7 @@ def test_local_execution_stays_offline_even_with_global_permission(
     factory = Mock(side_effect=AssertionError("External lookup must not be constructed."))
     monkeypatch.setattr(processing, "CepLookup", factory)
     execution = process_import(arquivo_id=arquivo.pk, user=user)
-    assert execution.versao_regras == "2.0.1"
+    assert execution.versao_regras == "2.0.2"
     assert execution.clientes_tratados.get().status_cep == "formato_valido_nao_consultado"
     assert not execution.consultas_cep.exists()
     assert "cep" not in execution.metricas
