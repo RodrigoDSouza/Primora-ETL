@@ -187,6 +187,7 @@
               <th scope="col">Status</th>
               <th scope="col">Solicitante / executor</th>
               <th scope="col">Registros</th>
+              <th scope="col">Ações</th>
             </tr>
           </thead>
           <tbody>
@@ -208,6 +209,16 @@
                   <small class="audit-rule-version">Executor: {{ execution.executor?.nome_exibicao ?? 'Não identificado' }}</small>
                 </td>
                 <td>{{ execution.total_linhas }}</td>
+                <td>
+                  @if (execution.tipo === 'tratamento') {
+                    <a class="audit-inline-link"
+                      [routerLink]="['/importacoes', execution.arquivo.id, 'tratamento', 'execucoes', execution.id]">
+                      Abrir na Carga →
+                    </a>
+                  } @else {
+                    <span class="muted">—</span>
+                  }
+                </td>
               </tr>
             }
           </tbody>
