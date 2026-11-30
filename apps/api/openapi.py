@@ -366,13 +366,7 @@ OPERATIONS = {
     "importacao-upload-temporario": Operation(
         IMPORT,
         "Receber importação temporária sem autenticação",
-        inline_serializer(
-            "ImportacaoTemporariaRecebida",
-            fields={
-                **{name: field for name, field in IMPORT_PAYLOAD.fields.items()},
-                "access_token": s.CharField(),
-            },
-        ),
+        obj({**IMPORT_PAYLOAD["properties"], "access_token": TEXT}),
         status=201,
         request={"multipart/form-data": UPLOAD},
         errors=(400, 413, 415, 429, 503),
@@ -380,13 +374,7 @@ OPERATIONS = {
     "importacao-vincular-temporaria": Operation(
         IMPORT,
         "Vincular importação temporária à conta autenticada",
-        inline_serializer(
-            "ImportacaoTemporariaVinculada",
-            fields={
-                **{name: field for name, field in IMPORT_PAYLOAD.fields.items()},
-                "vinculada": s.BooleanField(),
-            },
-        ),
+        obj({**IMPORT_PAYLOAD["properties"], "vinculada": {"type": "boolean"}}),
         params=(
             OpenApiParameter(
                 "X-Import-Access",
