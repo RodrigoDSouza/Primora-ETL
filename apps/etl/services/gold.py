@@ -36,12 +36,14 @@ LOCAL_VERSION = "2.0.2"
 LOCAL_VERSIONS = frozenset({"2.0.1", LOCAL_VERSION})
 REVIEW_VERSION = "5a.1"
 POSTAL_VERSION = "3a.1+local2.0.2"
-POSTAL_VERSIONS = frozenset({
-    "3a.1+local2.0.1",
-    "3a.1+local2.0.1-2f",
-    POSTAL_VERSION,
-    POSTAL_VERSION + "-2f",
-})
+POSTAL_VERSIONS = frozenset(
+    {
+        "3a.1+local2.0.1",
+        "3a.1+local2.0.1-2f",
+        POSTAL_VERSION,
+        POSTAL_VERSION + "-2f",
+    }
+)
 LOCAL_CODES = frozenset(
     {
         "TIPO_INVALIDO",
@@ -86,11 +88,13 @@ POSTAL_CODES = frozenset(
         "BAIRRO_PREENCHIDO_API",
     }
 )
-NONBLOCKING_ALERTS = frozenset({
-    "EMAIL_DUPLICADO",
-    "BAIRRO_NAO_INFORMADO_API",
-    "CNPJ_VERIFICADOR_INVALIDO",
-})
+NONBLOCKING_ALERTS = frozenset(
+    {
+        "EMAIL_DUPLICADO",
+        "BAIRRO_NAO_INFORMADO_API",
+        "CNPJ_VERIFICADOR_INVALIDO",
+    }
+)
 NONBLOCKING_POSTAL = frozenset({"confirmado_api", "consulta_indisponivel", "limite_consulta"})
 REFERENCE_KEYS = frozenset(
     {
