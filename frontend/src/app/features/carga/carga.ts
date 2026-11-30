@@ -7,6 +7,7 @@ import { RegistroDetalhe } from './components/registro-detalhe/registro-detalhe'
 import { CargaService } from './services/carga.service';
 import {
   CargaExecution,
+  CargaGoldSummary,
   CargaRecord,
   CargaSituacao,
 } from './models/carga.models';
@@ -45,6 +46,12 @@ export class Carga {
   isRestoringExecution = false;
   apiError = '';
   statusMessage = '';
+  goldSummary: CargaGoldSummary | null = null;
+  isLoadingGold = false;
+  isExporting = false;
+  goldError = '';
+  exportError = '';
+  exportSuccess = '';
 
   constructor() {
     if (!this.importId) {
@@ -108,7 +115,41 @@ export class Carga {
   }
 
   handleRecordUpdated(): void {
-    if (this.isExecutionCompleted) this.loadRecords(this.currentPage);
+    if (this.isExecutionCompleted) {
+      this.loadRecords(this.currentPage);
+      this.loadGoldSummary();
+    }
+  }
+
+  exportCsv(): void {
+    if (!this.executionId || this.isExporting || this.isLoadingGold) return;
+    this.exportError = '';
+    this.exportSuccess = '';
+    this.isLoadingGold = true;
+    this.goldError = '';
+
+    this.cargaService.getGoldSummary(this.executionId).subscribe({
+      next: (summary) => {
+        this.goldSummary = summary;
+        this.isLoadingGold = false;
+        if (summary.execucao_id !== this.executionId) {
+          this.exportError = 'O resumo retornado não corresponde à execução selecionada.';
+          this.cdr.markForCheck();
+          return;
+        }
+        if (summary.indicadores.nao_elegiveis > 0) {
+          this.exportError = `A exportação está bloqueada: ${summary.indicadores.nao_elegiveis} registro(s) ainda possuem pendências bloqueantes.`;
+          this.cdr.markForCheck();
+          return;
+        }
+        this.downloadCsv(summary.sha256_gold);
+      },
+      error: (error: unknown) => {
+        this.isLoadingGold = false;
+        this.exportError = this.getErrorMessage(error, 'Não foi possível verificar a elegibilidade para exportação.');
+        this.cdr.markForCheck();
+      },
+    });
   }
 
   refreshRecords(): void {
@@ -206,6 +247,7 @@ export class Carga {
         }
 
         this.loadRecords(1);
+        this.loadGoldSummary();
       },
       error: (error: unknown) => {
         this.isLoadingExecution = false;
@@ -213,6 +255,61 @@ export class Carga {
           error,
           'Não foi possível carregar os dados da execução.',
         );
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  private loadGoldSummary(): void {
+    if (!this.executionId || !this.isExecutionCompleted) return;
+    this.isLoadingGold = true;
+    this.goldError = '';
+    this.cdr.markForCheck();
+    this.cargaService.getGoldSummary(this.executionId).subscribe({
+      next: (summary) => {
+        this.goldSummary = summary.execucao_id === this.executionId ? summary : null;
+        this.isLoadingGold = false;
+        if (!this.goldSummary) this.goldError = 'O resumo Gold não corresponde à execução selecionada.';
+        this.cdr.markForCheck();
+      },
+      error: (error: unknown) => {
+        this.goldSummary = null;
+        this.isLoadingGold = false;
+        this.goldError = this.getErrorMessage(error, 'Não foi possível verificar as pendências para exportação.');
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  private downloadCsv(sha256Gold: string): void {
+    this.isExporting = true;
+    this.cdr.markForCheck();
+    this.cargaService.exportCsv(this.executionId, sha256Gold).subscribe({
+      next: (response) => {
+        this.isExporting = false;
+        const blob = response.body;
+        if (!blob) {
+          this.exportError = 'O servidor não retornou o arquivo CSV.';
+          this.cdr.markForCheck();
+          return;
+        }
+        const disposition = response.headers.get('Content-Disposition') ?? '';
+        const filenameMatch = disposition.match(/filename\\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i);
+        const filename = filenameMatch
+          ? decodeURIComponent(filenameMatch[1] ?? filenameMatch[2])
+          : `primora-${this.execution?.arquivo.nome_original ?? 'dados'}-tratado.csv`;
+        const url = window.URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = filename;
+        anchor.click();
+        window.URL.revokeObjectURL(url);
+        this.exportSuccess = 'CSV tratado gerado e baixado com sucesso. A operação foi registrada na Auditoria.';
+        this.cdr.markForCheck();
+      },
+      error: (error: unknown) => {
+        this.isExporting = false;
+        this.exportError = this.getErrorMessage(error, 'Não foi possível gerar o CSV tratado.');
         this.cdr.markForCheck();
       },
     });
