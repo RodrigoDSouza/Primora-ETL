@@ -363,6 +363,41 @@ OPERATIONS = {
         request={"multipart/form-data": UPLOAD},
         errors=(400, 413, 415),
     ),
+    "importacao-upload-temporario": Operation(
+        IMPORT,
+        "Receber importação temporária sem autenticação",
+        inline_serializer(
+            "ImportacaoTemporariaRecebida",
+            fields={
+                **{name: field for name, field in IMPORT_PAYLOAD.fields.items()},
+                "access_token": s.CharField(),
+            },
+        ),
+        status=201,
+        request={"multipart/form-data": UPLOAD},
+        errors=(400, 413, 415, 429, 503),
+    ),
+    "importacao-vincular-temporaria": Operation(
+        IMPORT,
+        "Vincular importação temporária à conta autenticada",
+        inline_serializer(
+            "ImportacaoTemporariaVinculada",
+            fields={
+                **{name: field for name, field in IMPORT_PAYLOAD.fields.items()},
+                "vinculada": s.BooleanField(),
+            },
+        ),
+        params=(
+            OpenApiParameter(
+                "X-Import-Access",
+                str,
+                OpenApiParameter.HEADER,
+                required=True,
+                description="Credencial temporária emitida no upload anônimo.",
+            ),
+        ),
+        errors=(400, 403, 404, 503),
+    ),
     "importacao-prevalidar": Operation(
         IMPORT,
         "Pré-validar aba da planilha",
