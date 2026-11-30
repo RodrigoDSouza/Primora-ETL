@@ -6,7 +6,7 @@
   } @else if (detail) {
     <div class="registro-detail-summary">
       <span class="eyebrow">DETALHAMENTO DO REGISTRO</span>
-      <p>Abra cada pendência para corrigir o campo. A validação oficial é feita pelo backend.</p>
+      <p>Abra uma pendência para corrigi-la ou um alerta para complementar o dado opcionalmente. A validação oficial é feita pelo backend.</p>
     </div>
 
     @if (pendingOccurrences.length > 0) {
@@ -36,6 +36,12 @@
                   <span>Valor efetivo atual</span>
                   <strong>{{ detail.valores_efetivos[occurrence.campo] ?? '—' }}</strong>
                 </div>
+                @if (occurrence.codigo === 'CNPJ_VERIFICADOR_INVALIDO') {
+                  <p class="registro-cnpj-guidance">
+                    Este CNPJ tem 14 posições, mas os dígitos verificadores não correspondem à base informada.
+                    Informe o número correto conforme a fonte cadastral. O sistema não inventa nem ajusta os dígitos automaticamente.
+                  </p>
+                }
                 @if (isEditable(occurrence)) {
                   <label class="registro-input-label" [for]="'correcao-' + occurrence.campo">
                     Novo valor para {{ occurrence.campo }}
