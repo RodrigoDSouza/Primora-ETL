@@ -129,6 +129,18 @@ describe('RegistroDetalhe', () => {
     });
   });
 
+  it('rejects an empty correction before calling the API', () => {
+    const { fixture, cargaService } = createComponent();
+    const component = fixture.componentInstance;
+
+    component.toggleOccurrence(occurrence);
+    component.setDraftValue('cnpj', '   ');
+    component.saveOccurrence(occurrence);
+
+    expect(cargaService.correctRecord).not.toHaveBeenCalled();
+    expect(component.actionError).toContain('não pode ficar vazio');
+  });
+
   it('does not allow an unchanged effective value to be submitted', () => {
     const { fixture, cargaService } = createComponent();
     const component = fixture.componentInstance;
