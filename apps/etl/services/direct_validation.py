@@ -64,6 +64,12 @@ def revalidar_lote_correcao_direta(*, execucao_id, user, revisao_id):
         normalization.RULE_VERSION,
         "3a.1+" + normalization.RULE_VERSION,
         "3a.1+" + normalization.RULE_VERSION + "-2f",
+        # Existing executions remain revalidatable after the severity-only rule update.
+        "2.0.1",
+        "3a.1+2.0.1",
+        "3a.1+2.0.1-2f",
+        "3a.1+local2.0.1",
+        "3a.1+local2.0.1-2f",
     }
     if (
         source is None
