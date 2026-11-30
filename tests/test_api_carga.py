@@ -1,145 +1,103 @@
-"""Contratos REST da etapa Carga: resumo, escopo e paginação dos resultados."""
+"""Testes da nova consulta paginada da revisão direta na Carga."""
 
 import pytest
 from django.urls import reverse
 
-from apps.etl.models import ResultadoValidacao
+from apps.etl.models import RevisaoRegistro, ResultadoValidacao
 from apps.etl.services.processing import process_import
-from apps.etl.services.review import decide_pending
+from apps.etl.services.direct_corrections import registrar_correcao_direta
 
 from . import test_processing as processing_fixtures
-from . import test_review as review_fixtures
 
 imported_factory = processing_fixtures.imported_factory
 treatment_row = processing_fixtures.treatment_row
 
-# pending_factory foi definida em test_review.py e depende de fixtures
-# declaradas em test_cep_processing.py. Reexponha as dependências neste
-# módulo para que o pytest consiga resolvê-las ao preparar o teste.
-enabled_cep = review_fixtures.enabled_cep
-postal_import = review_fixtures.postal_import
-postal_row = review_fixtures.postal_row
-no_real_postal_queries = review_fixtures.no_real_postal_queries
-pending_factory = review_fixtures.pending_factory
-
 pytestmark = pytest.mark.django_db
 
 
-def api_url(name, execution_id):
-    return reverse(f"api:{name}", kwargs={"pk": str(execution_id)})
-
-
-def test_load_summary_separates_treated_alerts_errors_and_review_pending(
-    authenticated_client, pending_factory
-):
-    pending = pending_factory()
-    execution = pending.execucao
-    client = execution.clientes_tratados.get()
-    # A fixture postal já cria um alerta que origina a pendência; somamos
-    # outro alerta e um erro para verificar a contagem por severidade.
-    ResultadoValidacao.objects.create(
-        cliente=client,
-        execucao=execution,
-        campo="email",
-        codigo_regra="SINTETICO_ALERTA",
-        resultado="registrado",
-        severidade="alerta",
-        mensagem="Alerta sintético",
-    )
-    ResultadoValidacao.objects.create(
-        cliente=client,
-        execucao=execution,
-        campo="cnpj",
-        codigo_regra="SINTETICO_ERRO",
-        resultado="registrado",
-        severidade="erro",
-        mensagem="Erro sintético",
+def endpoint(execution_id):
+    return reverse(
+        "api:execucao-carga-registros-diretos",
+        kwargs={"pk": str(execution_id)},
     )
 
-    response = authenticated_client.get(api_url("execucao-carga-resumo", execution.pk))
-    assert response.status_code == 200, response.content
-    body = response.json()
-    assert body["execucao_id"] == str(execution.pk)
-    assert body["dados_tratados"] == {"total": 1}
-    assert body["alertas"] == {
-        "ocorrencias": 2,
-        "registros_afetados": 1,
-        "erros": {"ocorrencias": 1, "registros_afetados": 1},
-    }
-    assert body["pendencias"] == {
-        "total": 1,
-        "abertas": 1,
-        "aprovadas": 0,
-        "rejeitadas": 0,
-    }
 
-
-def test_load_summary_hides_another_owners_execution(
-    authenticated_client, imported_factory, other_user
-):
-    document, _ = imported_factory(owner=other_user)
-    execution = process_import(arquivo_id=document.pk, user=other_user)
-    response = authenticated_client.get(api_url("execucao-carga-resumo", execution.pk))
-    assert response.status_code == 404
-
-
-def test_load_results_include_review_items_and_their_decisions(
-    authenticated_client, pending_factory, user
-):
-    pending = pending_factory()
-    path = api_url("execucao-resultados", pending.execucao_id)
-
-    response = authenticated_client.get(path)
-    assert response.status_code == 200, response.content
-    record = response.json()["results"][0]
-    treated = record["tratado"]
-    assert treated["id"] == pending.cliente_id
-    assert len(treated["pendencias_revisao"]) == 1
-
-    review_item = treated["pendencias_revisao"][0]
-    assert review_item["id"] == str(pending.pk)
-    assert review_item["execucao_id"] == str(pending.execucao_id)
-    assert review_item["validacao_origem"]["id"] == pending.validacao_origem_id
-    assert review_item["origem"] == "postal"
-    assert review_item["situacao"] == "aberta"
-    assert review_item["campos"] == pending.campos
-    assert review_item["valores_anteriores"] == {
-        field: pending.valores_anteriores.get(field) for field in pending.campos
-    }
-    assert review_item["valores_propostos"] == pending.valores_propostos
-    assert review_item["decisao"] is None
-
-    decision = decide_pending(
-        pendencia_id=pending.pk,
-        user=user,
-        resultado="aprovada",
-        justificativa="Conferido no cadastro.",
-    )
-    refreshed = authenticated_client.get(path)
-    assert refreshed.status_code == 200, refreshed.content
-    review_item = refreshed.json()["results"][0]["tratado"]["pendencias_revisao"][0]
-    assert review_item["situacao"] == "aprovada"
-    assert review_item["decisao"]["id"] == str(decision.pk)
-    assert review_item["decisao"]["resultado"] == "aprovada"
-    assert review_item["decisao"]["justificativa"] == "Conferido no cadastro."
-
-
-def test_load_results_api_returns_25_rows_per_page(
+def test_direct_load_lists_all_records_and_counters(
     authenticated_client, imported_factory, treatment_row, user
 ):
     rows = [{**treatment_row, "id_cliente": f"{index:05d}"} for index in range(27)]
     document, _ = imported_factory(rows=rows)
     execution = process_import(arquivo_id=document.pk, user=user)
 
-    first = authenticated_client.get(api_url("execucao-resultados", execution.pk))
-    assert first.status_code == 200, first.content
-    assert first.json()["count"] == 27
-    assert len(first.json()["results"]) == 25
-    assert first.json()["next"]
+    response = authenticated_client.get(endpoint(execution.pk))
+    assert response.status_code == 200, response.content
+    body = response.json()
+    assert body["count"] == 27
+    assert len(body["results"]) == 25
+    assert body["contadores"]["todos"] == 27
+    assert body["contadores"]["pendentes"] + body["contadores"]["resolvidos"] == 27
+    assert body["situacao_selecionada"] == "todos"
+    first = body["results"][0]
+    assert first["numero_linha"] == 1
+    assert first["dados_originais"]
+    assert first["valores_tratados"]
+    assert first["valores_efetivos"] == first["valores_tratados"]
+    assert first["situacao"] in {"pendente", "resolvido"}
 
-    second = authenticated_client.get(
-        api_url("execucao-resultados", execution.pk) + "?page=2"
+
+def test_direct_load_filters_original_errors_as_pending(
+    authenticated_client, imported_factory, treatment_row, user
+):
+    document, _ = imported_factory(rows=[treatment_row])
+    execution = process_import(arquivo_id=document.pk, user=user)
+    client = execution.clientes_tratados.get()
+    ResultadoValidacao.objects.create(
+        cliente=client,
+        execucao=execution,
+        campo="email",
+        codigo_regra="ERRO_SINTETICO",
+        resultado="invalido",
+        severidade=ResultadoValidacao.Severidade.ERRO,
+        mensagem="Erro sintético",
     )
-    assert second.status_code == 200, second.content
-    assert len(second.json()["results"]) == 2
-    assert second.json()["previous"]
+
+    response = authenticated_client.get(endpoint(execution.pk) + "?situacao=pendente")
+    assert response.status_code == 200, response.content
+    body = response.json()
+    assert body["count"] == 1
+    assert body["contadores"] == {"todos": 1, "pendentes": 1, "resolvidos": 0}
+    assert body["results"][0]["situacao"] == "pendente"
+    assert body["results"][0]["ocorrencias"][0]["codigo"] == "ERRO_SINTETICO"
+
+
+def test_direct_load_keeps_revision_pending_until_matching_assessment(
+    authenticated_client, imported_factory, treatment_row, user
+):
+    document, _ = imported_factory(rows=[treatment_row])
+    execution = process_import(arquivo_id=document.pk, user=user)
+    client = execution.clientes_tratados.get()
+    revision = registrar_correcao_direta(
+        cliente_id=client.pk,
+        user=user,
+        valores={"razao_social": "Empresa revisada"},
+    )
+    response = authenticated_client.get(endpoint(execution.pk) + "?situacao=pendente")
+    assert response.status_code == 200, response.content
+    assert response.json()["count"] == 1
+    record = response.json()["results"][0]
+    assert record["situacao"] == "pendente"
+    assert record["revisao_direta_id"] == str(revision.pk)
+    assert record["valores_efetivos"]["razao_social"] == "Empresa revisada"
+
+
+def test_direct_load_rejects_invalid_filters_and_hides_other_owner(
+    authenticated_client, imported_factory, treatment_row, user, other_user
+):
+    document, _ = imported_factory(rows=[treatment_row], owner=other_user)
+    execution = process_import(arquivo_id=document.pk, user=other_user)
+    assert authenticated_client.get(endpoint(execution.pk)).status_code == 404
+    own_document, _ = imported_factory(rows=[treatment_row], owner=user)
+    own_execution = process_import(arquivo_id=own_document.pk, user=user)
+    assert authenticated_client.get(endpoint(own_execution.pk) + "?situacao=desconhecido").status_code == 400
+    assert authenticated_client.get(endpoint(own_execution.pk) + "?page=1&page=2").status_code == 400
+    assert authenticated_client.get(endpoint("invalido")).status_code == 404
