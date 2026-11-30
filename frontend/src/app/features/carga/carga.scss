@@ -291,11 +291,7 @@
 }
 
 .carga-record {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 18px;
-  padding: 15px 17px;
+  overflow: hidden;
   border: 1px solid var(--line, #dde6e9);
   border-radius: 10px;
   background: #fff;
@@ -304,6 +300,42 @@
   &:hover {
     border-color: #b8d2ca;
   }
+}
+
+.carga-record-trigger {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  padding: 15px 17px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--teal, #087f79);
+    outline-offset: -3px;
+  }
+}
+
+.carga-record-expanded {
+  border-color: #a9cfc3;
+  box-shadow: 0 3px 12px #183c370d;
+}
+
+.carga-record-chevron {
+  display: inline-grid;
+  width: 25px;
+  height: 25px;
+  place-items: center;
+  border-radius: 50%;
+  background: #edf5f3;
+  color: var(--teal-dark, #06645f);
+  font-size: 1rem;
+  font-weight: 700;
 }
 
 .carga-record-pending {
@@ -441,7 +473,7 @@
     grid-template-columns: 1fr;
   }
 
-  .carga-record {
+  .carga-record-trigger {
     align-items: flex-start;
   }
 
