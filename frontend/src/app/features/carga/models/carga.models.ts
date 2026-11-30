@@ -89,7 +89,7 @@ export interface CargaCorrectionResponse {
   versao: number;
   valores_anteriores: Record<string, unknown>;
   valores_efetivos: Record<string, unknown>;
-  campos_alterados: Record<string, unknown>;
+  campos_alterados: string[];
   situacao: string;
   criado_em: string;
 }
