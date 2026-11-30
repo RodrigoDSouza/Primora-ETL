@@ -89,6 +89,33 @@
         </article>
       </section>
 
+      <section class="carga-export-panel panel" aria-labelledby="carga-export-title">
+        <div>
+          <span class="eyebrow">RESULTADO FINAL</span>
+          <h2 id="carga-export-title">Exportar dados tratados</h2>
+          @if (isLoadingGold) {
+            <p>Verificando a elegibilidade dos registros…</p>
+          } @else if (goldSummary && goldSummary.indicadores.nao_elegiveis === 0) {
+            <p>Todos os {{ goldSummary.indicadores.total_registros }} registros estão elegíveis. O CSV completo pode ser gerado.</p>
+          } @else if (goldSummary) {
+            <p>{{ goldSummary.indicadores.nao_elegiveis }} registro(s) ainda possuem pendências bloqueantes. Resolva-as na lista abaixo para liberar a exportação.</p>
+          } @else {
+            <p>{{ goldError || 'A elegibilidade ainda não foi confirmada.' }}</p>
+          }
+        </div>
+        <button type="button" class="button button-primary"
+          (click)="exportCsv()"
+          [disabled]="isLoadingGold || isExporting || !goldSummary || goldSummary.indicadores.nao_elegiveis > 0">
+          @if (isExporting) { Gerando CSV… } @else { Baixar CSV tratado }
+        </button>
+        @if (exportError) {
+          <div class="notice notice-error" role="alert">{{ exportError }}</div>
+        }
+        @if (exportSuccess) {
+          <div class="notice notice-success" role="status">{{ exportSuccess }}</div>
+        }
+      </section>
+
       <section class="carga-records panel" aria-labelledby="carga-records-title">
         <div class="carga-records-heading">
           <div>
