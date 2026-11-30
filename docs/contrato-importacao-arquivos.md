@@ -366,3 +366,8 @@ futuros permanecem no [plano de testes](plano-de-testes.md).
 - Aprovar catálogo de equivalências de bairros e vendedores.
 - Implementar enriquecimento externo, revisão humana, dashboard completo e exportação.
 - Planejar filas e hospedagem Render/Supabase em etapas próprias.
+
+
+### Política de severidade do CNPJ — regras 2.0.2
+
+Um CNPJ com estrutura válida e dígito verificador incompatível recebe `CNPJ_VERIFICADOR_INVALIDO` como alerta não bloqueante. O valor tratado permanece preservado, sem correção automática. Essa classificação permite que o registro siga como resolvido com alertas quando não houver outros bloqueios. Sequências repetidas e estruturas inválidas não são abrangidas por essa exceção.
