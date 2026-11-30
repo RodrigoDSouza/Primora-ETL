@@ -1,7 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, of, switchMap } from 'rxjs';
-import type { ReviewPending } from './review.service';
 
 export interface ProcessingError {
   codigo: string;
@@ -47,7 +46,6 @@ export interface TreatedRecord {
 
   alteracoes: ProcessingChange[];
   validacoes: ProcessingValidation[];
-  pendencias_revisao: ReviewPending[];
   status_qualidade: string;
 }
 
