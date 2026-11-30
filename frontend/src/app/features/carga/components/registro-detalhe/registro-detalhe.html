@@ -50,7 +50,7 @@
                     <button type="button" class="registro-save-button"
                       (click)="saveOccurrence(occurrence)"
                       [disabled]="savingOccurrenceKey !== null">
-                      {{ savingOccurrenceKey === occurrenceKey(occurrence) ? 'Salvando e validando…' : 'Salvar correção e validar' }}
+                      {{ savingOccurrenceKey === occurrenceKey(occurrence) ? savingLabel(occurrence) : actionLabel(occurrence) }}
                     </button>
                   </div>
                 } @else {
@@ -70,14 +70,55 @@
     @if (alertOccurrences.length > 0) {
       <section class="registro-alerts" aria-labelledby="registro-alerts-title">
         <h3 id="registro-alerts-title">Alertas informativos ({{ alertOccurrences.length }})</h3>
+        <p class="registro-alerts-hint">Os alertas não impedem a resolução. Se desejar, você pode complementar ou corrigir um campo disponível.</p>
         @for (occurrence of alertOccurrences; track occurrenceKey(occurrence)) {
-          <article class="registro-alert">
-            <div>
-              <strong>{{ occurrence.campo }}</strong>
-              <span>Alerta</span>
-            </div>
-            <p>{{ occurrence.mensagem }}</p>
-            <small>{{ occurrence.codigo }} · {{ occurrence.origem }}</small>
+          <article class="registro-alert" [class.registro-alert-expanded]="isOccurrenceExpanded(occurrence)">
+            <button type="button" class="registro-alert-trigger"
+              [attr.aria-expanded]="isOccurrenceExpanded(occurrence)"
+              (click)="toggleOccurrence(occurrence)">
+              <span class="registro-alert-title">
+                <strong>{{ occurrence.campo }}</strong>
+                <small>{{ occurrence.mensagem }}</small>
+                <small class="registro-alert-code">{{ occurrence.codigo }} · {{ occurrence.origem }}</small>
+              </span>
+              <span class="registro-alert-side">
+                <span>Informativo</span>
+                <span class="registro-alert-chevron" aria-hidden="true">
+                  {{ isOccurrenceExpanded(occurrence) ? '−' : '+' }}
+                </span>
+              </span>
+            </button>
+            @if (isOccurrenceExpanded(occurrence)) {
+              <div class="registro-alert-editor">
+                <div class="registro-current-value">
+                  <span>Valor efetivo atual</span>
+                  <strong>{{ detail.valores_efetivos[occurrence.campo] ?? 'Não informado' }}</strong>
+                </div>
+                @if (isEditable(occurrence)) {
+                  <label class="registro-input-label" [for]="'correcao-alerta-' + occurrence.campo">
+                    Valor opcional para {{ occurrence.campo }}
+                  </label>
+                  <input class="registro-correction-input" type="text"
+                    [id]="'correcao-alerta-' + occurrence.campo"
+                    [value]="draftValues[occurrence.campo] ?? ''"
+                    (input)="setDraftValue(occurrence.campo, $any($event.target).value)"
+                    [disabled]="savingOccurrenceKey !== null"
+                    autocomplete="off" />
+                  <div class="registro-editor-actions">
+                    <button type="button" class="registro-save-button"
+                      (click)="saveOccurrence(occurrence)"
+                      [disabled]="savingOccurrenceKey !== null">
+                      {{ savingOccurrenceKey === occurrenceKey(occurrence) ? savingLabel(occurrence) : actionLabel(occurrence) }}
+                    </button>
+                  </div>
+                  <small class="registro-optional-note">Você pode deixar este alerta sem alteração. Ele não bloqueia a resolução do registro.</small>
+                } @else {
+                  <p class="registro-not-editable">
+                    Este alerta é apenas informativo e não corresponde a um campo editável pela correção direta.
+                  </p>
+                }
+              </div>
+            }
           </article>
         }
       </section>
