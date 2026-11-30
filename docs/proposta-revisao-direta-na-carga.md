@@ -279,3 +279,28 @@ Testes novos adicionados para resolução, permanência de erros bloqueantes e d
 - Exportação dos valores revisados nos três formatos.
 
 **Pendente:** executar localmente `tests/test_gold.py` e `tests/test_exports.py`, depois a regressão `tests/test_direct_corrections.py`, além de `uv run python manage.py check` e `uv run python manage.py makemigrations --check --dry-run`. A etapa só deve ser considerada validada após esses resultados.
+
+
+## Andamento da implementação — Etapa 4.1
+
+**Status: implementação enviada para validação local.**
+
+- Criado o endpoint autenticado `GET /api/v1/execucoes/{id}/carga/registros/`.
+- A consulta aceita `situacao=todos|pendente|resolvido` e paginação por `page`, com 25 registros por página.
+- A resposta inclui contadores globais das três abas, independentemente do filtro selecionado.
+- Cada registro apresenta dados originais, snapshot tratado, valores efetivos, estado, referências da revisão/avaliação e ocorrências.
+- O estado considera a última revisão e a avaliação correspondente. Uma revisão sem avaliação correspondente permanece pendente.
+- Na ausência de revisão direta, erros históricos do tratamento mantêm o registro pendente; alertas não bloqueantes não bloqueiam a visão de resolvidos.
+- O endpoint restringe a execução ao proprietário e verifica o vínculo com a importação de origem.
+- A rota antiga de resultados permanece intacta nesta entrega; a nova tela poderá migrar para o contrato novo sem quebra antecipada de consumidores.
+
+**Testes adicionados:** `tests/test_api_carga_direta.py`, cobrindo listagem, paginação, filtros, erros originais, revisão ainda não avaliada e isolamento entre proprietários.
+
+**Pendente:** executar localmente:
+
+```powershell
+uv run pytest tests/test_api_carga_direta.py tests/test_api_carga.py -n 4 -q
+uv run python manage.py check
+```
+
+A Etapa 4.1 só será considerada validada após os resultados locais. Não foram executados testes neste ambiente remoto.
