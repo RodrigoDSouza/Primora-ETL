@@ -2,6 +2,11 @@
 
 from uuid import UUID
 
+from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
+
 from django.db.models import (
     Case,
     CharField,
@@ -16,12 +21,14 @@ from django.db.models import (
     When,
 )
 from django.shortcuts import get_object_or_404
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.api.pagination import ApiPagination
+from apps.api.parsers import StrictJSONParser
+from apps.api.permissions import IsResourceOwner
 from apps.etl.models import (
     AvaliacaoRegistro,
     ClienteTratado,
@@ -32,8 +39,11 @@ from apps.etl.models import (
 
 from .base import OwnedReadOnlyMixin
 from apps.api.serializers.carga_direta import (
+    CorrecaoDiretaInputSerializer,
     DetalheRegistroCargaDiretaSerializer,
     RegistroCargaDiretaSerializer,
+    RevalidacaoDiretaInputSerializer,
+    RevisaoDiretaCriadaSerializer,
 )
 
 
@@ -302,3 +312,106 @@ class ExecucaoRegistroCargaDiretaDetailView(OwnedReadOnlyMixin, APIView):
         client.api_avaliacao_atual = assessments[0] if assessments else None
 
         return Response(DetalheRegistroCargaDiretaSerializer(client).data)
+
+
+
+class CargaDiretaWriteMixin:
+    permission_classes = [IsAuthenticated, IsResourceOwner]
+    parser_classes = [StrictJSONParser]
+
+    @method_decorator(never_cache)
+    def dispatch(self, *args, **kwargs):
+        return super().dispatch(*args, **kwargs)
+
+    def handle_exception(self, exc):
+        if isinstance(exc, DjangoValidationError):
+            detail = exc.message_dict if hasattr(exc, "message_dict") else exc.messages
+            exc = ValidationError(detail)
+        elif isinstance(exc, DjangoPermissionDenied):
+            exc = PermissionDenied()
+        return super().handle_exception(exc)
+
+    def execution(self, request, pk):
+        try:
+            execution_id = UUID(str(pk))
+        except (ValueError, TypeError, AttributeError):
+            raise NotFound() from None
+        execution = get_object_or_404(
+            ExecucaoETL.objects.select_related("arquivo", "execucao_origem").filter(
+                pk=execution_id,
+                arquivo__usuario=request.user,
+                usuario=request.user,
+                tipo=ExecucaoETL.Tipo.TRATAMENTO,
+                status__in=(
+                    ExecucaoETL.Status.CONCLUIDO,
+                    ExecucaoETL.Status.CONCLUIDO_COM_ALERTAS,
+                ),
+                execucao_origem__tipo=ExecucaoETL.Tipo.IMPORTACAO,
+                execucao_origem__status=ExecucaoETL.Status.CONCLUIDO,
+            )
+        )
+        if (
+            execution.execucao_origem_id is None
+            or execution.execucao_origem.arquivo_id != execution.arquivo_id
+        ):
+            raise NotFound()
+        self.check_object_permissions(request, execution)
+        return execution
+
+
+class RegistroCargaDiretaCorrecaoView(CargaDiretaWriteMixin, APIView):
+    """Registra correção versionada sem alterar o snapshot original."""
+
+    http_method_names = ["post", "options"]
+
+    def post(self, request, pk, cliente_id):
+        execution = self.execution(request, pk)
+        client = get_object_or_404(
+            ClienteTratado.objects.filter(
+                pk=cliente_id,
+                execucao=execution,
+                registro_bruto__execucao_id=execution.execucao_origem_id,
+                registro_bruto__execucao__arquivo_id=execution.arquivo_id,
+            )
+        )
+        self.check_object_permissions(request, client)
+        serializer = CorrecaoDiretaInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        from apps.etl.services.direct_corrections import registrar_correcao_direta
+
+        revision = registrar_correcao_direta(
+            cliente_id=client.pk,
+            user=request.user,
+            valores=serializer.validated_data["valores"],
+        )
+        return Response(RevisaoDiretaCriadaSerializer(revision).data, status=201)
+
+
+class ExecucaoCargaDiretaRevalidarView(CargaDiretaWriteMixin, APIView):
+    """Solicita revalidação integral do lote para a revisão mais recente."""
+
+    http_method_names = ["post", "options"]
+
+    def post(self, request, pk):
+        execution = self.execution(request, pk)
+        serializer = RevalidacaoDiretaInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        from apps.etl.services.direct_validation import revalidar_lote_correcao_direta
+
+        result = revalidar_lote_correcao_direta(
+            execucao_id=execution.pk,
+            user=request.user,
+            revisao_id=serializer.validated_data["revisao_id"],
+        )
+        return Response(
+            {
+                "lote_id": result["lote_id"],
+                "execucao_id": result["execucao_id"],
+                "total_registros": result["total_registros"],
+                "pendentes": result["pendentes"],
+                "resolvidos": result["resolvidos"],
+                "resolvidos_com_alertas": result["resolvidos_com_alertas"],
+            }
+        )
