@@ -494,7 +494,7 @@ def test_local_snapshot_and_external_cache_remain_isolated_across_reprocessing(
     assert factory.viacep.query.call_count == 2
     assert ConsultaCEP.objects.count() == 2
     local.refresh_from_db()
-    assert local.versao_regras == "2.0.1"
+    assert local.versao_regras == "2.0.3"
     assert local.metricas == old_metrics
     assert list(local.clientes_tratados.values()) == old_client
     assert list(local.validacoes.values()) == old_issues
