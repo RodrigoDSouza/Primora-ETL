@@ -4,7 +4,7 @@
 
 **Primora ETL | Planejamento v1.0 | 29/10/2026**  
 **Revisão documental:** 30/10/2026. Normalizações locais e CNPJ estão implementados
-nas regras `2.0.2`; confronto com APIs e revisão humana permanecem planejados.
+nas regras `2.0.3`; confronto com APIs e revisão humana permanecem planejados.
 Os resultados executados estão nos registros da [Etapa 2](implementacao-etapa-2.md)
 e da [correção de datas](correcao-datas-etapa-2.md).
 **Complemento documental de telefonia:** 03/11/2026; referências e comportamento
@@ -30,7 +30,7 @@ O CSV do professor (47 linhas, 11 colunas) é um conjunto de referência, não u
 ## ADR-011 — CNPJ alfanumérico
 A partir de julho de 2026, CNPJs numéricos e alfanuméricos coexistem. Os identificadores têm **14 posições**: as **12 primeiras** admitem letras A-Z e números 0-9, e as **duas finais** são verificadores **numéricos**. O algoritmo dos dígitos verificadores considera a regra oficial da Receita Federal e também deve operar com CNPJ legado. Não aplicar regex exclusivamente numérica, `int()` ou `astype(int)`.
 
-**Modelo:** `cnpj VARCHAR(14)` (ou string Django `max_length=14`, nullable conforme política do ETL). Guardar valor original na camada bruta e valor normalizado no tratado; versionar regra de validação.
+**Modelo:** `cnpj VARCHAR(14)` (ou string Django `max_length=14`, obrigatório no fluxo de Carga; ausência gera pendência bloqueante). Guardar valor original na camada bruta e valor normalizado no tratado; versionar regra de validação.
 
 **Validade matemática não é situação cadastral.** Como CNPJs do desafio são fictícios, nunca corrigir os dígitos para fazê-los passar e não classificar a empresa como inexistente com base apenas no cálculo.
 
@@ -128,3 +128,10 @@ Formato do JSON aceito; política de colunas opcionais/obrigatórias; datas amb�
 ### Atualização de severidade do dígito verificador — regras 2.0.2
 
 A partir de `2.0.2`, `CNPJ_VERIFICADOR_INVALIDO` permanece registrado como alerta não bloqueante: o valor é preservado e os dígitos não são inventados. CNPJ estruturalmente inválido, sequência repetida e demais erros cadastrais continuam seguindo suas próprias severidades. A mudança corrige a divergência entre a matriz CNPJ-06 (alertar e preservar) e a classificação anterior como erro bloqueante. A validade matemática não comprova existência ou situação cadastral.
+
+
+### Política de CNPJ obrigatório e consolidação — regras 2.0.3
+
+Na Carga, `CNPJ_AUSENTE` é erro bloqueante: o registro permanece pendente até receber um valor não vazio e ser revalidado. O endpoint de correção direta recusa valores nulos, vazios ou compostos somente por espaços. A ausência não é tratada como um alerta opcional.
+
+Para evitar caixas redundantes, um CNPJ com mais de 14 posições gera somente `CNPJ_EXCEDE_LIMITE` como causa principal; não é emitida também uma segunda ocorrência `CNPJ_ESTRUTURA_INVALIDA` para o mesmo excesso. O valor bruto permanece preservado e o valor tratado não é truncado. Diagnósticos históricos equivalentes são suprimidos quando a regra atual já representa a mesma falha.
