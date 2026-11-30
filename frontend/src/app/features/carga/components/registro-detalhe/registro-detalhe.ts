@@ -1,7 +1,20 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnChanges, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  EventEmitter,
+  Input,
+  OnChanges,
+  Output,
+  inject,
+} from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 
-import { CargaRecord, CargaRecordDetail } from '../../models/carga.models';
+import {
+  CargaOccurrence,
+  CargaRecord,
+  CargaRecordDetail,
+} from '../../models/carga.models';
 import { CargaService } from '../../services/carga.service';
 
 interface CampoValor {
@@ -19,13 +32,33 @@ interface CampoValor {
 export class RegistroDetalhe implements OnChanges {
   @Input({ required: true }) executionId = '';
   @Input({ required: true }) record!: CargaRecord;
+  @Output() updated = new EventEmitter<void>();
 
   private readonly cargaService = inject(CargaService);
   private readonly cdr = inject(ChangeDetectorRef);
 
+  readonly editableFields = [
+    'id_cliente',
+    'razao_social',
+    'cnpj',
+    'telefone',
+    'email',
+    'bairro_informado',
+    'cep',
+    'cidade',
+    'uf',
+    'data_cadastro',
+    'vendedor_responsavel',
+  ];
+
   detail: CargaRecordDetail | null = null;
   isLoading = false;
   errorMessage = '';
+  expandedOccurrenceKey: string | null = null;
+  draftValues: Record<string, string> = {};
+  savingOccurrenceKey: string | null = null;
+  actionMessage = '';
+  actionError = '';
 
   get originalFields(): CampoValor[] {
     return this.toFields(this.detail?.dados_originais);
@@ -39,14 +72,105 @@ export class RegistroDetalhe implements OnChanges {
     return this.toFields(this.detail?.valores_efetivos);
   }
 
+  get pendingOccurrences(): CargaOccurrence[] {
+    return (this.detail?.ocorrencias ?? []).filter((item) => item.bloqueante);
+  }
+
+  get alertOccurrences(): CargaOccurrence[] {
+    return (this.detail?.ocorrencias ?? []).filter((item) => !item.bloqueante);
+  }
+
   ngOnChanges(): void {
     if (this.executionId && this.record) this.loadDetail();
+  }
+
+  occurrenceKey(occurrence: CargaOccurrence): string {
+    return `${occurrence.campo}::${occurrence.codigo}::${occurrence.origem}`;
+  }
+
+  isOccurrenceExpanded(occurrence: CargaOccurrence): boolean {
+    return this.expandedOccurrenceKey === this.occurrenceKey(occurrence);
+  }
+
+  toggleOccurrence(occurrence: CargaOccurrence): void {
+    const key = this.occurrenceKey(occurrence);
+    this.expandedOccurrenceKey = this.expandedOccurrenceKey === key ? null : key;
+    this.actionMessage = '';
+    this.actionError = '';
+    if (this.expandedOccurrenceKey === key) {
+      const current = this.detail?.valores_efetivos[occurrence.campo];
+      this.draftValues[occurrence.campo] = this.formatValue(current) === '—'
+        ? ''
+        : this.formatValue(current);
+    }
+    this.cdr.markForCheck();
+  }
+
+  setDraftValue(field: string, value: string): void {
+    this.draftValues = { ...this.draftValues, [field]: value };
+  }
+
+  isEditable(occurrence: CargaOccurrence): boolean {
+    return occurrence.bloqueante && this.editableFields.includes(occurrence.campo);
+  }
+
+  saveOccurrence(occurrence: CargaOccurrence): void {
+    const key = this.occurrenceKey(occurrence);
+    if (!this.isEditable(occurrence) || this.savingOccurrenceKey) return;
+
+    const value = this.draftValues[occurrence.campo] ?? '';
+    const current = this.formatValue(this.detail?.valores_efetivos[occurrence.campo]);
+    if (value === current) {
+      this.actionError = 'Informe um valor diferente do valor efetivo atual.';
+      this.actionMessage = '';
+      return;
+    }
+
+    this.savingOccurrenceKey = key;
+    this.actionError = '';
+    this.actionMessage = 'Registrando correção versionada…';
+    this.cdr.markForCheck();
+
+    this.cargaService.correctRecord(this.executionId, this.record.cliente_id, {
+      valores: { [occurrence.campo]: value },
+    }).subscribe({
+      next: (revision) => {
+        this.actionMessage = 'Correção registrada. Revalidando os registros da execução…';
+        this.cdr.markForCheck();
+        this.cargaService.revalidate(this.executionId, { revisao_id: revision.id }).subscribe({
+          next: (result) => {
+            this.savingOccurrenceKey = null;
+            this.actionMessage = result.pendentes > 0
+              ? 'Revalidação concluída. Confira as pendências que permaneceram.'
+              : 'Revalidação concluída com sucesso.';
+            this.loadDetail();
+            this.updated.emit();
+            this.cdr.markForCheck();
+          },
+          error: (error: unknown) => {
+            this.savingOccurrenceKey = null;
+            this.actionMessage = '';
+            this.actionError = this.getErrorMessage(
+              error,
+              'A correção foi registrada, mas não foi possível concluir a revalidação. Atualize os dados antes de tentar novamente.',
+            );
+            this.loadDetail();
+            this.cdr.markForCheck();
+          },
+        });
+      },
+      error: (error: unknown) => {
+        this.savingOccurrenceKey = null;
+        this.actionMessage = '';
+        this.actionError = this.getErrorMessage(error, 'Não foi possível registrar a correção.');
+        this.cdr.markForCheck();
+      },
+    });
   }
 
   private loadDetail(): void {
     this.isLoading = true;
     this.errorMessage = '';
-    this.detail = null;
 
     this.cargaService.getRecordDetail(this.executionId, this.record.cliente_id).subscribe({
       next: (detail) => {
@@ -56,7 +180,7 @@ export class RegistroDetalhe implements OnChanges {
       },
       error: (error: unknown) => {
         this.isLoading = false;
-        this.errorMessage = this.getErrorMessage(error);
+        this.errorMessage = this.getErrorMessage(error, 'Não foi possível carregar os detalhes deste registro.');
         this.cdr.markForCheck();
       },
     });
@@ -76,14 +200,20 @@ export class RegistroDetalhe implements OnChanges {
     return String(value);
   }
 
-  private getErrorMessage(error: unknown): string {
+  private getErrorMessage(error: unknown, fallback: string): string {
     if (error instanceof HttpErrorResponse) {
-      if (error.status === 0) return 'Não foi possível conectar ao servidor para consultar este registro.';
-      if (error.status === 401 || error.status === 403) return 'Sua sessão expirou ou não possui autorização para consultar este registro.';
-      if (error.status === 404) return 'Este registro não foi encontrado nesta execução.';
-      const detail = error.error as { detail?: unknown } | null;
-      if (typeof detail?.detail === 'string') return detail.detail;
+      if (error.status === 0) return 'Não foi possível conectar ao servidor.';
+      if (error.status === 400) {
+        const body = error.error as { detail?: unknown; valores?: unknown } | null;
+        if (typeof body?.detail === 'string') return body.detail;
+        if (Array.isArray(body?.valores)) return body.valores.join(' ');
+        if (body?.valores && typeof body.valores === 'object') {
+          return Object.values(body.valores as Record<string, unknown>).flat().join(' ');
+        }
+      }
+      if (error.status === 401 || error.status === 403) return 'Sua sessão expirou ou não possui autorização para corrigir este registro.';
+      if (error.status === 404) return 'Este registro ou execução não foi encontrado.';
     }
-    return 'Não foi possível carregar os detalhes deste registro.';
+    return fallback;
   }
 }
