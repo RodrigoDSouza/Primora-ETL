@@ -59,7 +59,9 @@ describe('Carga', () => {
   beforeEach(() => {
     cargaService = {
       getExecution: vi.fn().mockReturnValue(of(execution)),
-      getRecords: vi.fn().mockReturnValue(of(page)),
+      getRecords: vi.fn().mockImplementation((_executionId: string, situation = 'todos') =>
+        of({ ...page, situacao_selecionada: situation }),
+      ),
     };
     processingService = {
       findLatestTreatment: vi.fn().mockReturnValue(of(null)),
@@ -108,6 +110,7 @@ describe('Carga', () => {
       1,
     );
     expect(component.selectedSituation).toBe('pendente');
+    expect(component.apiError).toBe('');
   });
 
   it('uses backend pagination metadata to navigate between pages', () => {
