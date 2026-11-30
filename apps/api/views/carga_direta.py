@@ -7,6 +7,7 @@ from django.db.models import (
     CharField,
     Count,
     Exists,
+    F,
     OuterRef,
     Prefetch,
     Q,
@@ -61,9 +62,10 @@ class ExecucaoRegistrosCargaDiretaView(OwnedReadOnlyMixin, APIView):
                 ),
                 execucao_origem__tipo=ExecucaoETL.Tipo.IMPORTACAO,
                 execucao_origem__status=ExecucaoETL.Status.CONCLUIDO,
-                execucao_origem__arquivo_id=OuterRef("arquivo_id"),
-            )[:1]
+            )
         )
+        if execution.execucao_origem_id is None or execution.execucao_origem.arquivo_id != execution.arquivo_id:
+            raise NotFound()
 
         params = request.query_params
         if set(params) - {"situacao", "page"} or any(
@@ -114,7 +116,7 @@ class ExecucaoRegistrosCargaDiretaView(OwnedReadOnlyMixin, APIView):
                         Q(api_ultima_revisao_id__isnull=False)
                         & (
                             Q(api_avaliacao_revisao_id__isnull=True)
-                            | ~Q(api_avaliacao_revisao_id=Q(api_ultima_revisao_id))
+                            | ~Q(api_avaliacao_revisao_id=F("api_ultima_revisao_id"))
                         ),
                         then=Value("pendente"),
                     ),
