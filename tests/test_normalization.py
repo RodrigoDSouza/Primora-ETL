@@ -103,10 +103,11 @@ def test_invalid_cnpj_structure_is_not_repaired_by_removing_unknown_characters(
 ):
     result = normalized(clean_record, cnpj=received)
     assert result.values["status_cnpj"] == "estrutura_invalida"
-    assert "CNPJ_ESTRUTURA_INVALIDA" in codes(result, "cnpj")
     if len(received) > 14:
+        assert codes(result, "cnpj") == {"CNPJ_EXCEDE_LIMITE"}
         assert result.values["cnpj"] is None
     else:
+        assert codes(result, "cnpj") == {"CNPJ_ESTRUTURA_INVALIDA"}
         assert result.values["cnpj"] == received
 
 
@@ -126,6 +127,8 @@ def test_missing_cnpj_classification(clean_record, received):
     assert result.values["cnpj"] is None
     assert result.values["status_cnpj"] == "ausente"
     assert "CNPJ_AUSENTE" in codes(result, "cnpj")
+    issue = next(issue for issue in result.issues if issue.code == "CNPJ_AUSENTE")
+    assert issue.severity == "erro"
 
 
 def test_names_ids_and_sellers_preserve_semantics_and_zeros(clean_record):
@@ -408,7 +411,7 @@ def test_named_month_first_dates_preserve_original_and_audit_explicit_rule(
     assert change.original == received
     assert change.treated == expected.isoformat()
     assert change.rule_code == "DATA_MES_NOME_INICIAL"
-    assert change.rule_version == RULE_VERSION == "2.0.2"
+    assert change.rule_version == RULE_VERSION == "2.0.3"
 
 
 @pytest.mark.parametrize(
@@ -461,7 +464,7 @@ def test_previous_date_formats_keep_their_audit_rule(clean_record):
         assert result.values["data_cadastro"] == date(2026, 2, 1)
         change = next(change for change in result.changes if change.field == "data_cadastro")
         assert change.rule_code == "DATA_FORMATO_EXPLICITO"
-        assert change.rule_version == "2.0.2"
+        assert change.rule_version == "2.0.3"
 
 
 @pytest.mark.parametrize(
