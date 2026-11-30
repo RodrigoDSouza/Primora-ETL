@@ -109,7 +109,7 @@ describe('RegistroDetalhe', () => {
     const component = fixture.componentInstance;
 
     component.toggleOccurrence(occurrence);
-    component.setDraftValue('cnpj', 'Nome efetivo');
+    component.setDraftValue('cnpj', '123');
     component.saveOccurrence(occurrence);
 
     expect(cargaService.correctRecord).not.toHaveBeenCalled();
