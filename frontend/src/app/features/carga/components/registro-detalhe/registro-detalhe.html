@@ -89,6 +89,14 @@
     @if (actionError) {
       <p class="registro-action-error" role="alert">{{ actionError }}</p>
     }
+    @if (pendingRevisionId) {
+      <div class="registro-retry-row">
+        <button type="button" class="registro-save-button"
+          (click)="retryRevalidation()" [disabled]="savingOccurrenceKey !== null">
+          {{ savingOccurrenceKey === 'revalidation' ? 'Revalidando…' : 'Tentar revalidação novamente' }}
+        </button>
+      </div>
+    }
 
     <div class="registro-snapshots">
       <section class="registro-snapshot">
