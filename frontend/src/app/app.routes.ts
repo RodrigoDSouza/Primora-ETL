@@ -5,8 +5,6 @@ import { ImportDetail } from './features/imports/detail';
 import { Upload } from './features/imports/upload';
 import { Carga } from './features/carga/carga';
 import { AuditHistory } from './features/audit/history';
-import { Review } from './features/review/review';
-import { ReviewHub } from './features/review/review-hub';
 import { authGuard } from './core/guards/auth.guard';
 
 export const routes: Routes = [
@@ -29,13 +27,13 @@ export const routes: Routes = [
   },
   {
     path: 'revisao',
-    component: ReviewHub,
-    canActivate: [authGuard],
+    redirectTo: 'auditoria',
+    pathMatch: 'full',
   },
   {
     path: 'importacoes/:id/tratamento/execucoes/:executionId/revisao',
-    component: Review,
-    canActivate: [authGuard],
+    redirectTo: '/importacoes/:id/tratamento/execucoes/:executionId',
+    pathMatch: 'full',
   },
   {
     path: 'importacoes/:id/tratamento/execucoes/:executionId',
