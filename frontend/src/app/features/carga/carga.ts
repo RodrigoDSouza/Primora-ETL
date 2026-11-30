@@ -362,6 +362,7 @@ export class Carga {
       if (error.status === 0) return 'Não foi possível conectar ao servidor Django.';
       if (error.status === 401 || error.status === 403) return 'Sua sessão expirou ou não possui autorização para acessar esta Carga.';
       if (error.status === 404) return 'A execução não foi encontrada ou ainda não está disponível para a Carga.';
+      if (error.status === 409) return 'A elegibilidade ou os dados mudaram durante a exportação. Atualize a Carga e confira as pendências antes de tentar novamente.';
       const body = error.error as { detail?: unknown } | null;
       if (typeof body?.detail === 'string') return body.detail;
     }
