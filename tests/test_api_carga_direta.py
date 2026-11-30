@@ -1,0 +1,107 @@
+"""Testes da nova consulta paginada da revisão direta na Carga."""
+
+import pytest
+from django.urls import reverse
+
+from apps.etl.models import AvaliacaoRegistro, RevisaoRegistro, ResultadoValidacao
+from apps.etl.services.processing import process_import
+
+from . import test_processing as processing_fixtures
+
+imported_factory = processing_fixtures.imported_factory
+treatment_row = processing_fixtures.treatment_row
+
+pytestmark = pytest.mark.django_db
+
+
+def endpoint(execution_id):
+    return reverse(
+        "api:execucao-carga-registros-diretos",
+        kwargs={"pk": str(execution_id)},
+    )
+
+
+def test_direct_load_lists_all_records_and_counters(
+    authenticated_client, imported_factory, treatment_row, user
+):
+    rows = [{**treatment_row, "id_cliente": f"{index:05d}"} for index in range(27)]
+    document, _ = imported_factory(rows=rows)
+    execution = process_import(arquivo_id=document.pk, user=user)
+
+    response = authenticated_client.get(endpoint(execution.pk))
+    assert response.status_code == 200, response.content
+    body = response.json()
+    assert body["count"] == 27
+    assert len(body["results"]) == 25
+    assert body["contadores"] == {"todos": 27, "pendentes": 0, "resolvidos": 27}
+    assert body["situacao_selecionada"] == "todos"
+    first = body["results"][0]
+    assert first["numero_linha"] == 1
+    assert first["dados_originais"]
+    assert first["valores_tratados"]
+    assert first["valores_efetivos"] == first["valores_tratados"]
+    assert first["situacao"] == "resolvido"
+
+
+def test_direct_load_filters_original_errors_as_pending(
+    authenticated_client, imported_factory, treatment_row, user
+):
+    document, _ = imported_factory(rows=[treatment_row])
+    execution = process_import(arquivo_id=document.pk, user=user)
+    client = execution.clientes_tratados.get()
+    ResultadoValidacao.objects.create(
+        cliente=client,
+        execucao=execution,
+        campo="email",
+        codigo_regra="ERRO_SINTETICO",
+        resultado="invalido",
+        severidade=ResultadoValidacao.Severidade.ERRO,
+        mensagem="Erro sintético",
+    )
+
+    response = authenticated_client.get(endpoint(execution.pk) + "?situacao=pendente")
+    assert response.status_code == 200, response.content
+    body = response.json()
+    assert body["count"] == 1
+    assert body["contadores"] == {"todos": 1, "pendentes": 1, "resolvidos": 0}
+    assert body["results"][0]["situacao"] == "pendente"
+    assert body["results"][0]["ocorrencias"][0]["codigo"] == "ERRO_SINTETICO"
+
+
+def test_direct_load_keeps_revision_pending_until_matching_assessment(
+    authenticated_client, imported_factory, treatment_row, user
+):
+    document, _ = imported_factory(rows=[treatment_row])
+    execution = process_import(arquivo_id=document.pk, user=user)
+    client = execution.clientes_tratados.get()
+    revision = RevisaoRegistro.objects.create(
+        cliente=client,
+        execucao=execution,
+        usuario=user,
+        versao=1,
+        valores_anteriores={"razao_social": client.razao_social},
+        valores_efetivos={"razao_social": "Empresa revisada"},
+        campos_alterados=["razao_social"],
+        versao_regras=execution.versao_regras,
+        evento=client.execucao.eventos_auditoria.first(),
+    )
+    response = authenticated_client.get(endpoint(execution.pk) + "?situacao=pendente")
+    assert response.status_code == 200, response.content
+    assert response.json()["count"] == 1
+    record = response.json()["results"][0]
+    assert record["situacao"] == "pendente"
+    assert record["revisao_direta_id"] == str(revision.pk)
+    assert record["valores_efetivos"]["razao_social"] == "Empresa revisada"
+
+
+def test_direct_load_rejects_invalid_filters_and_hides_other_owner(
+    authenticated_client, imported_factory, treatment_row, user, other_user
+):
+    document, _ = imported_factory(rows=[treatment_row], owner=other_user)
+    execution = process_import(arquivo_id=document.pk, user=other_user)
+    assert authenticated_client.get(endpoint(execution.pk)).status_code == 404
+    own_document, _ = imported_factory(rows=[treatment_row], owner=user)
+    own_execution = process_import(arquivo_id=own_document.pk, user=user)
+    assert authenticated_client.get(endpoint(own_execution.pk) + "?situacao=desconhecido").status_code == 400
+    assert authenticated_client.get(endpoint(own_execution.pk) + "?page=1&page=2").status_code == 400
+    assert authenticated_client.get(endpoint("invalido")).status_code == 404
