@@ -75,6 +75,12 @@ def test_direct_corrections_are_versioned_and_use_latest_effective_values(
         {"campo_inexistente": "valor"},
         {"bairro_agrupamento": "Não editável"},
         {"razao_social": 123},
+        {"razao_social": None},
+        {"razao_social": ""},
+        {"razao_social": "   "},
+        {"cnpj": None},
+        {"cnpj": ""},
+        {"cnpj": "   "},
         {"razao_social": "x" * 10001},
     ],
 )
