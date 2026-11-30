@@ -1,6 +1,7 @@
 from django.urls import path
 
 from apps.api.views.carga import ExecucaoCargaResumoView
+from apps.api.views.carga_direta import ExecucaoRegistrosCargaDiretaView
 from apps.api.views.auditoria import (
     AuditEventDetailView,
     AuditEventListView,
@@ -32,6 +33,11 @@ from apps.api.views.revisao import (
 app_name = "api"
 
 urlpatterns = [
+    path(
+        "execucoes/<str:pk>/carga/registros/",
+        ExecucaoRegistrosCargaDiretaView.as_view(),
+        name="execucao-carga-registros-diretos",
+    ),
     path(
         "execucoes/<str:pk>/carga/resumo/",
         ExecucaoCargaResumoView.as_view(),
