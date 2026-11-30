@@ -69,7 +69,7 @@ export class Carga {
   }
 
   get pageStart(): number {
-    return this.resultCount === 0 ? 0 : (this.currentPage - 1) * this.pageSize;
+    return this.resultCount === 0 ? 0 : (this.currentPage - 1) * this.pageSize + 1;
   }
 
   get pageEnd(): number {
