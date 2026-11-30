@@ -3,7 +3,7 @@
 from .normalization import Change, Issue
 from .reference_data import DF_NEIGHBORHOODS, comparison_key
 
-RULE_VERSION = "3a.1+local2.0.1"
+RULE_VERSION = "3a.1+local2.0.2"
 
 
 def _issue(row, field, code, message, *, severity="alerta", **details):
