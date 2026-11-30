@@ -10,7 +10,6 @@
     <div class="nav-links">
       <a routerLink="/" routerLinkActive="nav-active" [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page">Início</a>
       <a routerLink="/importacoes/nova" routerLinkActive="nav-active" ariaCurrentWhenActive="page">Importações</a>
-      <a routerLink="/revisao" routerLinkActive="nav-active" ariaCurrentWhenActive="page">Revisão</a>
       <a routerLink="/auditoria" routerLinkActive="nav-active" ariaCurrentWhenActive="page">Auditoria</a>
       @if (sessionState$ | async; as sessionState) {
         @if (sessionState === 'loading') {
