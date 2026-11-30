@@ -17,6 +17,18 @@ const execution = {
   versao_regras: '2.0.1',
 };
 
+const goldSummary = {
+  execucao_id: execution.id,
+  arquivo_id: 'import-id',
+  sha256_gold: 'a'.repeat(64),
+  indicadores: {
+    total_registros: 2, elegiveis: 1, nao_elegiveis: 1,
+    registros_com_erros: 1, registros_com_alertas: 0, pendencias_abertas: 1,
+    decisoes_consideradas: 0, decisoes_aprovadas_aplicadas: 0,
+    decisoes_rejeitadas: 0, decisoes_inaplicaveis: 0,
+  },
+};
+
 const page = {
   count: 2,
   next: 'https://api.example.test/next',
@@ -54,6 +66,8 @@ describe('Carga', () => {
     getExecution: ReturnType<typeof vi.fn>;
     getRecords: ReturnType<typeof vi.fn>;
     getRecordDetail: ReturnType<typeof vi.fn>;
+    getGoldSummary: ReturnType<typeof vi.fn>;
+    exportCsv: ReturnType<typeof vi.fn>;
   };
   let processingService: { findLatestTreatment: ReturnType<typeof vi.fn> };
 
@@ -63,6 +77,8 @@ describe('Carga', () => {
       getRecords: vi.fn().mockImplementation((_executionId: string, situation = 'todos') =>
         of({ ...page, situacao_selecionada: situation }),
       ),
+      getGoldSummary: vi.fn().mockReturnValue(of(goldSummary)),
+      exportCsv: vi.fn(),
       getRecordDetail: vi.fn().mockReturnValue(of({
         ...page.results[0], historico: [], ultima_avaliacao: null,
       })),
@@ -163,6 +179,14 @@ describe('Carga', () => {
     expect(component.expandedRecordId).toBeNull();
     expect(component.counts.resolvidos).toBe(2);
   });
+  it('blocks CSV export while Gold still has non-eligible records', () => {
+    component.exportCsv();
+
+    expect(cargaService.getGoldSummary).toHaveBeenLastCalledWith(execution.id);
+    expect(cargaService.exportCsv).not.toHaveBeenCalled();
+    expect(component.exportError).toContain('pendências bloqueantes');
+  });
+
   it('shows the record identity using effective values', () => {
     const record = page.results[0];
     expect(component.recordTitle(record)).toBe('Empresa Tratada');
