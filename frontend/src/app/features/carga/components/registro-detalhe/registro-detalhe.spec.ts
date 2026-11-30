@@ -14,7 +14,7 @@ const occurrence: CargaOccurrence = {
   origem: 'tratamento',
 };
 
-const detail: CargaRecordDetail = {
+const alertOccurrence: CargaOccurrence = {\n  campo: 'bairro_informado',\n  codigo: 'BAIRRO_AUSENTE',\n  severidade: 'alerta',\n  mensagem: 'Bairro não informado.',\n  bloqueante: false,\n  origem: 'tratamento',\n};\n\nconst detail: CargaRecordDetail = {
   id: 1,
   cliente_id: 42,
   execucao_id: 'execution-id',
@@ -25,7 +25,7 @@ const detail: CargaRecordDetail = {
   situacao: 'pendente',
   revisao_direta_id: null,
   avaliacao_direta_id: null,
-  ocorrencias: [occurrence],
+  ocorrencias: [occurrence, alertOccurrence],
   historico: [],
   ultima_avaliacao: null,
 };
