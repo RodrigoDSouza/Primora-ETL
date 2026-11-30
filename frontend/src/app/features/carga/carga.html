@@ -1,0 +1,172 @@
+<section class="site-container workspace-section carga-workspace">
+  <a class="text-link carga-back-link" routerLink="/importacoes/nova">
+    <span aria-hidden="true">←</span>
+    Nova importação
+  </a>
+
+  <header class="carga-heading">
+    <div>
+      <span class="eyebrow">IMPORTAÇÕES / CARGA</span>
+      <h1>Carga e qualidade dos dados</h1>
+      <p>Acompanhe os registros tratados, identifique o que precisa de atenção e consulte a situação de cada registro.</p>
+    </div>
+    @if (execution) {
+      <span class="carga-execution-status">{{ statusLabel }}</span>
+    }
+  </header>
+
+  <ol class="carga-stepper" aria-label="Etapas do fluxo ETL">
+    <li class="carga-step carga-step-complete"><span>1</span><strong>Extração</strong></li>
+    <li class="carga-step carga-step-complete"><span>2</span><strong>Validação</strong></li>
+    <li class="carga-step carga-step-active" aria-current="step"><span>3</span><strong>Carga</strong></li>
+  </ol>
+
+  @if (apiError) {
+    <div class="notice notice-error carga-feedback" role="alert">{{ apiError }}</div>
+  }
+
+  @if (isLoadingExecution || isRestoringExecution) {
+    <div class="panel carga-state" role="status">
+      Carregando a execução da importação…
+    </div>
+  } @else if (!execution) {
+    <div class="panel carga-state">
+      <span class="eyebrow">CARGA</span>
+      <h2>Execução ainda não disponível</h2>
+      <p>{{ statusMessage || 'Não foi possível localizar uma execução de tratamento para esta importação.' }}</p>
+      <a class="button button-outline" routerLink="/importacoes/nova">Voltar às importações</a>
+    </div>
+  } @else {
+    <section class="carga-file-panel panel" aria-label="Identificação da execução">
+      <div>
+        <span class="eyebrow">ARQUIVO PROCESSADO</span>
+        <h2>{{ execution.arquivo.nome_original }}</h2>
+        <p>Execução {{ execution.id }} · Regras {{ execution.versao_regras }}</p>
+      </div>
+      <div class="carga-file-meta">
+        <span class="carga-execution-status">{{ statusLabel }}</span>
+        <small>{{ execution.total_linhas }} linhas recebidas</small>
+      </div>
+    </section>
+
+    @if (statusMessage) {
+      <div class="notice notice-info carga-feedback" role="status">{{ statusMessage }}</div>
+    }
+
+    @if (isExecutionCompleted) {
+      <section class="carga-metrics" aria-label="Indicadores dos registros">
+        <article class="carga-metric-card">
+          <span class="carga-metric-icon" aria-hidden="true">▦</span>
+          <div>
+            <small>Total de registros</small>
+            <strong>{{ counts.todos }}</strong>
+            <span>Registros tratados nesta execução</span>
+          </div>
+        </article>
+        <article class="carga-metric-card carga-metric-pending">
+          <span class="carga-metric-icon" aria-hidden="true">!</span>
+          <div>
+            <small>Pendentes</small>
+            <strong>{{ counts.pendentes }}</strong>
+            <span>Precisam de intervenção ou validação</span>
+          </div>
+        </article>
+        <article class="carga-metric-card carga-metric-resolved">
+          <span class="carga-metric-icon" aria-hidden="true">✓</span>
+          <div>
+            <small>Resolvidos</small>
+            <strong>{{ counts.resolvidos }}</strong>
+            <span>Sem erros bloqueantes identificados</span>
+          </div>
+        </article>
+      </section>
+
+      <section class="carga-records panel" aria-labelledby="carga-records-title">
+        <div class="carga-records-heading">
+          <div>
+            <span class="eyebrow">ACOMPANHAMENTO</span>
+            <h2 id="carga-records-title">Registros da carga</h2>
+            <p>Os totais e a situação dos registros são fornecidos pelo backend.</p>
+          </div>
+          <button type="button" class="button button-outline button-small"
+            (click)="refreshRecords()" [disabled]="isLoadingRecords">
+            {{ isLoadingRecords ? 'Atualizando…' : 'Atualizar' }}
+          </button>
+        </div>
+
+        <div class="carga-tabs" role="tablist" aria-label="Filtrar registros por situação">
+          <button type="button" class="carga-tab"
+            [class.carga-tab-active]="selectedSituation === 'todos'"
+            [attr.aria-selected]="selectedSituation === 'todos'"
+            role="tab" (click)="setSituation('todos')">
+            Todos <span>{{ counts.todos }}</span>
+          </button>
+          <button type="button" class="carga-tab"
+            [class.carga-tab-active]="selectedSituation === 'pendente'"
+            [attr.aria-selected]="selectedSituation === 'pendente'"
+            role="tab" (click)="setSituation('pendente')">
+            Pendentes <span>{{ counts.pendentes }}</span>
+          </button>
+          <button type="button" class="carga-tab"
+            [class.carga-tab-active]="selectedSituation === 'resolvido'"
+            [attr.aria-selected]="selectedSituation === 'resolvido'"
+            role="tab" (click)="setSituation('resolvido')">
+            Resolvidos <span>{{ counts.resolvidos }}</span>
+          </button>
+        </div>
+
+        @if (isLoadingRecords) {
+          <div class="carga-state-inline" role="status">Carregando registros…</div>
+        } @else if (records.length === 0) {
+          <div class="carga-state-inline">
+            <strong>Nenhum registro nesta visualização</strong>
+            <span>Não há registros para o filtro selecionado.</span>
+          </div>
+        } @else {
+          <div class="carga-record-list">
+            @for (record of records; track trackRecord($index, record)) {
+              <article class="carga-record"
+                [class.carga-record-pending]="record.situacao === 'pendente'">
+                <div class="carga-record-main">
+                  <span class="carga-record-line">LINHA {{ record.numero_linha }}</span>
+                  <strong>{{ recordTitle(record) }}</strong>
+                  <small>{{ recordIdentifier(record) }}</small>
+                </div>
+                <div class="carga-record-meta">
+                  @if (record.ocorrencias.length > 0) {
+                    <span class="carga-occurrence-count">
+                      {{ record.ocorrencias.length }}
+                      {{ record.ocorrencias.length === 1 ? 'ocorrência' : 'ocorrências' }}
+                    </span>
+                  }
+                  @if (record.situacao === 'pendente') {
+                    <span class="carga-status carga-status-pending">Pendente</span>
+                  } @else {
+                    <span class="carga-status carga-status-resolved">Resolvido</span>
+                  }
+                </div>
+              </article>
+            }
+          </div>
+
+          <footer class="carga-pagination">
+            <span>
+              Exibindo {{ pageStart }}–{{ pageEnd }} de {{ resultCount }} registros
+            </span>
+            <div>
+              <button type="button" class="button button-outline button-small"
+                (click)="previousPage()" [disabled]="!canLoadPreviousPage">
+                Anterior
+              </button>
+              <span class="carga-page-number">Página {{ currentPage }}</span>
+              <button type="button" class="button button-outline button-small"
+                (click)="nextPage()" [disabled]="!canLoadNextPage">
+                Próxima
+              </button>
+            </div>
+          </footer>
+        }
+      </section>
+    }
+  }
+</section>
