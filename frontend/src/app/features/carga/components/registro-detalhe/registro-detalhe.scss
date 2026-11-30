@@ -1,0 +1,149 @@
+:host {
+  display: block;
+}
+
+.registro-detail {
+  padding: 20px;
+  border-top: 1px solid var(--line, #dde6e9);
+  background: #f8fbfa;
+}
+
+.registro-detail-summary {
+  margin-bottom: 16px;
+
+  p {
+    margin: 4px 0 0;
+    color: var(--muted, #657782);
+    font-size: 0.78rem;
+  }
+}
+
+.registro-occurrences {
+  margin-bottom: 18px;
+
+  h3 {
+    margin: 0 0 10px;
+    color: var(--navy, #142c3d);
+    font-size: 0.9rem;
+  }
+}
+
+.registro-occurrence {
+  padding: 12px 14px;
+  margin-top: 8px;
+  border: 1px solid #f0d7b3;
+  border-left: 3px solid #d18a31;
+  border-radius: 8px;
+  background: #fff;
+
+  p {
+    margin: 5px 0;
+    color: var(--ink, #233b4c);
+    font-size: 0.8rem;
+  }
+
+  small {
+    color: var(--muted, #657782);
+    font-size: 0.68rem;
+  }
+}
+
+.registro-occurrence-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+
+  strong {
+    color: var(--navy, #142c3d);
+    font-size: 0.8rem;
+  }
+
+  span {
+    color: #8b5b1c;
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .registro-occurrence-blocking {
+    color: #a34e16;
+  }
+}
+
+.registro-no-occurrences,
+.registro-detail-state,
+.registro-detail-error {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--muted, #657782);
+  font-size: 0.8rem;
+}
+
+.registro-detail-error {
+  color: #a33232;
+}
+
+.registro-snapshots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.registro-snapshot {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line, #dde6e9);
+  border-radius: 9px;
+  background: #fff;
+
+  h3 {
+    margin: 0;
+    color: var(--navy, #142c3d);
+    font-size: 0.84rem;
+  }
+
+  > p {
+    margin: 4px 0 12px;
+    color: var(--muted, #657782);
+    font-size: 0.7rem;
+  }
+}
+
+.registro-snapshot-effective {
+  border-color: #b8d9ce;
+}
+
+.registro-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 0;
+  border-top: 1px solid #edf1f1;
+
+  span {
+    color: var(--muted, #657782);
+    font-size: 0.66rem;
+    overflow-wrap: anywhere;
+  }
+
+  strong {
+    color: var(--ink, #233b4c);
+    font-size: 0.74rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+}
+
+@media (max-width: 850px) {
+  .registro-snapshots {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .registro-detail {
+    padding: 14px 10px;
+  }
+}
