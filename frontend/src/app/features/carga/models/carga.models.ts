@@ -106,3 +106,22 @@ export interface CargaRevalidationResponse {
   resolvidos: number;
   resolvidos_com_alertas: number;
 }
+
+
+export interface CargaGoldSummary {
+  sha256_gold: string;
+  execucao_id: string;
+  arquivo_id: string;
+  indicadores: {
+    total_registros: number;
+    elegiveis: number;
+    nao_elegiveis: number;
+    registros_com_erros: number;
+    registros_com_alertas: number;
+    pendencias_abertas: number;
+    decisoes_consideradas: number;
+    decisoes_aprovadas_aplicadas: number;
+    decisoes_rejeitadas: number;
+    decisoes_inaplicaveis: number;
+  };
+}
