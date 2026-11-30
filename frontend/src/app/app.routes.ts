@@ -3,7 +3,7 @@ import { Home } from './features/home/home';
 import { Login } from './features/auth/login';
 import { ImportDetail } from './features/imports/detail';
 import { Upload } from './features/imports/upload';
-import { Processing } from './features/processing/processing';
+import { Carga } from './features/carga/carga';
 import { AuditHistory } from './features/audit/history';
 import { Review } from './features/review/review';
 import { ReviewHub } from './features/review/review-hub';
@@ -39,7 +39,7 @@ export const routes: Routes = [
   },
   {
     path: 'importacoes/:id/tratamento/execucoes/:executionId',
-    component: Processing,
+    component: Carga,
     canActivate: [authGuard],
   },
   {
