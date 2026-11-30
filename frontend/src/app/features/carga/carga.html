@@ -134,25 +134,39 @@
           <div class="carga-record-list">
             @for (record of records; track record.cliente_id) {
               <article class="carga-record"
-                [class.carga-record-pending]="record.situacao === 'pendente'">
-                <div class="carga-record-main">
-                  <span class="carga-record-line">LINHA {{ record.numero_linha }}</span>
-                  <strong>{{ recordTitle(record) }}</strong>
-                  <small>{{ recordIdentifier(record) }}</small>
-                </div>
-                <div class="carga-record-meta">
-                  @if (record.ocorrencias.length > 0) {
-                    <span class="carga-occurrence-count">
-                      {{ record.ocorrencias.length }}
-                      {{ record.ocorrencias.length === 1 ? 'ocorrência' : 'ocorrências' }}
+                [class.carga-record-pending]="record.situacao === 'pendente'"
+                [class.carga-record-expanded]="expandedRecordId === record.cliente_id">
+                <button type="button" class="carga-record-trigger"
+                  [attr.aria-expanded]="expandedRecordId === record.cliente_id"
+                  [attr.aria-controls]="'registro-detalhe-' + record.cliente_id"
+                  (click)="toggleRecord(record)">
+                  <span class="carga-record-main">
+                    <span class="carga-record-line">LINHA {{ record.numero_linha }}</span>
+                    <strong>{{ recordTitle(record) }}</strong>
+                    <small>{{ recordIdentifier(record) }}</small>
+                  </span>
+                  <span class="carga-record-meta">
+                    @if (record.ocorrencias.length > 0) {
+                      <span class="carga-occurrence-count">
+                        {{ record.ocorrencias.length }}
+                        {{ record.ocorrencias.length === 1 ? 'ocorrência' : 'ocorrências' }}
+                      </span>
+                    }
+                    @if (record.situacao === 'pendente') {
+                      <span class="carga-status carga-status-pending">Pendente</span>
+                    } @else {
+                      <span class="carga-status carga-status-resolved">Resolvido</span>
+                    }
+                    <span class="carga-record-chevron" aria-hidden="true">
+                      {{ expandedRecordId === record.cliente_id ? '−' : '+' }}
                     </span>
-                  }
-                  @if (record.situacao === 'pendente') {
-                    <span class="carga-status carga-status-pending">Pendente</span>
-                  } @else {
-                    <span class="carga-status carga-status-resolved">Resolvido</span>
-                  }
-                </div>
+                  </span>
+                </button>
+                @if (expandedRecordId === record.cliente_id) {
+                  <div [id]="'registro-detalhe-' + record.cliente_id">
+                    <app-registro-detalhe [executionId]="executionId" [record]="record" />
+                  </div>
+                }
               </article>
             }
           </div>
