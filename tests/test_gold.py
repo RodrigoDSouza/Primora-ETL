@@ -249,8 +249,9 @@ def test_errors_with_null_typed_value_remain_blocking(
     assert getattr(execution.clientes_tratados.get(), field) is None
     record = run(execution, user)["registros"][0]
     assert expected in codes(record)
+    expected_origin = "local_reavaliado" if field == "cnpj" else "historico_preservado"
     assert any(
-        item["codigo"] == expected and item["origem"] == "historico_preservado"
+        item["codigo"] == expected and item["origem"] == expected_origin
         for item in record["motivos_nao_elegibilidade"]
     )
 
