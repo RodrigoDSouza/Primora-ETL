@@ -32,9 +32,16 @@ from .cep import Address, Attempt
 from .cep.lookup import LookupResult
 
 POLICY_VERSION = "gold.2"
-LOCAL_VERSION = "2.0.1"
+LOCAL_VERSION = "2.0.2"
+LOCAL_VERSIONS = frozenset({"2.0.1", LOCAL_VERSION})
 REVIEW_VERSION = "5a.1"
-POSTAL_VERSION = "3a.1+local2.0.1"
+POSTAL_VERSION = "3a.1+local2.0.2"
+POSTAL_VERSIONS = frozenset({
+    "3a.1+local2.0.1",
+    "3a.1+local2.0.1-2f",
+    POSTAL_VERSION,
+    POSTAL_VERSION + "-2f",
+})
 LOCAL_CODES = frozenset(
     {
         "TIPO_INVALIDO",
@@ -146,7 +153,7 @@ def _capture(execucao_id, user):
         or source.tipo != ExecucaoETL.Tipo.IMPORTACAO
         or source.status != ExecucaoETL.Status.CONCLUIDO
         or source.arquivo_id != execution.arquivo_id
-        or execution.versao_regras not in {LOCAL_VERSION, POSTAL_VERSION, POSTAL_VERSION + "-2f"}
+        or execution.versao_regras not in LOCAL_VERSIONS | POSTAL_VERSIONS
     ):
         raise ValidationError("A Gold exige snapshot concluído e versão de tratamento suportada.")
     # Os serviços de revisão também bloqueiam ClienteTratado antes de qualquer
@@ -403,7 +410,7 @@ def _valid_decision(decision, current, owner_id):
         or event.codigo_regra != "REVISAO_HUMANA"
         or event.versao_regra != REVIEW_VERSION
         or pending.versao_contrato != REVIEW_VERSION
-        or decision.versao_regras != LOCAL_VERSION
+        or decision.versao_regras not in LOCAL_VERSIONS
         or not isinstance(decision.justificativa, str)
         or not decision.justificativa.strip()
         or len(decision.justificativa) > 2000
@@ -476,7 +483,7 @@ def _postal(client, effective, local_row):
     if consultation is None:
         return None, []
     try:
-        if consultation.cep != effective["cep"] or consultation.versao_regra != POSTAL_VERSION:
+        if consultation.cep != effective["cep"] or consultation.versao_regra not in POSTAL_VERSIONS:
             raise ValueError
         address = Address(**consultation.endereco) if consultation.endereco else None
         if consultation.resultado == "confirmado_api" and (
