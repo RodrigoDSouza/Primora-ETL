@@ -121,3 +121,11 @@ Serviços antigos podem permanecer durante a migração se necessários para ini
 ## Regra de mudança
 
 Não alterar a divisão de responsabilidades, o significado dos filtros ou a ordem das etapas sem aprovação explícita. Manter este contrato atualizado quando uma decisão funcional for aprovada.
+
+### Correção individual de ocorrências
+
+- Cada ocorrência bloqueante é expandida individualmente dentro do registro.
+- A correção direta aceita somente os campos editáveis definidos pelo backend: `id_cliente`, `razao_social`, `cnpj`, `telefone`, `email`, `bairro_informado`, `cep`, `cidade`, `uf`, `data_cadastro` e `vendedor_responsavel`.
+- O frontend registra uma revisão versionada por correção e solicita a revalidação do lote usando o identificador da revisão.
+- A situação exibida é determinada pela avaliação do backend. Ocorrências de alerta não impedem que o registro seja considerado resolvido; erros bloqueantes mantêm o registro pendente.
+- Se a gravação da revisão ocorrer, mas a revalidação falhar, a interface preserva o identificador da revisão e permite tentar novamente sem criar uma nova correção.
