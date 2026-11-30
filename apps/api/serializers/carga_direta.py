@@ -108,3 +108,42 @@ class DetalheRegistroCargaDiretaSerializer(RegistroCargaDiretaSerializer):
             "versao_regras": assessment.versao_regras,
             "criado_em": assessment.criado_em,
         }
+
+
+
+class CorrecaoDiretaInputSerializer(serializers.Serializer):
+    valores = serializers.DictField(allow_empty=False)
+
+    def to_internal_value(self, data):
+        from collections.abc import Mapping
+
+        if isinstance(data, Mapping) and set(data) - set(self.fields):
+            raise serializers.ValidationError(
+                {"non_field_errors": ["Campos não permitidos na requisição."]}
+            )
+        return super().to_internal_value(data)
+
+
+class RevalidacaoDiretaInputSerializer(serializers.Serializer):
+    revisao_id = serializers.UUIDField()
+
+    def to_internal_value(self, data):
+        from collections.abc import Mapping
+
+        if isinstance(data, Mapping) and set(data) - set(self.fields):
+            raise serializers.ValidationError(
+                {"non_field_errors": ["Campos não permitidos na requisição."]}
+            )
+        return super().to_internal_value(data)
+
+
+class RevisaoDiretaCriadaSerializer(serializers.Serializer):
+    id = serializers.UUIDField(read_only=True)
+    cliente_id = serializers.IntegerField(read_only=True)
+    execucao_id = serializers.UUIDField(read_only=True)
+    versao = serializers.IntegerField(read_only=True)
+    valores_anteriores = serializers.JSONField(read_only=True)
+    valores_efetivos = serializers.JSONField(read_only=True)
+    campos_alterados = serializers.JSONField(read_only=True)
+    situacao = serializers.CharField(read_only=True)
+    criado_em = serializers.DateTimeField(read_only=True)
