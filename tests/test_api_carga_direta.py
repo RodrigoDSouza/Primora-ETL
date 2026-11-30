@@ -101,3 +101,37 @@ def test_direct_load_rejects_invalid_filters_and_hides_other_owner(
     assert authenticated_client.get(endpoint(own_execution.pk) + "?situacao=desconhecido").status_code == 400
     assert authenticated_client.get(endpoint(own_execution.pk) + "?page=1&page=2").status_code == 400
     assert authenticated_client.get(endpoint("invalido")).status_code == 404
+
+def test_direct_load_does_not_expose_assessment_from_previous_revision(
+    authenticated_client, imported_factory, treatment_row, user
+):
+    from apps.etl.services.direct_validation import revalidar_lote_correcao_direta
+
+    document, _ = imported_factory(rows=[treatment_row])
+    execution = process_import(arquivo_id=document.pk, user=user)
+    client = execution.clientes_tratados.get()
+    first_revision = registrar_correcao_direta(
+        cliente_id=client.pk,
+        user=user,
+        valores={"razao_social": "Primeira versão"},
+    )
+    revalidar_lote_correcao_direta(
+        execucao_id=execution.pk,
+        user=user,
+        revisao_id=first_revision.pk,
+    )
+
+    latest_revision = registrar_correcao_direta(
+        cliente_id=client.pk,
+        user=user,
+        valores={"razao_social": "Segunda versão"},
+    )
+    response = authenticated_client.get(endpoint(execution.pk))
+    assert response.status_code == 200, response.content
+    record = response.json()["results"][0]
+
+    assert record["situacao"] == "pendente"
+    assert record["revisao_direta_id"] == str(latest_revision.pk)
+    assert record["avaliacao_direta_id"] is None
+    assert record["valores_efetivos"]["razao_social"] == "Segunda versão"
+
