@@ -281,6 +281,44 @@ def test_direct_revalidation_api_revalidates_latest_revision(
     assert "avaliacoes" not in body
 
 
+def test_invalid_cnpj_check_digit_is_resolved_with_alert_after_direct_revalidation(
+    authenticated_client, imported_factory, treatment_row, user
+):
+    from apps.etl.services.direct_validation import revalidar_lote_correcao_direta
+
+    document, _ = imported_factory(rows=[{**treatment_row, "cnpj": "11444777000162"}])
+    execution = process_import(arquivo_id=document.pk, user=user)
+    client = execution.clientes_tratados.get()
+
+    original = authenticated_client.get(detail_endpoint(execution.pk, client.pk))
+    assert original.status_code == 200, original.content
+    issue = next(item for item in original.json()["ocorrencias"] if item["codigo"] == "CNPJ_VERIFICADOR_INVALIDO")
+    assert issue["severidade"] == "alerta"
+    assert issue["bloqueante"] is False
+
+    revision = registrar_correcao_direta(
+        cliente_id=client.pk,
+        user=user,
+        valores={"razao_social": "Empresa com CNPJ em conferência"},
+    )
+    result = revalidar_lote_correcao_direta(
+        execucao_id=execution.pk,
+        user=user,
+        revisao_id=revision.pk,
+    )
+    assert result["pendentes"] == 0
+    assert result["resolvidos"] == 1
+    assert result["resolvidos_com_alertas"] == 1
+
+    response = authenticated_client.get(endpoint(execution.pk) + "?situacao=resolvido")
+    assert response.status_code == 200, response.content
+    body = response.json()
+    assert body["count"] == 1
+    assert body["contadores"] == {"todos": 1, "pendentes": 0, "resolvidos": 1}
+    record = body["results"][0]
+    assert record["situacao"] == "resolvido"
+    assert any(item["codigo"] == "CNPJ_VERIFICADOR_INVALIDO" and item["severidade"] == "alerta" and item["bloqueante"] is False for item in record["ocorrencias"])
+
 def test_direct_revalidation_api_rejects_revision_from_another_execution(
     authenticated_client, imported_factory, treatment_row, user
 ):
