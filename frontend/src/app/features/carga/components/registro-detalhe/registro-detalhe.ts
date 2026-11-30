@@ -159,7 +159,7 @@ export class RegistroDetalhe implements OnChanges {
               error,
               'A correção foi registrada, mas a revalidação não foi concluída. Você pode tentar novamente.',
             );
-            this.loadDetail();
+            // Keep the last assessed occurrence list visible until revalidation succeeds.
             this.cdr.markForCheck();
           },
         });
