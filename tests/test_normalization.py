@@ -115,7 +115,8 @@ def test_overlong_cnpj_has_null_typed_value_and_audit_keeps_original(clean_recor
     original = "12345678901234567890"
     result = normalized(clean_record, cnpj=original)
     assert result.values["cnpj"] is None
-    assert "CNPJ_EXCEDE_LIMITE" in codes(result, "cnpj")
+    assert codes(result, "cnpj") == {"CNPJ_EXCEDE_LIMITE"}
+    assert len([issue for issue in result.issues if issue.field == "cnpj"]) == 1
     change = next(change for change in result.changes if change.field == "cnpj")
     assert change.original == original
     assert change.treated is None
