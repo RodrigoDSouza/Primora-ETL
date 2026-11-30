@@ -27,9 +27,12 @@ from apps.etl.services.imports import confirm_import, receive_upload
 from apps.etl.services.processing import process_import
 
 from . import test_processing as processing_fixtures
+from . import test_gold as gold_fixtures
 
 imported_factory = processing_fixtures.imported_factory
 treatment_row = processing_fixtures.treatment_row
+gold_factory = gold_fixtures.gold_factory
+gold_row = gold_fixtures.gold_row
 
 pytestmark = pytest.mark.django_db
 
@@ -633,3 +636,39 @@ def test_import_confirmation_in_system_context_does_not_promote_owner_to_request
     payload = json_response(authenticated_client.get(api_url("execucao", execution)))
     assert payload["usuario_solicitante"] is None
     assert payload["executor"] == {"tipo": "sistema", "nome_exibicao": "Sistema ETL"}
+
+
+
+def test_export_endpoint_refuses_csv_when_gold_has_blocking_records(
+    authenticated_client, gold_factory, gold_row
+):
+    execution = gold_factory(
+        rows=[
+            gold_row,
+            {**gold_row, "id_cliente": "outro-cliente", "cnpj": "11111111111111"},
+        ]
+    )
+    projection = json_response(
+        authenticated_client.get(
+            reverse("api:execucao-gold", kwargs={"pk": execution.pk})
+        )
+    )
+    assert projection["indicadores"]["nao_elegiveis"] == 1
+
+    response = authenticated_client.post(
+        reverse("api:execucao-exportacoes", kwargs={"pk": execution.pk}),
+        data=json.dumps({
+            "formato": "csv",
+            "sha256_gold": projection["sha256_gold"],
+            "somente_elegiveis": False,
+        }),
+        content_type="application/json",
+    )
+
+    payload = json_response(response, 409)
+    assert payload["erro"]["codigo"] == "pendencias_bloqueantes"
+    assert payload["erro"]["registros_bloqueados"] == 1
+    assert not EventoAuditoria.objects.filter(
+        execucao=execution,
+        operacao=EventoAuditoria.Operacao.EXPORTACAO_GERADA,
+    ).exists()
