@@ -1,5 +1,7 @@
 """Testes da nova consulta paginada da revisão direta na Carga."""
 
+import json
+
 import pytest
 from django.urls import reverse
 
@@ -213,8 +215,8 @@ def test_direct_correction_api_creates_revision_without_changing_treated_snapsho
 
     response = authenticated_client.post(
         correction_endpoint(execution.pk, client.pk),
-        {"valores": {"razao_social": "Correção pela API"}},
-        format="json",
+        json.dumps({"valores": {"razao_social": "Correção pela API"}}),
+        content_type="application/json",
     )
     assert response.status_code == 201, response.content
     body = response.json()
@@ -236,8 +238,8 @@ def test_direct_correction_api_rejects_unknown_fields_and_other_owner(
     client = execution.clientes_tratados.get()
     invalid = authenticated_client.post(
         correction_endpoint(execution.pk, client.pk),
-        {"valores": {"campo_inexistente": "x"}},
-        format="json",
+        json.dumps({"valores": {"campo_inexistente": "x"}}),
+        content_type="application/json",
     )
     assert invalid.status_code == 400
 
@@ -246,8 +248,8 @@ def test_direct_correction_api_rejects_unknown_fields_and_other_owner(
     other_client = other_execution.clientes_tratados.get()
     hidden = authenticated_client.post(
         correction_endpoint(other_execution.pk, other_client.pk),
-        {"valores": {"razao_social": "Tentativa"}},
-        format="json",
+        json.dumps({"valores": {"razao_social": "Tentativa"}}),
+        content_type="application/json",
     )
     assert hidden.status_code == 404
 
@@ -260,16 +262,16 @@ def test_direct_revalidation_api_revalidates_latest_revision(
     client = execution.clientes_tratados.get()
     correction = authenticated_client.post(
         correction_endpoint(execution.pk, client.pk),
-        {"valores": {"razao_social": "Pronta para revalidar"}},
-        format="json",
+        json.dumps({"valores": {"razao_social": "Pronta para revalidar"}}),
+        content_type="application/json",
     )
     assert correction.status_code == 201, correction.content
     revision_id = correction.json()["id"]
 
     response = authenticated_client.post(
         revalidate_endpoint(execution.pk),
-        {"revisao_id": revision_id},
-        format="json",
+        json.dumps({"revisao_id": revision_id}),
+        content_type="application/json",
     )
     assert response.status_code == 200, response.content
     body = response.json()
@@ -287,13 +289,13 @@ def test_direct_revalidation_api_rejects_revision_from_another_execution(
     client = execution.clientes_tratados.get()
     correction = authenticated_client.post(
         correction_endpoint(execution.pk, client.pk),
-        {"valores": {"razao_social": "Versão válida"}},
-        format="json",
+        json.dumps({"valores": {"razao_social": "Versão válida"}}),
+        content_type="application/json",
     )
     assert correction.status_code == 201, correction.content
     response = authenticated_client.post(
         revalidate_endpoint(execution.pk),
-        {"revisao_id": "00000000-0000-0000-0000-000000000000"},
-        format="json",
+        json.dumps({"revisao_id": "00000000-0000-0000-0000-000000000000"}),
+        content_type="application/json",
     )
     assert response.status_code == 400
