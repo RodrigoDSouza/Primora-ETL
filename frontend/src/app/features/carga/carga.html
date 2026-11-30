@@ -50,7 +50,15 @@
     </section>
 
     @if (statusMessage) {
-      <div class="notice notice-info carga-feedback" role="status">{{ statusMessage }}</div>
+      <div class="notice notice-info carga-feedback" role="status">
+        <span>{{ statusMessage }}</span>
+        @if (execution.status === 'executando') {
+          <button type="button" class="button button-outline button-small"
+            (click)="refreshExecution()" [disabled]="isLoadingExecution">
+            Verificar novamente
+          </button>
+        }
+      </div>
     }
 
     @if (isExecutionCompleted) {
@@ -124,7 +132,7 @@
           </div>
         } @else {
           <div class="carga-record-list">
-            @for (record of records; track trackRecord($index, record)) {
+            @for (record of records; track record.cliente_id) {
               <article class="carga-record"
                 [class.carga-record-pending]="record.situacao === 'pendente'">
                 <div class="carga-record-main">
