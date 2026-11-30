@@ -130,7 +130,9 @@ def _cnpj(original, result):
             result,
             "cnpj",
             "CNPJ_EXCEDE_LIMITE",
-            "O CNPJ informado ultrapassa 14 posições. Confira o número completo e informe novamente; nenhum caractere foi descartado.",
+            (\n                "O CNPJ informado ultrapassa 14 posições. Confira o número completo e "
+                "informe novamente; nenhum caractere foi descartado."
+            ),
             "erro",
             details={"tamanho_recebido": len(value)},
         )
@@ -140,7 +142,9 @@ def _cnpj(original, result):
             result,
             "cnpj",
             "CNPJ_ESTRUTURA_INVALIDA",
-            "O CNPJ precisa ter 14 posições: 12 letras ou números e dois dígitos verificadores numéricos.",
+            (\n                "O CNPJ precisa ter 14 posições: 12 letras ou números e dois "
+                "dígitos verificadores numéricos."
+            ),
             "erro",
             details={"tamanho_recebido": len(value)},
         )
