@@ -40,7 +40,6 @@ from apps.api.serializers.revisao import (
     PropostaInputSerializer,
     StrictSerializer,
 )
-from apps.api.urls import urlpatterns as api_patterns
 from apps.api.views.auth import PUBLIC_PERMISSIONS, LoginInputSerializer
 from apps.api.views.importacao_commands import SheetSelectionSerializer
 from apps.etl.models import ArquivoImportado, EventoAuditoria, ExecucaoETL
@@ -547,7 +546,13 @@ OPERATIONS = {
     ),
 }
 
-ROUTE_BY_VIEW = {pattern.callback.cls: pattern.name for pattern in api_patterns}
+def _route_by_view():
+    """Resolve as rotas somente após urls.py terminar sua inicialização."""
+    from apps.api.urls import urlpatterns
+
+    return {pattern.callback.cls: pattern.name for pattern in urlpatterns}
+
+
 RESPONSE_DESCRIPTIONS = {
     200: "Operação concluída.",
     201: "Arquivo recebido.",
@@ -569,7 +574,7 @@ REVIEW_CONFLICT = obj({"detail": TEXT, "code": {"type": "string", "enum": ["conf
 class AutoSchema(SpectacularAutoSchema):
     @property
     def route(self):
-        return ROUTE_BY_VIEW[type(self.view)]
+        return _route_by_view()[type(self.view)]
 
     @property
     def contract(self):
