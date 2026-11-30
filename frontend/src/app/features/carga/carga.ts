@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { ProcessingService } from '../../core/services/processing.service';
+import { RegistroDetalhe } from './components/registro-detalhe/registro-detalhe';
 import { CargaService } from './services/carga.service';
 import {
   CargaExecution,
@@ -12,7 +13,7 @@ import {
 
 @Component({
   selector: 'app-carga',
-  imports: [RouterLink],
+  imports: [RouterLink, RegistroDetalhe],
   templateUrl: './carga.html',
   styleUrl: './carga.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -31,6 +32,7 @@ export class Carga {
   execution: CargaExecution | null = null;
   records: CargaRecord[] = [];
   selectedSituation: CargaSituacao = 'todos';
+  expandedRecordId: number | null = null;
 
   counts = { todos: 0, pendentes: 0, resolvidos: 0 };
   resultCount = 0;
@@ -93,6 +95,12 @@ export class Carga {
     this.selectedSituation = situation;
     this.currentPage = 1;
     this.loadRecords(1);
+  }
+
+  toggleRecord(record: CargaRecord): void {
+    this.expandedRecordId = this.expandedRecordId === record.cliente_id
+      ? null
+      : record.cliente_id;
   }
 
   refreshExecution(): void {
