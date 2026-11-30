@@ -60,7 +60,7 @@ export interface CargaRevision {
   criado_em: string;
   valores_anteriores: Record<string, unknown>;
   valores_efetivos: Record<string, unknown>;
-  campos_alterados: Record<string, unknown>;
+  campos_alterados: string[];
   ocorrencias_validacao: CargaOccurrence[];
   situacao: string;
 }
