@@ -9,6 +9,7 @@ import {
   inject,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import { DatePipe } from '@angular/common';
 
 import {
   CargaOccurrence,
@@ -25,6 +26,7 @@ interface CampoValor {
 @Component({
   selector: 'app-registro-detalhe',
   standalone: true,
+  imports: [DatePipe],
   templateUrl: './registro-detalhe.html',
   styleUrl: './registro-detalhe.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
