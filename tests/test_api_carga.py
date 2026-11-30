@@ -124,17 +124,17 @@ def test_load_results_include_review_items_and_their_decisions(
     assert review_item["decisao"]["justificativa"] == "Conferido no cadastro."
 
 
-def test_load_results_api_returns_five_rows_per_page(
+def test_load_results_api_returns_25_rows_per_page(
     authenticated_client, imported_factory, treatment_row, user
 ):
-    rows = [{**treatment_row, "id_cliente": f"{index:05d}"} for index in range(7)]
+    rows = [{**treatment_row, "id_cliente": f"{index:05d}"} for index in range(27)]
     document, _ = imported_factory(rows=rows)
     execution = process_import(arquivo_id=document.pk, user=user)
 
     first = authenticated_client.get(api_url("execucao-resultados", execution.pk))
     assert first.status_code == 200, first.content
-    assert first.json()["count"] == 7
-    assert len(first.json()["results"]) == 5
+    assert first.json()["count"] == 27
+    assert len(first.json()["results"]) == 25
     assert first.json()["next"]
 
     second = authenticated_client.get(
