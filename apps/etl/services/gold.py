@@ -32,14 +32,16 @@ from .cep import Address, Attempt
 from .cep.lookup import LookupResult
 
 POLICY_VERSION = "gold.2"
-LOCAL_VERSION = "2.0.2"
-LOCAL_VERSIONS = frozenset({"2.0.1", LOCAL_VERSION})
+LOCAL_VERSION = "2.0.3"
+LOCAL_VERSIONS = frozenset({"2.0.1", "2.0.2", LOCAL_VERSION})
 REVIEW_VERSION = "5a.1"
-POSTAL_VERSION = "3a.1+local2.0.2"
+POSTAL_VERSION = "3a.1+local2.0.3"
 POSTAL_VERSIONS = frozenset(
     {
         "3a.1+local2.0.1",
         "3a.1+local2.0.1-2f",
+        "3a.1+local2.0.2",
+        "3a.1+local2.0.2-2f",
         POSTAL_VERSION,
         POSTAL_VERSION + "-2f",
     }
