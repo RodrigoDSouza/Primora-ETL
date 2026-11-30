@@ -27,7 +27,7 @@ from .reference_data import (
     comparison_key,
 )
 
-RULE_VERSION = "2.0.1"
+RULE_VERSION = "2.0.2"
 _MONTH_FIRST_DATE = re.compile(r"([A-Za-zÀ-ÖØ-öø-ÿ]+)\.?[ \t]+([0-9]{1,2}),[ \t]*([0-9]{4})")
 _ASCII_UPPER = str.maketrans(string.ascii_lowercase, string.ascii_uppercase)
 _CNPJ_STRUCTURE = re.compile(r"[A-Z0-9]{12}[0-9]{2}\Z", flags=re.ASCII)
@@ -159,7 +159,6 @@ def _cnpj(original, result):
             "cnpj",
             "CNPJ_VERIFICADOR_INVALIDO",
             "Dígitos verificadores incompatíveis; o número não foi corrigido.",
-            "erro",
         )
         return value, "verificador_invalido"
     return value, "valido"
