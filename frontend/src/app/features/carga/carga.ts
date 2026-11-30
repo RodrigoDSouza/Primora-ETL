@@ -238,6 +238,9 @@ export class Carga {
         }
 
         this.records = response.results;
+        if (this.expandedRecordId !== null && !this.records.some((record) => record.cliente_id === this.expandedRecordId)) {
+          this.expandedRecordId = null;
+        }
         this.resultCount = response.count;
         this.counts = response.contadores;
         this.currentPage = page;
