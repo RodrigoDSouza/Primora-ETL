@@ -242,10 +242,17 @@ def _capture(execucao_id, user):
         for item in direct_revisions
     ):
         raise ValidationError("Evidências de correção direta incompatíveis com a execução.")
-    direct_assessments = list(
-        AvaliacaoRegistro.objects.filter(execucao=execution)
-        .select_related("revisao")
-        .order_by("criado_em", "lote_id", "cliente_id")
+    # Uma avaliação direta só pode existir como parte de um lote iniciado
+    # por ao menos uma revisão direta. Sem revisões, não há lote válido a
+    # capturar e evitamos uma consulta que necessariamente retornaria vazio.
+    direct_assessments = (
+        list(
+            AvaliacaoRegistro.objects.filter(execucao=execution)
+            .select_related("revisao")
+            .order_by("criado_em", "lote_id", "cliente_id")
+        )
+        if direct_revisions
+        else []
     )
     if any(
         item.execucao_id != execution.pk
