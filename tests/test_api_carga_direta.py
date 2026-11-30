@@ -347,6 +347,43 @@ def test_invalid_cnpj_check_digit_is_resolved_with_alert_after_direct_revalidati
     )
 
 
+def test_missing_cnpj_blocks_until_a_non_empty_valid_value_is_revalidated(
+    authenticated_client, imported_factory, treatment_row, user
+):
+    from apps.etl.services.direct_validation import revalidar_lote_correcao_direta
+
+    document, _ = imported_factory(rows=[{**treatment_row, "cnpj": ""}])
+    execution = process_import(arquivo_id=document.pk, user=user)
+    client = execution.clientes_tratados.get()
+
+    initial = authenticated_client.get(detail_endpoint(execution.pk, client.pk))
+    assert initial.status_code == 200, initial.content
+    missing = next(
+        item for item in initial.json()["ocorrencias"]
+        if item["codigo"] == "CNPJ_AUSENTE"
+    )
+    assert missing["severidade"] == "erro"
+    assert missing["bloqueante"] is True
+
+    name_revision = registrar_correcao_direta(
+        cliente_id=client.pk, user=user, valores={"razao_social": "Empresa com CNPJ ausente"}
+    )
+    first = revalidar_lote_correcao_direta(
+        execucao_id=execution.pk, user=user, revisao_id=name_revision.pk
+    )
+    assert first["pendentes"] == 1
+    assert first["resolvidos"] == 0
+
+    cnpj_revision = registrar_correcao_direta(
+        cliente_id=client.pk, user=user, valores={"cnpj": "12ABC34501DE35"}
+    )
+    second = revalidar_lote_correcao_direta(
+        execucao_id=execution.pk, user=user, revisao_id=cnpj_revision.pk
+    )
+    assert second["pendentes"] == 0
+    assert second["resolvidos"] == 1
+
+
 def test_direct_revalidation_api_rejects_revision_from_another_execution(
     authenticated_client, imported_factory, treatment_row, user
 ):
