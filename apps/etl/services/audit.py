@@ -86,7 +86,7 @@ def _safe_export_metadata(metadata):
     """Contrato técnico exclusivo de exportação, sem dados cadastrais livres."""
     from django.conf import settings
 
-    from .gold import REFERENCE_KEYS
+    from . import gold
 
     counts = {
         "total_registros",
@@ -121,13 +121,13 @@ def _safe_export_metadata(metadata):
         if not isinstance(metadata[key], str) or not re.fullmatch(r"[0-9a-f]{64}", metadata[key]):
             raise ValidationError("Hash de exportação inválido.")
     reference = metadata["referencia_gold"]
-    if not isinstance(reference, dict) or set(reference) != REFERENCE_KEYS:
+    if not isinstance(reference, dict) or set(reference) != gold.REFERENCE_KEYS:
         raise ValidationError("Referência técnica Gold inválida.")
     if (
         metadata["versao_politica"] != reference["versao_politica"]
         or reference["versao_politica"] not in {"gold.1", "gold.2"}
-        or reference["versao_normalizacao"] != "2.0.1"
-        or reference["versao_revisao"] != "5a.1"
+        or reference["versao_normalizacao"] not in gold.LOCAL_VERSIONS
+        or reference["versao_revisao"] != gold.REVIEW_VERSION
     ):
         raise ValidationError("Versões de exportação incompatíveis.")
     try:
