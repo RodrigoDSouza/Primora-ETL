@@ -7,7 +7,7 @@ from apps.etl.services.review import _snapshot
 
 class RegistroCargaDiretaSerializer(serializers.Serializer):
     id = serializers.IntegerField(source="registro_bruto_id", read_only=True)
-    cliente_id = serializers.IntegerField(read_only=True)
+    cliente_id = serializers.IntegerField(source="pk", read_only=True)
     execucao_id = serializers.UUIDField(read_only=True)
     numero_linha = serializers.IntegerField(source="registro_bruto.numero_linha", read_only=True)
     dados_originais = serializers.JSONField(source="registro_bruto.dados_originais", read_only=True)
