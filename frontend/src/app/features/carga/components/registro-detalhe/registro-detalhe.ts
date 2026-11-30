@@ -114,7 +114,15 @@ export class RegistroDetalhe implements OnChanges {
   }
 
   isEditable(occurrence: CargaOccurrence): boolean {
-    return occurrence.bloqueante && this.editableFields.includes(occurrence.campo);
+    return this.editableFields.includes(occurrence.campo);
+  }
+
+  actionLabel(occurrence: CargaOccurrence): string {
+    return occurrence.bloqueante ? 'Salvar correção e validar' : 'Salvar valor opcional e validar';
+  }
+
+  savingLabel(occurrence: CargaOccurrence): string {
+    return occurrence.bloqueante ? 'Salvando e validando…' : 'Salvando valor e validando…';
   }
 
   saveOccurrence(occurrence: CargaOccurrence): void {
@@ -123,7 +131,8 @@ export class RegistroDetalhe implements OnChanges {
 
     const value = this.draftValues[occurrence.campo] ?? '';
     const current = this.formatValue(this.detail?.valores_efetivos[occurrence.campo]);
-    if (value === current) {
+    const comparableCurrent = current === '—' ? '' : current.trim();
+    if (value.trim() === comparableCurrent) {
       this.actionError = 'Informe um valor diferente do valor efetivo atual.';
       this.actionMessage = '';
       return;
