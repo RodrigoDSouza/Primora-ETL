@@ -186,3 +186,114 @@ def test_direct_load_detail_returns_404_for_record_outside_execution(
     document, _ = imported_factory(rows=[treatment_row])
     execution = process_import(arquivo_id=document.pk, user=user)
     assert authenticated_client.get(detail_endpoint(execution.pk, 999999)).status_code == 404
+
+
+
+def correction_endpoint(execution_id, cliente_id):
+    return reverse(
+        "api:execucao-carga-registro-direto-correcao",
+        kwargs={"pk": str(execution_id), "cliente_id": cliente_id},
+    )
+
+
+def revalidate_endpoint(execution_id):
+    return reverse(
+        "api:execucao-carga-direta-revalidar",
+        kwargs={"pk": str(execution_id)},
+    )
+
+
+def test_direct_correction_api_creates_revision_without_changing_treated_snapshot(
+    authenticated_client, imported_factory, treatment_row, user
+):
+    document, _ = imported_factory(rows=[treatment_row])
+    execution = process_import(arquivo_id=document.pk, user=user)
+    client = execution.clientes_tratados.get()
+    original_name = client.razao_social
+
+    response = authenticated_client.post(
+        correction_endpoint(execution.pk, client.pk),
+        {"valores": {"razao_social": "Correção pela API"}},
+        format="json",
+    )
+    assert response.status_code == 201, response.content
+    body = response.json()
+    assert body["cliente_id"] == client.pk
+    assert body["execucao_id"] == str(execution.pk)
+    assert body["versao"] == 1
+    assert body["valores_efetivos"]["razao_social"] == "Correção pela API"
+    assert body["situacao"] == "aguardando_validacao"
+
+    client.refresh_from_db()
+    assert client.razao_social == original_name
+
+
+def test_direct_correction_api_rejects_unknown_fields_and_other_owner(
+    authenticated_client, imported_factory, treatment_row, user, other_user
+):
+    document, _ = imported_factory(rows=[treatment_row])
+    execution = process_import(arquivo_id=document.pk, user=user)
+    client = execution.clientes_tratados.get()
+    invalid = authenticated_client.post(
+        correction_endpoint(execution.pk, client.pk),
+        {"valores": {"campo_inexistente": "x"}},
+        format="json",
+    )
+    assert invalid.status_code == 400
+
+    other_document, _ = imported_factory(rows=[treatment_row], owner=other_user)
+    other_execution = process_import(arquivo_id=other_document.pk, user=other_user)
+    other_client = other_execution.clientes_tratados.get()
+    hidden = authenticated_client.post(
+        correction_endpoint(other_execution.pk, other_client.pk),
+        {"valores": {"razao_social": "Tentativa"}},
+        format="json",
+    )
+    assert hidden.status_code == 404
+
+
+def test_direct_revalidation_api_revalidates_latest_revision(
+    authenticated_client, imported_factory, treatment_row, user
+):
+    document, _ = imported_factory(rows=[treatment_row])
+    execution = process_import(arquivo_id=document.pk, user=user)
+    client = execution.clientes_tratados.get()
+    correction = authenticated_client.post(
+        correction_endpoint(execution.pk, client.pk),
+        {"valores": {"razao_social": "Pronta para revalidar"}},
+        format="json",
+    )
+    assert correction.status_code == 201, correction.content
+    revision_id = correction.json()["id"]
+
+    response = authenticated_client.post(
+        revalidate_endpoint(execution.pk),
+        {"revisao_id": revision_id},
+        format="json",
+    )
+    assert response.status_code == 200, response.content
+    body = response.json()
+    assert body["execucao_id"] == str(execution.pk)
+    assert body["total_registros"] == 1
+    assert body["pendentes"] + body["resolvidos"] == 1
+    assert "avaliacoes" not in body
+
+
+def test_direct_revalidation_api_rejects_revision_from_another_execution(
+    authenticated_client, imported_factory, treatment_row, user
+):
+    document, _ = imported_factory(rows=[treatment_row])
+    execution = process_import(arquivo_id=document.pk, user=user)
+    client = execution.clientes_tratados.get()
+    correction = authenticated_client.post(
+        correction_endpoint(execution.pk, client.pk),
+        {"valores": {"razao_social": "Versão válida"}},
+        format="json",
+    )
+    assert correction.status_code == 201, correction.content
+    response = authenticated_client.post(
+        revalidate_endpoint(execution.pk),
+        {"revisao_id": "00000000-0000-0000-0000-000000000000"},
+        format="json",
+    )
+    assert response.status_code == 400
