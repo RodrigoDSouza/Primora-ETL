@@ -145,14 +145,14 @@
 
       @if (isLoadingResults) {
         <div class="validation-loading" role="status">Carregando registros…</div>
-      } @else if (visibleRecords.length === 0) {
+      } @else if (records.length === 0) {
         <div class="validation-empty-inline">
-          <strong>{{ activeTab === 'revisao' ? 'Nenhum registro exige revisão humana nesta página' : 'Nenhum registro encontrado' }}</strong>
-          <p>{{ activeTab === 'revisao' ? 'As pendências aparecerão aqui quando existirem nos resultados desta página.' : 'Esta execução ainda não retornou resultados para esta página.' }}</p>
+          <strong>Nenhum registro encontrado</strong>
+          <p>Esta execução ainda não retornou resultados para esta página.</p>
         </div>
       } @else {
         <div class="validation-record-list">
-          @for (record of visibleRecords; track record.line) {
+          @for (record of records; track record.line) {
             <article class="validation-record" [class.validation-record-attention]="record.hasAttention">
               <button
                 type="button"
