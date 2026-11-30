@@ -370,6 +370,22 @@ OPERATIONS = {
         request=SheetSelectionSerializer,
         errors=(400, 415),
     ),
+    "importacao-prevalidar-temporaria": Operation(
+        IMPORT,
+        "Pré-validar aba de uma importação temporária",
+        IMPORT_PAYLOAD,
+        request=SheetSelectionSerializer,
+        params=(
+            OpenApiParameter(
+                "X-Import-Access",
+                str,
+                OpenApiParameter.HEADER,
+                required=True,
+                description="Credencial temporária emitida no upload anônimo.",
+            ),
+        ),
+        errors=(400, 403, 404, 415, 429),
+    ),
     "importacao-confirmar": Operation(
         IMPORT,
         "Confirmar importação",
