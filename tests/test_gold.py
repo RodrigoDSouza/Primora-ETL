@@ -46,8 +46,17 @@ pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture
-def gold_row(postal_row):
-    return {**postal_row, "bairro_informado": "Sé"}
+def gold_row(sample_row):
+    # Replica os dados-base postais sem depender de uma fixture declarada
+    # em outro módulo de testes (pytest não compartilha fixtures por import).
+    return {
+        **sample_row,
+        "cnpj": "12ABC34501DE35",
+        "telefone": "+55 (11) 91234-5678",
+        "email": "contato@example.com",
+        "bairro_informado": "Sé",
+        "cep": "01001-000",
+    }
 
 
 @pytest.fixture
