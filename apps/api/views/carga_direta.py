@@ -1,0 +1,185 @@
+"""Consulta paginada da revisão direta na tela Carga."""
+
+from uuid import UUID
+
+from django.db.models import (
+    Case,
+    CharField,
+    Count,
+    Exists,
+    OuterRef,
+    Prefetch,
+    Q,
+    Subquery,
+    Value,
+    When,
+)
+from django.shortcuts import get_object_or_404
+from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.api.pagination import ApiPagination
+from apps.etl.models import (
+    AvaliacaoRegistro,
+    ClienteTratado,
+    ExecucaoETL,
+    ResultadoValidacao,
+    RevisaoRegistro,
+)
+
+from .base import OwnedReadOnlyMixin
+from apps.api.serializers.carga_direta import RegistroCargaDiretaSerializer
+
+
+class CargaDiretaPagination(ApiPagination):
+    page_size = 25
+
+
+class ExecucaoRegistrosCargaDiretaView(OwnedReadOnlyMixin, APIView):
+    """Lista registros e situação operacional da revisão direta."""
+
+    pagination_class = CargaDiretaPagination
+    http_method_names = ["get", "head", "options"]
+
+    def get(self, request, pk):
+        try:
+            execution_id = UUID(str(pk))
+        except (ValueError, TypeError, AttributeError):
+            raise NotFound() from None
+
+        execution = get_object_or_404(
+            ExecucaoETL.objects.select_related("arquivo", "execucao_origem").filter(
+                pk=execution_id,
+                arquivo__usuario=request.user,
+                usuario=request.user,
+                tipo=ExecucaoETL.Tipo.TRATAMENTO,
+                status__in=(
+                    ExecucaoETL.Status.CONCLUIDO,
+                    ExecucaoETL.Status.CONCLUIDO_COM_ALERTAS,
+                ),
+                execucao_origem__tipo=ExecucaoETL.Tipo.IMPORTACAO,
+                execucao_origem__status=ExecucaoETL.Status.CONCLUIDO,
+                execucao_origem__arquivo_id=OuterRef("arquivo_id"),
+            )[:1]
+        )
+
+        params = request.query_params
+        if set(params) - {"situacao", "page"} or any(
+            len(params.getlist(key)) != 1 for key in params
+        ):
+            raise ValidationError(
+                {"detail": "Use somente situacao e page, sem parâmetros repetidos."}
+            )
+        situation = params.get("situacao", "todos")
+        if situation not in {"todos", "pendente", "resolvido"}:
+            raise ValidationError(
+                {"situacao": "Informe todos, pendente ou resolvido."}
+            )
+
+        latest_revision = RevisaoRegistro.objects.filter(
+            execucao_id=execution.pk, cliente_id=OuterRef("pk")
+        ).order_by("-versao", "-criado_em", "-pk")
+        latest_assessment = AvaliacaoRegistro.objects.filter(
+            execucao_id=execution.pk, cliente_id=OuterRef("pk")
+        ).order_by("-criado_em", "-pk")
+        has_original_error = ResultadoValidacao.objects.filter(
+            execucao_id=execution.pk,
+            cliente_id=OuterRef("pk"),
+            severidade=ResultadoValidacao.Severidade.ERRO,
+        )
+
+        records = (
+            ClienteTratado.objects.filter(
+                execucao_id=execution.pk,
+                execucao__arquivo__usuario=request.user,
+                registro_bruto__execucao_id=execution.execucao_origem_id,
+                registro_bruto__execucao__arquivo_id=execution.arquivo_id,
+            )
+            .annotate(
+                api_ultima_revisao_id=Subquery(latest_revision.values("pk")[:1]),
+                api_ultima_avaliacao_id=Subquery(latest_assessment.values("pk")[:1]),
+                api_avaliacao_revisao_id=Subquery(
+                    latest_assessment.values("revisao_id")[:1]
+                ),
+                api_avaliacao_situacao=Subquery(
+                    latest_assessment.values("situacao")[:1]
+                ),
+                api_tem_erro_original=Exists(has_original_error),
+            )
+            .annotate(
+                situacao=Case(
+                    When(
+                        Q(api_ultima_revisao_id__isnull=False)
+                        & (
+                            Q(api_avaliacao_revisao_id__isnull=True)
+                            | ~Q(api_avaliacao_revisao_id=Q(api_ultima_revisao_id))
+                        ),
+                        then=Value("pendente"),
+                    ),
+                    When(
+                        api_avaliacao_situacao=AvaliacaoRegistro.Situacao.PENDENTE,
+                        then=Value("pendente"),
+                    ),
+                    When(
+                        api_avaliacao_situacao__in=(
+                            AvaliacaoRegistro.Situacao.RESOLVIDO,
+                            AvaliacaoRegistro.Situacao.RESOLVIDO_COM_ALERTAS,
+                        ),
+                        then=Value("resolvido"),
+                    ),
+                    When(api_tem_erro_original=True, then=Value("pendente")),
+                    default=Value("resolvido"),
+                    output_field=CharField(),
+                )
+            )
+            .select_related("registro_bruto")
+            .prefetch_related(
+                Prefetch(
+                    "revisoes_diretas",
+                    queryset=RevisaoRegistro.objects.filter(execucao=execution).order_by(
+                        "-versao", "-criado_em", "-pk"
+                    ),
+                    to_attr="api_revisoes_ordenadas",
+                ),
+                Prefetch(
+                    "avaliacoes_revisao",
+                    queryset=AvaliacaoRegistro.objects.filter(execucao=execution).order_by(
+                        "-criado_em", "-pk"
+                    ),
+                    to_attr="api_avaliacoes_ordenadas",
+                ),
+                Prefetch(
+                    "validacoes",
+                    queryset=ResultadoValidacao.objects.filter(execucao=execution).order_by(
+                        "campo", "codigo_regra", "pk"
+                    ),
+                    to_attr="api_validacoes_atuais",
+                ),
+            )
+            .order_by("registro_bruto__numero_linha", "pk")
+        )
+
+        counts = records.aggregate(
+            todos=Count("pk"),
+            pendentes=Count("pk", filter=Q(situacao="pendente")),
+            resolvidos=Count("pk", filter=Q(situacao="resolvido")),
+        )
+        filtered = records if situation == "todos" else records.filter(situacao=situation)
+
+        paginator = self.pagination_class()
+        page = paginator.paginate_queryset(filtered, request, view=self)
+        for client in page:
+            revisions = getattr(client, "api_revisoes_ordenadas", [])
+            assessments = getattr(client, "api_avaliacoes_ordenadas", [])
+            client.api_revisao_atual = revisions[0] if revisions else None
+            client.api_avaliacao_atual = assessments[0] if assessments else None
+
+        response = paginator.get_paginated_response(
+            RegistroCargaDiretaSerializer(page, many=True).data
+        )
+        response.data["execucao_id"] = str(execution.pk)
+        response.data["situacao_selecionada"] = situation
+        response.data["contadores"] = counts
+        return response
