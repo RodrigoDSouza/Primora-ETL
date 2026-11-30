@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnDestroy, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import {
   AuditEvent,
@@ -22,7 +23,7 @@ interface AuditFilterForm {
 
 @Component({
   selector: 'app-audit-history',
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
   templateUrl: './history.html',
 })
 export class AuditHistory implements OnDestroy {
