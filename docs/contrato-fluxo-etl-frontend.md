@@ -76,6 +76,13 @@ A central separada de Revisão humana, a fila de propostas e o fluxo de aprovaç
 
 A exportação consome a projeção Gold dos valores efetivos revisados. Não deve ser montada no Angular nem ignorar correções. A elegibilidade é determinada pelo backend.
 
+- A Carga consulta `GET /api/v1/execucoes/{id}/gold/` para apresentar a elegibilidade e obter o hash da projeção atual.
+- O botão **Baixar CSV tratado** só fica disponível quando `indicadores.nao_elegiveis = 0`.
+- O download usa `POST /api/v1/execucoes/{id}/exportacoes/` com `formato=csv`, `somente_elegiveis=false` e o hash Gold consultado.
+- O backend recalcula a projeção, confere o hash e bloqueia a exportação com HTTP 409 se houver qualquer registro não elegível. O Angular nunca é a única barreira.
+- O CSV contém todos os registros e valores efetivos, preservando a ordem de origem e a proteção contra fórmulas de planilha já implementada no serviço de exportação.
+- A exportação bem-sucedida gera recibo e evento `exportacao_gerada` na Auditoria.
+
 ## Arquitetura Angular
 
 A nova feature deve ser organizada em `features/carga/`:
