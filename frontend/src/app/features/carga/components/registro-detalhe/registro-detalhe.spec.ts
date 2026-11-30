@@ -90,7 +90,8 @@ describe('RegistroDetalhe', () => {
       valor: 'Nome efetivo',
     });
     expect(component.pendingOccurrences).toHaveLength(1);
-    expect(component.alertOccurrences).toHaveLength(0);
+    expect(component.alertOccurrences).toHaveLength(1);
+    expect(component.alertOccurrences[0]).toEqual(alertOccurrence);
   });
 
   it('creates a correction revision and revalidates the batch', () => {
