@@ -1,0 +1,69 @@
+<section class="registro-detail" aria-label="Detalhes do registro">
+  @if (isLoading) {
+    <p class="registro-detail-state" role="status">Carregando detalhes do registro…</p>
+  } @else if (errorMessage) {
+    <p class="registro-detail-error" role="alert">{{ errorMessage }}</p>
+  } @else if (detail) {
+    <div class="registro-detail-summary">
+      <span class="eyebrow">DETALHAMENTO DO REGISTRO</span>
+      <p>Confira os dados de origem, o resultado do tratamento e os valores atualmente considerados.</p>
+    </div>
+
+    @if (detail.ocorrencias.length > 0) {
+      <section class="registro-occurrences" aria-labelledby="registro-occurrences-title">
+        <h3 id="registro-occurrences-title">Pendências e ocorrências ({{ detail.ocorrencias.length }})</h3>
+        @for (occurrence of detail.ocorrencias; track $index) {
+          <article class="registro-occurrence">
+            <div class="registro-occurrence-heading">
+              <strong>{{ occurrence.campo }}</strong>
+              <span [class.registro-occurrence-blocking]="occurrence.bloqueante">
+                {{ occurrence.bloqueante ? 'Bloqueante' : occurrence.severidade }}
+              </span>
+            </div>
+            <p>{{ occurrence.mensagem }}</p>
+            <small>{{ occurrence.codigo }} · {{ occurrence.origem }}</small>
+          </article>
+        }
+      </section>
+    } @else {
+      <p class="registro-no-occurrences">Nenhuma ocorrência foi retornada para este registro.</p>
+    }
+
+    <div class="registro-snapshots">
+      <section class="registro-snapshot">
+        <h3>Original</h3>
+        <p>Dados recebidos no arquivo.</p>
+        @for (field of originalFields; track field.campo) {
+          <div class="registro-field">
+            <span>{{ field.campo }}</span>
+            <strong>{{ field.valor }}</strong>
+          </div>
+        }
+      </section>
+
+      <section class="registro-snapshot">
+        <h3>Tratado</h3>
+        <p>Resultado automático do ETL.</p>
+        @for (field of treatedFields; track field.campo) {
+          <div class="registro-field">
+            <span>{{ field.campo }}</span>
+            <strong>{{ field.valor }}</strong>
+          </div>
+        }
+      </section>
+
+      <section class="registro-snapshot registro-snapshot-effective">
+        <h3>Efetivo</h3>
+        <p>Valores vigentes para este registro.</p>
+        @for (field of effectiveFields; track field.campo) {
+          <div class="registro-field">
+            <span>{{ field.campo }}</span>
+            <strong>{{ field.valor }}</strong>
+          </div>
+        }
+      </section>
+    </div>
+  } @else {
+    <p class="registro-detail-state">Não há detalhes disponíveis para este registro.</p>
+  }
+</section>
