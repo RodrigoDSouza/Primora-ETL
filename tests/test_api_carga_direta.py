@@ -135,3 +135,54 @@ def test_direct_load_does_not_expose_assessment_from_previous_revision(
     assert record["avaliacao_direta_id"] is None
     assert record["valores_efetivos"]["razao_social"] == "Segunda versão"
 
+
+
+
+def detail_endpoint(execution_id, cliente_id):
+    return reverse(
+        "api:execucao-carga-registro-direto-detail",
+        kwargs={"pk": str(execution_id), "cliente_id": cliente_id},
+    )
+
+
+def test_direct_load_detail_returns_snapshots_and_revision_history(
+    authenticated_client, imported_factory, treatment_row, user
+):
+    document, _ = imported_factory(rows=[treatment_row])
+    execution = process_import(arquivo_id=document.pk, user=user)
+    client = execution.clientes_tratados.get()
+    first = registrar_correcao_direta(
+        cliente_id=client.pk, user=user, valores={"razao_social": "Primeira versão"}
+    )
+    second = registrar_correcao_direta(
+        cliente_id=client.pk, user=user, valores={"razao_social": "Segunda versão"}
+    )
+
+    response = authenticated_client.get(detail_endpoint(execution.pk, client.pk))
+    assert response.status_code == 200, response.content
+    body = response.json()
+    assert body["cliente_id"] == client.pk
+    assert body["dados_originais"]
+    assert body["valores_tratados"]["razao_social"] != "Segunda versão"
+    assert body["valores_efetivos"]["razao_social"] == "Segunda versão"
+    assert body["situacao"] == "pendente"
+    assert [item["id"] for item in body["historico"]] == [str(first.pk), str(second.pk)]
+    assert body["historico"][0]["campos_alterados"] == ["razao_social"]
+    assert body["ultima_avaliacao"] is None
+
+
+def test_direct_load_detail_hides_records_from_other_owner(
+    authenticated_client, imported_factory, treatment_row, user, other_user
+):
+    document, _ = imported_factory(rows=[treatment_row], owner=other_user)
+    execution = process_import(arquivo_id=document.pk, user=other_user)
+    client = execution.clientes_tratados.get()
+    assert authenticated_client.get(detail_endpoint(execution.pk, client.pk)).status_code == 404
+
+
+def test_direct_load_detail_returns_404_for_record_outside_execution(
+    authenticated_client, imported_factory, treatment_row, user
+):
+    document, _ = imported_factory(rows=[treatment_row])
+    execution = process_import(arquivo_id=document.pk, user=user)
+    assert authenticated_client.get(detail_endpoint(execution.pk, 999999)).status_code == 404
