@@ -210,3 +210,80 @@
   justify-content: flex-end;
   margin: 10px 0 18px;
 }
+
+.registro-alerts-hint {
+  margin: -3px 0 10px;
+  color: var(--muted, #657782);
+  font-size: 0.74rem;
+}
+
+.registro-alert {
+  padding: 0;
+  border-color: #d9e6e1;
+  border-left-color: #8cae9e;
+}
+
+.registro-alert-trigger {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  &:focus-visible { outline: 2px solid var(--teal, #087f79); outline-offset: -3px; }
+}
+
+.registro-alert-title {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+  strong { color: var(--navy, #142c3d); font-size: 0.8rem; }
+  small { color: var(--muted, #657782); font-size: 0.74rem; line-height: 1.4; }
+  .registro-alert-code { font-size: 0.66rem; }
+}
+
+.registro-alert-side {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
+  color: #547968;
+  font-size: 0.7rem;
+  font-weight: 750;
+}
+
+.registro-alert-chevron {
+  display: inline-grid;
+  width: 25px;
+  height: 25px;
+  place-items: center;
+  border-radius: 50%;
+  background: #edf5f1;
+  color: #547968;
+  font-weight: 750;
+}
+
+.registro-alert-editor {
+  padding: 15px;
+  border-top: 1px solid #d9e6e1;
+  background: #f7fbf8;
+}
+
+.registro-optional-note {
+  display: block;
+  margin-top: 8px;
+  color: var(--muted, #657782);
+  font-size: 0.68rem;
+}
+
+.registro-retry-row {
+  display: flex;
+  justify-content: flex-end;
+  margin: 10px 0 18px;
+}
