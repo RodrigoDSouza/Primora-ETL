@@ -66,15 +66,25 @@ def test_digit_calculator_rejects_noncanonical_bases(base):
         calculate_cnpj_digits(base)
 
 
-@pytest.mark.parametrize(
-    "received", ["11444777000162", "12ABC34501DE36", "00000000000000", "11111111111111"]
-)
-def test_invalid_cnpj_check_digit_does_not_drop_or_repair_number(clean_record, received):
+@pytest.mark.parametrize("received", ["11444777000162", "12ABC34501DE36"])
+def test_invalid_cnpj_check_digit_is_a_non_blocking_alert(clean_record, received):
+    result = normalized(clean_record, cnpj=received)
+    assert result.values["status_cnpj"] == "verificador_invalido"
+    assert result.values["cnpj"] == received
+    assert result.values["status_qualidade"] == "com_alertas"
+    issue = next(issue for issue in result.issues if issue.code == "CNPJ_VERIFICADOR_INVALIDO")
+    assert issue.severity == "alerta"
+    assert codes(result, "cnpj")
+
+
+@pytest.mark.parametrize("received", ["00000000000000", "11111111111111"])
+def test_repeated_digit_cnpj_remains_blocking(clean_record, received):
     result = normalized(clean_record, cnpj=received)
     assert result.values["status_cnpj"] == "verificador_invalido"
     assert result.values["cnpj"] == received
     assert result.values["status_qualidade"] == "invalido"
-    assert codes(result, "cnpj")
+    issue = next(issue for issue in result.issues if issue.code == "CNPJ_SEQUENCIA_REPETIDA")
+    assert issue.severity == "erro"
 
 
 @pytest.mark.parametrize(
