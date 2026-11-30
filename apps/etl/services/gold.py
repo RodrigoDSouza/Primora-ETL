@@ -86,7 +86,11 @@ POSTAL_CODES = frozenset(
         "BAIRRO_PREENCHIDO_API",
     }
 )
-NONBLOCKING_ALERTS = frozenset({"EMAIL_DUPLICADO", "BAIRRO_NAO_INFORMADO_API"})
+NONBLOCKING_ALERTS = frozenset({
+    "EMAIL_DUPLICADO",
+    "BAIRRO_NAO_INFORMADO_API",
+    "CNPJ_VERIFICADOR_INVALIDO",
+})
 NONBLOCKING_POSTAL = frozenset({"confirmado_api", "consulta_indisponivel", "limite_consulta"})
 REFERENCE_KEYS = frozenset(
     {
