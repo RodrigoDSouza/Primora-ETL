@@ -114,6 +114,21 @@ describe('RegistroDetalhe', () => {
     expect(component.actionMessage).toContain('Revalidação concluída');
   });
 
+  it('allows expanding and optionally correcting a non-blocking alert', () => {
+    const { fixture, cargaService } = createComponent();
+    const component = fixture.componentInstance;
+
+    component.toggleOccurrence(alertOccurrence);
+    expect(component.isOccurrenceExpanded(alertOccurrence)).toBe(true);
+    expect(component.actionLabel(alertOccurrence)).toContain('opcional');
+    component.setDraftValue('bairro_informado', 'Centro');
+    component.saveOccurrence(alertOccurrence);
+
+    expect(cargaService.correctRecord).toHaveBeenCalledWith('execution-id', 42, {
+      valores: { bairro_informado: 'Centro' },
+    });
+  });
+
   it('does not allow an unchanged effective value to be submitted', () => {
     const { fixture, cargaService } = createComponent();
     const component = fixture.componentInstance;
