@@ -1,7 +1,7 @@
 from django.urls import path
 
 from apps.api.views.carga import ExecucaoCargaResumoView
-from apps.api.views.carga_direta import ExecucaoRegistrosCargaDiretaView
+from apps.api.views.carga_direta import (\n    ExecucaoRegistroCargaDiretaDetailView,\n    ExecucaoRegistrosCargaDiretaView,\n)
 from apps.api.views.auditoria import (
     AuditEventDetailView,
     AuditEventListView,
