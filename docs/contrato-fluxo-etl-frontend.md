@@ -137,3 +137,12 @@ Não alterar a divisão de responsabilidades, o significado dos filtros ou a ord
 - A amostra didática de 47 registros é fictícia e possui CNPJs com verificadores inválidos conforme o histórico documentado. Isso não é evidência de falha do algoritmo e não deve ser contornado enfraquecendo a regra.
 - Alertas não bloqueantes também podem ser expandidos. Quando o campo pertence à lista editável da API, o usuário pode complementar ou corrigir o valor voluntariamente; deixar o alerta sem alteração não impede que o registro seja resolvido.
 - Após qualquer correção, a situação e os contadores são recalculados pela revalidação do backend. Se o registro sair do filtro atual (por exemplo, de Pendentes para Resolvidos), ele deixa de permanecer expandido na lista.
+
+
+### Obrigatoriedade e consolidação de ocorrências — regras 2.0.3
+
+- CNPJ é obrigatório na Carga. `CNPJ_AUSENTE` é erro bloqueante; o registro não pode ser resolvido enquanto o campo estiver vazio.
+- A correção direta rejeita valores `null`, vazios ou compostos somente por espaços. A interface impede o envio vazio e apresenta a orientação ao usuário.
+- Para CNPJ acima de 14 posições, a validação apresenta uma única causa principal (`CNPJ_EXCEDE_LIMITE`), sem duplicar a mesma falha com `CNPJ_ESTRUTURA_INVALIDA`. O bruto permanece intacto e nenhum caractere é truncado.
+- Ocorrências históricas equivalentes de estrutura/limite do CNPJ não devem reaparecer como caixas duplicadas quando a revalidação atual já representa a mesma causa. O histórico de revisões permanece preservado.
+- A versão local das regras é `2.0.3`; versões anteriores suportadas continuam legíveis para preservar execuções históricas.
