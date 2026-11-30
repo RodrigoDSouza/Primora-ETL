@@ -6,7 +6,7 @@
   } @else if (detail) {
     <div class="registro-detail-summary">
       <span class="eyebrow">DETALHAMENTO DO REGISTRO</span>
-      <p>Abra uma pendência para corrigi-la ou um alerta para complementar o dado opcionalmente. A validação oficial é feita pelo backend.</p>
+      <p>Abra uma pendência para corrigir o campo ou um alerta para complementar o dado opcionalmente. Campos obrigatórios não podem ser enviados vazios.</p>
     </div>
 
     @if (pendingOccurrences.length > 0) {
@@ -36,6 +36,16 @@
                   <span>Valor efetivo atual</span>
                   <strong>{{ detail.valores_efetivos[occurrence.campo] ?? '—' }}</strong>
                 </div>
+                @if (occurrence.codigo === 'CNPJ_AUSENTE') {
+                  <p class="registro-cnpj-guidance">
+                    O CNPJ é obrigatório para este cadastro. Informe o número completo antes de salvar a correção.
+                  </p>
+                }
+                @if (occurrence.codigo === 'CNPJ_EXCEDE_LIMITE') {
+                  <p class="registro-cnpj-guidance">
+                    O valor ultrapassa o limite de 14 posições. Confira o número na fonte cadastral e informe novamente, sem abreviar ou acrescentar caracteres.
+                  </p>
+                }
                 @if (occurrence.codigo === 'CNPJ_VERIFICADOR_INVALIDO') {
                   <p class="registro-cnpj-guidance">
                     Este CNPJ tem 14 posições, mas os dígitos verificadores não correspondem à base informada.
@@ -51,7 +61,9 @@
                     [value]="draftValues[occurrence.campo] ?? ''"
                     (input)="setDraftValue(occurrence.campo, $any($event.target).value)"
                     [disabled]="savingOccurrenceKey !== null"
+                    required
                     autocomplete="off" />
+                  <small class="registro-optional-note">Para salvar, informe um valor. Não é permitido enviar o campo vazio.</small>
                   <div class="registro-editor-actions">
                     <button type="button" class="registro-save-button"
                       (click)="saveOccurrence(occurrence)"
@@ -109,7 +121,9 @@
                     [value]="draftValues[occurrence.campo] ?? ''"
                     (input)="setDraftValue(occurrence.campo, $any($event.target).value)"
                     [disabled]="savingOccurrenceKey !== null"
+                    required
                     autocomplete="off" />
+                  <small class="registro-optional-note">Se decidir salvar uma alteração, informe um valor. Você também pode deixar o alerta sem alteração.</small>
                   <div class="registro-editor-actions">
                     <button type="button" class="registro-save-button"
                       (click)="saveOccurrence(occurrence)"
