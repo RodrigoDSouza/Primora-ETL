@@ -31,7 +31,10 @@ from apps.etl.models import (
 )
 
 from .base import OwnedReadOnlyMixin
-from apps.api.serializers.carga_direta import (\n    DetalheRegistroCargaDiretaSerializer,\n    RegistroCargaDiretaSerializer,\n)
+from apps.api.serializers.carga_direta import (
+    DetalheRegistroCargaDiretaSerializer,
+    RegistroCargaDiretaSerializer,
+)
 
 
 class CargaDiretaPagination(ApiPagination):
