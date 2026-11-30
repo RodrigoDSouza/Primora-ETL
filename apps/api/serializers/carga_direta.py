@@ -66,3 +66,45 @@ class RegistroCargaDiretaSerializer(serializers.Serializer):
             }
             for item in getattr(cliente, "api_validacoes_atuais", [])
         ]
+
+
+
+class HistoricoRevisaoDiretaSerializer(serializers.Serializer):
+    id = serializers.UUIDField(read_only=True)
+    versao = serializers.IntegerField(read_only=True)
+    usuario_id = serializers.IntegerField(read_only=True)
+    criado_em = serializers.DateTimeField(read_only=True)
+    valores_anteriores = serializers.JSONField(read_only=True)
+    valores_efetivos = serializers.JSONField(read_only=True)
+    campos_alterados = serializers.JSONField(read_only=True)
+    ocorrencias_validacao = serializers.JSONField(read_only=True)
+    situacao = serializers.CharField(read_only=True)
+
+
+class DetalheRegistroCargaDiretaSerializer(RegistroCargaDiretaSerializer):
+    historico = serializers.SerializerMethodField()
+    ultima_avaliacao = serializers.SerializerMethodField()
+
+    class Meta:
+        fields = (
+            "id", "cliente_id", "execucao_id", "numero_linha",
+            "dados_originais", "valores_tratados", "valores_efetivos",
+            "situacao", "revisao_direta_id", "avaliacao_direta_id",
+            "ocorrencias", "historico", "ultima_avaliacao",
+        )
+
+    def get_historico(self, cliente):
+        revisions = getattr(cliente, "api_historico_revisoes", [])
+        return HistoricoRevisaoDiretaSerializer(revisions, many=True).data
+
+    def get_ultima_avaliacao(self, cliente):
+        assessment = self._current_assessment(cliente)
+        if assessment is None:
+            return None
+        return {
+            "id": str(assessment.pk),
+            "lote_id": str(assessment.lote_id),
+            "situacao": assessment.situacao,
+            "versao_regras": assessment.versao_regras,
+            "criado_em": assessment.criado_em,
+        }
