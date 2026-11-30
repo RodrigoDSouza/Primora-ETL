@@ -14,12 +14,6 @@ import {
   ProcessingService,
   ProcessingValidation,
 } from '../../core/services/processing.service';
-import {
-  isReviewCorrectionEligible,
-  ReviewPending,
-  ReviewProposalField,
-  ReviewService,
-} from '../../core/services/review.service';
 
 interface DisplayIssue {
   severity: string;
@@ -57,7 +51,6 @@ interface DisplayRecord {
   changes: DisplayChange[];
   hasAttention: boolean;
   attentionCount: number;
-  reviewItems: ReviewPending[];
 }
 
 interface MetricItem {
@@ -84,7 +77,6 @@ export class Processing {
   loadSummaryError = '';
   results: ProcessingResult[] = [];
   records: DisplayRecord[] = [];
-  activeTab: 'todos' | 'revisao' = 'todos';
   expandedRecordLine: number | null = null;
   get requiredColumnCount(): number {
     return this.requiredFields.length;
@@ -102,9 +94,6 @@ export class Processing {
 
   feedback = '';
   apiError = '';
-  proposalValues: Record<number, string> = {};
-  proposalSaving: Record<number, boolean> = {};
-  proposalErrors: Record<number, string> = {};
 
   private readonly fieldLabels: Record<string, string> = {
     id_cliente: 'ID do cliente',
@@ -139,7 +128,6 @@ export class Processing {
   private readonly route: ActivatedRoute,
   private readonly importService: ImportService,
   private readonly processingService: ProcessingService,
-  private readonly reviewService: ReviewService,
   private readonly loadService: LoadService,
   private readonly router: Router,
   private readonly cdr: ChangeDetectorRef,
@@ -178,21 +166,6 @@ export class Processing {
 
   get alertRecordsOnCurrentPage(): number {
     return this.records.filter((record) => record.hasAttention).length;
-  }
-
-  get visibleRecords(): DisplayRecord[] {
-    return this.activeTab === 'revisao'
-      ? this.records.filter((record) => record.reviewItems.length > 0)
-      : this.records;
-  }
-
-  get reviewRecordsCount(): number {
-    return this.records.filter((record) => record.reviewItems.length > 0).length;
-  }
-
-  setActiveTab(tab: 'todos' | 'revisao'): void {
-    this.activeTab = tab;
-    this.expandedRecordLine = null;
   }
 
   get statusLabel(): string {
@@ -302,117 +275,6 @@ export class Processing {
     if (this.canLoadPreviousPage) {
       this.loadResults(this.currentPage - 1);
     }
-  }
-
-  canProposeCorrection(
-    validation: ProcessingValidation,
-    currentValue: unknown,
-  ): boolean {
-    return (
-      !!this.execution &&
-      ['concluido', 'concluido_com_alertas'].includes(this.execution.status) &&
-      isReviewCorrectionEligible(validation, currentValue)
-    );
-  }
-
-  setProposalValue(validationId: number, value: string): void {
-    this.proposalValues[validationId] = value;
-  }
-
-  submitCorrection(
-    validation: ProcessingValidation,
-    currentValue: unknown,
-    fieldValue: string,
-  ): void {
-    const validationId = validation.id;
-    const value = fieldValue;
-    const field = validation.campo as ReviewProposalField;
-
-    if (
-      !this.execution ||
-      !this.canProposeCorrection(validation, currentValue) ||
-      this.proposalSaving[validationId]
-    ) {
-      return;
-    }
-    if (!value.trim() || value.length > 10000) {
-      this.proposalErrors[validationId] = 'Informe um valor textual de até 10000 caracteres.';
-      this.cdr.markForCheck();
-      return;
-    }
-
-    this.proposalSaving[validationId] = true;
-    this.proposalErrors[validationId] = '';
-    this.cdr.markForCheck();
-
-    this.reviewService
-      .createProposal(validationId, validation.codigo_regra, field, value)
-      .subscribe({
-        next: (pending) => {
-          this.proposalSaving[validationId] = false;
-          this.cdr.markForCheck();
-          void this.router.navigate(
-            [
-              '/importacoes',
-              this.importId,
-              'tratamento',
-              'execucoes',
-              this.execution?.id,
-              'revisao',
-            ],
-            {
-              queryParams: { resultadoPagina: this.currentPage },
-              state: { focusPendingId: pending.id, feedback: 'Proposta registrada.' },
-            },
-          );
-        },
-        error: (error: unknown) => {
-          this.proposalSaving[validationId] = false;
-          if (error instanceof HttpErrorResponse && error.status === 409) {
-            const conflictMessage = this.getErrorMessage(
-              error,
-              'A evidência já possui uma proposta diferente. Revise a pendência antes de continuar.',
-            );
-            this.proposalErrors[validationId] = conflictMessage;
-            this.cdr.markForCheck();
-            this.reviewService
-              .findPendingByValidation(this.execution!.id, validationId, validation.campo)
-              .subscribe({
-                next: (pending) => {
-                  if (pending) {
-                    void this.router.navigate(
-                      [
-                        '/importacoes',
-                        this.importId,
-                        'tratamento',
-                        'execucoes',
-                        this.execution?.id,
-                        'revisao',
-                      ],
-                      {
-                        queryParams: { resultadoPagina: this.currentPage },
-                        state: { focusPendingId: pending.id, conflictMessage },
-                      },
-                    );
-                  } else {
-                    this.cdr.markForCheck();
-                  }
-                },
-                error: (lookupError: unknown) => {
-                  this.proposalErrors[validationId] =
-                    `${conflictMessage} Não foi possível atualizar a lista de pendências: ${this.getErrorMessage(lookupError, 'erro de consulta')}`;
-                  this.cdr.markForCheck();
-                },
-              });
-            return;
-          }
-          this.proposalErrors[validationId] = this.getErrorMessage(
-            error,
-            'Não foi possível registrar a proposta.',
-          );
-          this.cdr.markForCheck();
-        },
-      });
   }
 
   private executeProcessing(previousExecutionId: string): void {
@@ -682,7 +544,6 @@ export class Processing {
       ),
       hasAttention,
       attentionCount,
-      reviewItems: treated?.pendencias_revisao ?? [],
     };
   }
 
