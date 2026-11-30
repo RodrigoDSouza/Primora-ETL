@@ -46,9 +46,13 @@ def _validate_patch(values):
         raise ValidationError("A correção contém campos não editáveis ou derivados.")
     cleaned = {}
     for field, value in values.items():
-        if value is not None and not isinstance(value, str):
-            raise ValidationError({field: "O valor precisa ser texto ou nulo."})
+        if value is None:
+            raise ValidationError({field: "O campo não pode ser enviado vazio. Informe um valor antes de salvar."})
+        if not isinstance(value, str):
+            raise ValidationError({field: "O valor precisa ser texto."})
         if isinstance(value, str):
+            if not value.strip():
+                raise ValidationError({field: "O campo não pode ser enviado vazio. Informe um valor antes de salvar."})
             if len(value) > 10000:
                 raise ValidationError({field: "O valor excede 10000 caracteres."})
             try:
