@@ -45,7 +45,7 @@ def test_month_first_dates_keep_original_and_persist_as_postgresql_date(
 
     execution = process_import(arquivo_id=arquivo.pk, user=user)
 
-    assert RULE_VERSION == execution.versao_regras == "2.0.1"
+    assert RULE_VERSION == execution.versao_regras == "2.0.2"
     client = execution.clientes_tratados.get()
     assert client.data_cadastro == expected
     assert type(client.data_cadastro) is date
@@ -55,7 +55,7 @@ def test_month_first_dates_keep_original_and_persist_as_postgresql_date(
     assert change.valor_original == original_date
     assert change.valor_tratado == expected.isoformat()
     assert change.codigo_regra == "DATA_MES_NOME_INICIAL"
-    assert change.versao_regra == "2.0.1"
+    assert change.versao_regra == "2.0.2"
     assert change.execucao == execution
     assert change.registro_bruto == raw
     assert change.criado_em is not None
@@ -148,7 +148,7 @@ def test_explicit_date_reprocessing_preserves_history_and_displays_brazilian_dat
     )
 
     assert current.pk != previous.pk
-    assert current.versao_regras == "2.0.1"
+    assert current.versao_regras == "2.0.2"
     assert current.execucao_origem == previous.execucao_origem == source
     assert current.clientes_tratados.get().data_cadastro == date(2022, 8, 18)
     assert current.metricas["datas_inconsistentes"] == 0
