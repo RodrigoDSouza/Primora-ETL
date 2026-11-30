@@ -3,8 +3,9 @@
 import pytest
 from django.urls import reverse
 
-from apps.etl.models import AvaliacaoRegistro, RevisaoRegistro, ResultadoValidacao
+from apps.etl.models import RevisaoRegistro, ResultadoValidacao
 from apps.etl.services.processing import process_import
+from apps.etl.services.direct_corrections import registrar_correcao_direta
 
 from . import test_processing as processing_fixtures
 
@@ -74,16 +75,10 @@ def test_direct_load_keeps_revision_pending_until_matching_assessment(
     document, _ = imported_factory(rows=[treatment_row])
     execution = process_import(arquivo_id=document.pk, user=user)
     client = execution.clientes_tratados.get()
-    revision = RevisaoRegistro.objects.create(
-        cliente=client,
-        execucao=execution,
-        usuario=user,
-        versao=1,
-        valores_anteriores={"razao_social": client.razao_social},
-        valores_efetivos={"razao_social": "Empresa revisada"},
-        campos_alterados=["razao_social"],
-        versao_regras=execution.versao_regras,
-        evento=client.execucao.eventos_auditoria.first(),
+    revision = registrar_correcao_direta(
+        cliente_id=client.pk,
+        user=user,
+        valores={"razao_social": "Empresa revisada"},
     )
     response = authenticated_client.get(endpoint(execution.pk) + "?situacao=pendente")
     assert response.status_code == 200, response.content
