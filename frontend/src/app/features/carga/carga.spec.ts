@@ -53,6 +53,7 @@ describe('Carga', () => {
   let cargaService: {
     getExecution: ReturnType<typeof vi.fn>;
     getRecords: ReturnType<typeof vi.fn>;
+    getRecordDetail: ReturnType<typeof vi.fn>;
   };
   let processingService: { findLatestTreatment: ReturnType<typeof vi.fn> };
 
@@ -62,6 +63,9 @@ describe('Carga', () => {
       getRecords: vi.fn().mockImplementation((_executionId: string, situation = 'todos') =>
         of({ ...page, situacao_selecionada: situation }),
       ),
+      getRecordDetail: vi.fn().mockReturnValue(of({
+        ...page.results[0], historico: [], ultima_avaliacao: null,
+      })),
     };
     processingService = {
       findLatestTreatment: vi.fn().mockReturnValue(of(null)),
@@ -132,6 +136,14 @@ describe('Carga', () => {
 
     expect(unfinished.isExecutionCompleted).toBe(false);
     expect(cargaService.getRecords).toHaveBeenCalledTimes(1);
+  });
+
+  it('toggles the expanded record without navigating to another page', () => {
+    const record = page.results[0];
+    component.toggleRecord(record);
+    expect(component.expandedRecordId).toBe(record.cliente_id);
+    component.toggleRecord(record);
+    expect(component.expandedRecordId).toBeNull();
   });
 
   it('shows the record identity using effective values', () => {
