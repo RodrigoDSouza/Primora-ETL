@@ -111,6 +111,11 @@ export class RegistroDetalhe implements OnChanges {
 
   setDraftValue(field: string, value: string): void {
     this.draftValues = { ...this.draftValues, [field]: value };
+    if (value.trim()) this.actionError = '';
+  }
+
+  isDraftEmpty(occurrence: CargaOccurrence): boolean {
+    return !(this.draftValues[occurrence.campo] ?? '').trim();
   }
 
   isEditable(occurrence: CargaOccurrence): boolean {
@@ -130,6 +135,12 @@ export class RegistroDetalhe implements OnChanges {
     if (!this.isEditable(occurrence) || this.savingOccurrenceKey) return;
 
     const value = this.draftValues[occurrence.campo] ?? '';
+    if (!value.trim()) {
+      this.actionError = 'Este campo não pode ficar vazio. Informe um valor antes de salvar.';
+      this.actionMessage = '';
+      this.cdr.markForCheck();
+      return;
+    }
     const current = this.formatValue(this.detail?.valores_efetivos[occurrence.campo]);
     const comparableCurrent = current === '—' ? '' : current.trim();
     if (value.trim() === comparableCurrent) {
