@@ -294,7 +294,7 @@ export class Carga {
           return;
         }
         const disposition = response.headers.get('Content-Disposition') ?? '';
-        const filenameMatch = disposition.match(/filename\\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i);
+        const filenameMatch = disposition.match(/filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i);
         const filename = filenameMatch
           ? decodeURIComponent(filenameMatch[1] ?? filenameMatch[2])
           : `primora-${this.execution?.arquivo.nome_original ?? 'dados'}-tratado.csv`;
