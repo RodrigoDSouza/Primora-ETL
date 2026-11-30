@@ -47,7 +47,9 @@ def _validate_patch(values):
     cleaned = {}
     for field, value in values.items():
         if value is None:
-            raise ValidationError({field: "O campo não pode ser enviado vazio. Informe um valor antes de salvar."})
+            raise ValidationError({
+                field: "O campo não pode ser enviado vazio. Informe um valor antes de salvar."
+            })
         if not isinstance(value, str):
             raise ValidationError({field: "O valor precisa ser texto."})
         if isinstance(value, str):
