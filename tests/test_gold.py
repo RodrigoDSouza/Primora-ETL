@@ -683,6 +683,8 @@ def test_gold_consolidates_historical_overlong_cnpj_structure_issue(gold_factory
     assert len(cnpj_issues) == 1
     assert cnpj_issues[0]["codigo"] == "CNPJ_EXCEDE_LIMITE"
     assert cnpj_issues[0]["bloqueante"] is True
+    assert record["status_cnpj"] == "estrutura_invalida"
+    assert record["valores_efetivos"]["cnpj"] is None
 
 
 def test_gold_uses_revalidated_direct_values_without_mutating_etl_snapshot(
