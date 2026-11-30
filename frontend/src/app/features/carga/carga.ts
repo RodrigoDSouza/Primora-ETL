@@ -107,7 +107,7 @@ export class Carga {
     if (this.executionId && !this.isLoadingExecution) this.loadExecution();
   }
 
-  refreshRecords(): void {
+  handleRecordUpdated(): void {\n    if (this.isExecutionCompleted) this.loadRecords(this.currentPage);\n  }\n\n  refreshRecords(): void {
     if (this.isExecutionCompleted) this.loadRecords(this.currentPage);
   }
 
