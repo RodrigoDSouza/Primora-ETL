@@ -72,6 +72,8 @@ def revalidar_lote_correcao_direta(*, execucao_id, user, revisao_id):
         "3a.1+local2.0.1-2f",
         "3a.1+local2.0.2",
         "3a.1+local2.0.2-2f",
+        "3a.1+local2.0.3",
+        "3a.1+local2.0.3-2f",
     }
     if (
         source is None
