@@ -28,12 +28,6 @@ from apps.api.views.importacao_commands import (
 )
 from apps.api.views.importacoes import ImportacaoDetailView, ImportacaoListView
 from apps.api.views.processamento import ExecucaoResultadosView, ImportacaoProcessarView
-from apps.api.views.revisao import (
-    DecisaoCreateView,
-    ExecucaoPendenciaListView,
-    PendenciaDetailView,
-    PropostaCreateView,
-)
 
 app_name = "api"
 
@@ -137,20 +131,4 @@ urlpatterns = [
     ),
     path("execucoes/", ExecucaoListView.as_view(), name="execucao-list"),
     path("execucoes/<str:pk>/", ExecucaoDetailView.as_view(), name="execucao-detail"),
-    path(
-        "execucoes/<str:pk>/pendencias/",
-        ExecucaoPendenciaListView.as_view(),
-        name="execucao-pendencias",
-    ),
-    path("pendencias/<str:pk>/", PendenciaDetailView.as_view(), name="pendencia-detail"),
-    path(
-        "validacoes/<str:pk>/propostas/",
-        PropostaCreateView.as_view(),
-        name="validacao-propostas",
-    ),
-    path(
-        "pendencias/<str:pk>/decisoes/",
-        DecisaoCreateView.as_view(),
-        name="pendencia-decisoes",
-    ),
 ]
