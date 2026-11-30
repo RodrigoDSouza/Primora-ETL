@@ -623,7 +623,19 @@ def project_gold(*, execucao_id, user, versao_politica=POLICY_VERSION, referenci
         # uma decisão legada válida em campo que não foi alterado diretamente.
         for field in direct_fields_by_client[client.pk]:
             client_values[client.pk][field] = copy.deepcopy(assessment.valores_efetivos[field])
-    local_rows = normalization.normalize_records([client_values[item.pk] for item in clients])
+    # O snapshot tratado pode conter CNPJ nulo porque a normalização anterior
+    # descartou um valor estruturalmente inválido. Para reconstruir o diagnóstico
+    # correto na Gold, revalidamos esse campo com a evidência bruta, sem substituir
+    # o valor efetivo publicado no snapshot.
+    local_inputs = []
+    for client in clients:
+        values = copy.deepcopy(client_values[client.pk])
+        if values.get("cnpj") is None:
+            original_cnpj = client.registro_bruto.dados_originais.get("cnpj")
+            if original_cnpj is not None and original_cnpj != "":
+                values["cnpj"] = original_cnpj
+        local_inputs.append(values)
+    local_rows = normalization.normalize_records(local_inputs)
     validations_by_client = _by_client(validations)
     pending_by_client = _by_client(pendings)
     applied_by_client = {}
