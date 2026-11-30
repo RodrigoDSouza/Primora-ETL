@@ -14,7 +14,16 @@ const occurrence: CargaOccurrence = {
   origem: 'tratamento',
 };
 
-const alertOccurrence: CargaOccurrence = {\n  campo: 'bairro_informado',\n  codigo: 'BAIRRO_AUSENTE',\n  severidade: 'alerta',\n  mensagem: 'Bairro não informado.',\n  bloqueante: false,\n  origem: 'tratamento',\n};\n\nconst detail: CargaRecordDetail = {
+const alertOccurrence: CargaOccurrence = {
+  campo: 'bairro_informado',
+  codigo: 'BAIRRO_AUSENTE',
+  severidade: 'alerta',
+  mensagem: 'Bairro não informado.',
+  bloqueante: false,
+  origem: 'tratamento',
+};
+
+const detail: CargaRecordDetail = {
   id: 1,
   cliente_id: 42,
   execucao_id: 'execution-id',
