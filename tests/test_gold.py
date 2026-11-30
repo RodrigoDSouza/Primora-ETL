@@ -664,6 +664,27 @@ def correct_and_validate(execution, client, user, values):
     return revision, result
 
 
+def test_gold_consolidates_historical_overlong_cnpj_structure_issue(gold_factory, user):
+    execution = gold_factory(rows=[{**fixtures.postal_row, "cnpj": "12345678901234567890"}])
+    client = execution.clientes_tratados.get()
+    ResultadoValidacao.objects.create(
+        execucao=execution,
+        cliente=client,
+        campo="cnpj",
+        codigo_regra="CNPJ_ESTRUTURA_INVALIDA",
+        resultado="invalido",
+        severidade=ResultadoValidacao.Severidade.ERRO,
+        mensagem="Diagnóstico estrutural histórico redundante.",
+    )
+
+    record = run(execution, user)["registros"][0]
+    cnpj_issues = [item for item in record["ocorrencias"] if item["campo"] == "cnpj"]
+
+    assert len(cnpj_issues) == 1
+    assert cnpj_issues[0]["codigo"] == "CNPJ_EXCEDE_LIMITE"
+    assert cnpj_issues[0]["bloqueante"] is True
+
+
 def test_gold_uses_revalidated_direct_values_without_mutating_etl_snapshot(
     gold_factory, user
 ):
