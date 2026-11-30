@@ -31,7 +31,7 @@ from apps.etl.models import (
 )
 
 from .base import OwnedReadOnlyMixin
-from apps.api.serializers.carga_direta import RegistroCargaDiretaSerializer
+from apps.api.serializers.carga_direta import (\n    DetalheRegistroCargaDiretaSerializer,\n    RegistroCargaDiretaSerializer,\n)
 
 
 class CargaDiretaPagination(ApiPagination):
@@ -185,3 +185,117 @@ class ExecucaoRegistrosCargaDiretaView(OwnedReadOnlyMixin, APIView):
         response.data["situacao_selecionada"] = situation
         response.data["contadores"] = counts
         return response
+
+
+
+class ExecucaoRegistroCargaDiretaDetailView(OwnedReadOnlyMixin, APIView):
+    """Detalha um registro da Carga, incluindo histórico de correções."""
+
+    http_method_names = ["get", "head", "options"]
+
+    def get(self, request, pk, cliente_id):
+        try:
+            execution_id = UUID(str(pk))
+        except (ValueError, TypeError, AttributeError):
+            raise NotFound() from None
+
+        execution = get_object_or_404(
+            ExecucaoETL.objects.select_related("arquivo", "execucao_origem").filter(
+                pk=execution_id,
+                arquivo__usuario=request.user,
+                usuario=request.user,
+                tipo=ExecucaoETL.Tipo.TRATAMENTO,
+                status__in=(
+                    ExecucaoETL.Status.CONCLUIDO,
+                    ExecucaoETL.Status.CONCLUIDO_COM_ALERTAS,
+                ),
+                execucao_origem__tipo=ExecucaoETL.Tipo.IMPORTACAO,
+                execucao_origem__status=ExecucaoETL.Status.CONCLUIDO,
+            )
+        )
+        if (
+            execution.execucao_origem_id is None
+            or execution.execucao_origem.arquivo_id != execution.arquivo_id
+        ):
+            raise NotFound()
+
+        latest_revision = RevisaoRegistro.objects.filter(
+            execucao=execution, cliente_id=OuterRef("pk")
+        ).order_by("-versao", "-criado_em", "-pk")
+        latest_assessment = AvaliacaoRegistro.objects.filter(
+            execucao=execution, cliente_id=OuterRef("pk")
+        ).order_by("-criado_em", "-pk")
+        has_original_error = ResultadoValidacao.objects.filter(
+            execucao=execution,
+            cliente_id=OuterRef("pk"),
+            severidade=ResultadoValidacao.Severidade.ERRO,
+        )
+        client = (
+            ClienteTratado.objects.filter(
+                pk=cliente_id,
+                execucao=execution,
+                execucao__arquivo__usuario=request.user,
+                registro_bruto__execucao_id=execution.execucao_origem_id,
+                registro_bruto__execucao__arquivo_id=execution.arquivo_id,
+            )
+            .annotate(
+                api_ultima_revisao_id=Subquery(latest_revision.values("pk")[:1]),
+                api_avaliacao_revisao_id=Subquery(latest_assessment.values("revisao_id")[:1]),
+                api_avaliacao_situacao=Subquery(latest_assessment.values("situacao")[:1]),
+                api_tem_erro_original=Exists(has_original_error),
+            )
+            .annotate(
+                situacao=Case(
+                    When(
+                        Q(api_ultima_revisao_id__isnull=False)
+                        & (
+                            Q(api_avaliacao_revisao_id__isnull=True)
+                            | ~Q(api_avaliacao_revisao_id=F("api_ultima_revisao_id"))
+                        ),
+                        then=Value("pendente"),
+                    ),
+                    When(api_avaliacao_situacao=AvaliacaoRegistro.Situacao.PENDENTE,
+                         then=Value("pendente")),
+                    When(api_avaliacao_situacao__in=(
+                        AvaliacaoRegistro.Situacao.RESOLVIDO,
+                        AvaliacaoRegistro.Situacao.RESOLVIDO_COM_ALERTAS,
+                    ), then=Value("resolvido")),
+                    When(api_tem_erro_original=True, then=Value("pendente")),
+                    default=Value("resolvido"),
+                    output_field=CharField(),
+                )
+            )
+            .select_related("registro_bruto")
+            .prefetch_related(
+                Prefetch(
+                    "revisoes_diretas",
+                    queryset=RevisaoRegistro.objects.filter(execucao=execution).select_related(
+                        "usuario"
+                    ).order_by("versao", "criado_em", "pk"),
+                    to_attr="api_historico_revisoes",
+                ),
+                Prefetch(
+                    "avaliacoes_revisao",
+                    queryset=AvaliacaoRegistro.objects.filter(execucao=execution).order_by(
+                        "-criado_em", "-pk"
+                    ),
+                    to_attr="api_avaliacoes_ordenadas",
+                ),
+                Prefetch(
+                    "validacoes",
+                    queryset=ResultadoValidacao.objects.filter(execucao=execution).order_by(
+                        "campo", "codigo_regra", "pk"
+                    ),
+                    to_attr="api_validacoes_atuais",
+                ),
+            )
+            .first()
+        )
+        if client is None:
+            raise NotFound()
+        revisions = getattr(client, "api_historico_revisoes", [])
+        assessments = getattr(client, "api_avaliacoes_ordenadas", [])
+        client.api_revisao_atual = revisions[-1] if revisions else None
+        client.api_avaliacao_atual = assessments[0] if assessments else None
+
+        return Response(DetalheRegistroCargaDiretaSerializer(client).data)
