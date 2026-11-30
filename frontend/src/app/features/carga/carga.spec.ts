@@ -146,6 +146,23 @@ describe('Carga', () => {
     expect(component.expandedRecordId).toBeNull();
   });
 
+  it('collapses a record when revalidation removes it from the active filter', () => {
+    component.expandedRecordId = 101;
+    cargaService.getRecords.mockReturnValue(of({
+      ...page,
+      count: 0,
+      results: [],
+      situacao_selecionada: 'pendente',
+      contadores: { todos: 2, pendentes: 0, resolvidos: 2 },
+    }));
+    component.selectedSituation = 'pendente';
+
+    component.handleRecordUpdated();
+
+    expect(component.records).toHaveLength(0);
+    expect(component.expandedRecordId).toBeNull();
+    expect(component.counts.resolvidos).toBe(2);
+  });
   it('shows the record identity using effective values', () => {
     const record = page.results[0];
     expect(component.recordTitle(record)).toBe('Empresa Tratada');
