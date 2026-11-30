@@ -417,6 +417,58 @@ OPERATIONS = {
             }
         ),
     ),
+    "importacao-previa-temporaria": Operation(
+        IMPORT,
+        "Consultar prévia de uma importação temporária",
+        obj(
+            {
+                "arquivo_id": UUID,
+                "status_validacao": IMPORT_STATUS,
+                "total_linhas": COUNT,
+                "limite_previa": COUNT,
+                "colunas": array(TEXT),
+                "registros": array({"type": "object", "additionalProperties": SCALAR}),
+                "validacao": obj(
+                    {
+                        "total_registros": COUNT,
+                        "registros_com_alertas": COUNT,
+                        "registros_sem_alertas": COUNT,
+                        "total_alertas": COUNT,
+                        "limite_detalhes": COUNT,
+                        "detalhes_limitados": {"type": "boolean"},
+                        "alertas_por_linha": array(
+                            obj(
+                                {
+                                    "numero_linha": COUNT,
+                                    "status": {"type": "string", "enum": ["com_alerta"]},
+                                    "alertas": array(
+                                        obj(
+                                            {
+                                                "codigo": TEXT,
+                                                "tipo": {"type": "string", "enum": ["alerta"]},
+                                                "campo": TEXT,
+                                                "mensagem": TEXT,
+                                            }
+                                        )
+                                    ),
+                                }
+                            )
+                        ),
+                    }
+                ),
+            }
+        ),
+        params=(
+            OpenApiParameter(
+                "X-Import-Access",
+                str,
+                OpenApiParameter.HEADER,
+                required=True,
+                description="Credencial temporária emitida no upload anônimo.",
+            ),
+        ),
+        errors=(400, 403, 404, 429),
+    ),
     "importacao-processar": Operation(
         PROCESS,
         "Processar ou reprocessar importação",
