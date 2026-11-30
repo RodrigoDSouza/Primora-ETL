@@ -121,6 +121,21 @@ class ExecucaoExportView(GoldBaseView):
                 },
                 status=409,
             )
+        if projection["indicadores"]["nao_elegiveis"] > 0:
+            return Response(
+                {
+                    "erro": {
+                        "codigo": "pendencias_bloqueantes",
+                        "mensagem": (
+                            "A exportação está bloqueada enquanto houver registros "
+                            "com pendências bloqueantes. Resolva as pendências e "
+                            "consulte a Gold novamente."
+                        ),
+                        "registros_bloqueados": projection["indicadores"]["nao_elegiveis"],
+                    }
+                },
+                status=409,
+            )
         artifact = exports.export_gold(
             execucao_id=execution.pk,
             user=request.user,
