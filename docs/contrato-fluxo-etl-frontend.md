@@ -1,103 +1,123 @@
 # Contrato do fluxo ETL no frontend — Primora
 
-> Documento de referência funcional. Mudanças nas responsabilidades das etapas exigem validação explícita do responsável pelo produto.
+> Fonte de verdade para a experiência Angular. A implementação deve preservar a separação entre Extração, Validação e Carga e não reintroduzir o fluxo operacional legado de propostas e decisões.
 
 ## Objetivo
 
-Manter um único fluxo compreensível de três etapas: **Extração → Validação → Carga**. Não criar telas intermediárias redundantes nem misturar pré-validação com tratamento ETL ou revisão humana.
+Manter um único fluxo compreensível de três etapas: **Extração → Validação → Carga**. Cada etapa tem uma responsabilidade própria. Não criar telas intermediárias redundantes nem misturar pré-validação com tratamento ETL ou revisão humana.
 
 ## Etapa 1 — Extração
 
 **Responsabilidade:** selecionar e preparar o arquivo para envio.
 
-A interface deve permitir:
-- selecionar ou arrastar CSV, XLS, XLSX ou JSON;
-- informar nome da importação;
-- escolher delimitador CSV e aba da planilha, quando aplicável;
-- conferir uma prévia local opcional dentro da própria experiência de Extração;
-- enviar o arquivo para o backend.
+A interface deve permitir selecionar ou arrastar CSV, XLS, XLSX ou JSON; informar nome da importação; escolher delimitador CSV e aba da planilha; conferir prévia local opcional; e enviar o arquivo ao backend.
 
-A prévia local é apenas uma leitura no navegador. Ela não representa validação oficial, não transforma dados e não cria alertas de negócio.
-
-Não manter uma rota/tela autônoma de prévia local como etapa do fluxo.
+A prévia local é apenas uma leitura no navegador. Não representa validação oficial, não transforma dados e não cria alertas de negócio. Não manter rota/tela autônoma de prévia local.
 
 ## Etapa 2 — Validação
 
-**Responsabilidade:** apresentar o resultado da pré-validação oficial do arquivo e os registros de origem antes da confirmação da importação bruta.
+**Responsabilidade:** apresentar a pré-validação oficial e os registros de origem antes da confirmação da importação bruta.
 
-A interface de referência é a primeira imagem de validação aprovada pelo usuário: resumo compacto no topo e tabela compacta de registros, com filtros **Todos** e **Alertas**.
+A interface deve manter resumo compacto, tabela com filtros **Todos** e **Alertas**, expansão de registro, alertas fornecidos pelo backend e ação para voltar ou continuar para Carga.
 
-Elementos esperados:
-1. Card principal com a quantidade de registros identificados.
-2. Card de estrutura com a quantidade de colunas reconhecidas (referência atual: 11/11).
-3. Card com a quantidade de alertas estruturais/individuais.
-4. Abas **Todos** e **Alertas** na área da tabela.
-5. Registros sem alertas identificados com estado verde.
-6. Registros com alertas exibidos na aba Alertas.
-7. Alertas em pequenos quadros discretos, com borda vermelha; não criar cards gigantes por campo.
-8. Expansão de uma linha para consultar detalhes daquele registro.
-9. Ação para voltar e corrigir a seleção/arquivo ou continuar para Carga.
+Regras: exibir somente registros originais/pré-tratados; não mostrar valores transformados pelo ETL; não mostrar fila, aprovação/rejeição ou decisões de revisão humana; não confundir alertas de pré-validação com pendências da Carga; não iniciar o tratamento ETL na Validação.
 
-Regras:
-- Exibir registros originais/pré-tratados apenas como prévia; não afirmar que passaram pelo ETL.
-- Não exibir valores transformados pelo ETL, alterações automáticas pós-tratamento ou resumo da execução de tratamento.
-- Não exibir fila, aprovação/rejeição ou decisões de revisão humana.
-- Um alerta de validação não é uma pendência de revisão humana.
-- A validação não pode iniciar o tratamento ETL.
-- A confirmação da importação bruta e o início do tratamento pertencem à transição para a etapa Carga, após autenticação quando a importação for temporária.
-
-### Contrato de dados e lacuna conhecida
-
-O backend atualmente disponibiliza pré-validação estrutural (formato/integridade, seleção de aba, cabeçalhos/colunas obrigatórias e total de linhas) e prévia de registros originais.
-
-Endpoints temporários existentes:
-- `POST /api/v1/importacoes/upload-temporario/`
-- `POST /api/v1/importacoes/{id}/prevalidar-temporaria/`
-- `GET /api/v1/importacoes/{id}/previa-temporaria/`
-- `POST /api/v1/importacoes/{id}/vincular-temporaria/`
-
-Endpoints autenticados existentes incluem upload, detalhe, prévia, pré-validação e confirmação de importação.
-
-**Lacuna conhecida:** a prévia atual não fornece, por registro, classificação de alertas individuais como CEP inválido, e-mail inválido etc. Não inventar esses alertas no frontend nem executar o tratamento ETL antecipadamente. Antes de afirmar que a aba Alertas está completa, definir/implementar um contrato backend específico de validações de pré-carga, sem mutar os dados originais nem gerar resultados tratados.
+Para importação temporária, preservar arquivo e credencial até login/vinculação. Confirmação da importação bruta e início do tratamento pertencem à transição para Carga, após autenticação.
 
 ## Etapa 3 — Carga
 
-**Responsabilidade:** confirmar a persistência dos dados brutos, executar/retomar o tratamento ETL e apresentar seus resultados.
+**Responsabilidade:** acompanhar registros tratados, permitir correções versionadas e revalidar dados para determinar sua situação operacional.
 
-A tela atual de Processing é a referência funcional e visual desta etapa e deve ser preservada, com:
-- resumo do tratamento;
-- registros efetivamente tratados;
-- valores originais versus tratados;
-- transformações/alterações automáticas;
-- alertas do processamento;
-- abas **Todos os registros** e **Revisão humana**;
-- propostas, aprovações/rejeições, justificativas e evidências de auditoria.
+A Carga é **uma única página Angular**, com componentes internos. Não criar páginas independentes para detalhe ou correção de registro.
 
-A revisão humana pertence exclusivamente à Carga, depois do tratamento. Decisões de revisão não devem ser confundidas com alertas da pré-validação.
+### Organização da página
+
+- Identificação do arquivo e da execução.
+- Indicadores globais: total, pendentes e resolvidos.
+- Filtros **Todos**, **Pendentes** e **Resolvidos**.
+- Lista paginada de registros.
+- Expansão interna para consultar valores e ocorrências.
+- Edição direta dos campos permitidos.
+- Histórico de correções e resultado da última revalidação.
+
+Indicadores e situação vêm do backend. O Angular não calcula situação operacional, não reproduz regras cadastrais e não calcula totais globais a partir da página atual.
+
+### Contrato da API
+
+Endpoints autenticados:
+
+- `GET /api/v1/execucoes/{id}/` — identificação da execução;
+- `GET /api/v1/execucoes/{id}/carga/registros/?situacao=todos&page=1` — listagem paginada e contadores;
+- `GET /api/v1/execucoes/{id}/carga/registros/{cliente_id}/` — detalhe e histórico;
+- `POST /api/v1/execucoes/{id}/carga/registros/{cliente_id}/correcoes/` — correção versionada;
+- `POST /api/v1/execucoes/{id}/carga/revalidar/` — revalidação do lote.
+
+Valores aceitos para `situacao`: `todos`, `pendente` e `resolvido`.
+
+### Valores e estados
+
+A interface distingue **Original** (arquivo bruto), **Tratado** (resultado automático do ETL) e **Efetivo** (valor vigente após correções humanas).
+
+Uma correção cria nova revisão. Salvar não significa resolver. A situação exibida vem do backend após revalidação.
+
+- **Pendente:** existe erro bloqueante ou ação humana necessária ainda não resolvida.
+- **Resolvido:** regras bloqueantes aplicáveis foram reexecutadas e não há erro bloqueante.
+- **Resolvido com alertas:** não há erro bloqueante, mas permanecem alertas não bloqueantes; a situação operacional é resolvida e os alertas continuam visíveis.
+
+Toda correção preserva o snapshot automático original e mantém histórico de valores, campos alterados, usuário, instante e resultado da validação.
+
+### Revisão direta — sem fila de aprovação
+
+O responsável pela importação corrige os registros diretamente na Carga. Não haverá segundo aprovador para correções comuns.
+
+A central separada de Revisão humana, a fila de propostas e o fluxo de aprovação/rejeição deixam de integrar o fluxo operacional principal. A auditoria permanece e registra operações específicas de correção e revalidação.
+
+### Exportação
+
+A exportação consome a projeção Gold dos valores efetivos revisados. Não deve ser montada no Angular nem ignorar correções. A elegibilidade é determinada pelo backend.
+
+## Arquitetura Angular
+
+A nova feature deve ser organizada em `features/carga/`:
+
+- `carga.ts`, `carga.html`, `carga.scss`: página e estado;
+- `models/carga.models.ts`: contratos tipados;
+- `services/carga.service.ts`: comunicação HTTP;
+- `components/registro-detalhe/`: valores, ocorrências e histórico;
+- `components/correcao-registro/`: edição e ações de correção/revalidação.
+
+Componentes internos não possuem rotas próprias. A rota de acompanhamento renderiza a página Carga.
+
+Serviços antigos podem permanecer durante a migração se necessários para iniciar, localizar ou reprocessar execuções. Não excluir modelos, serviços ou endpoints sem auditoria de dependências e testes.
 
 ## Navegação e autenticação
 
-- O usuário percorre as etapas na ordem Extração → Validação → Carga.
-- Não manter uma tela intermediária independente de prévia local.
-- Não manter a antiga tela de detalhe como etapa adicional com responsabilidades misturadas.
-- Reutilizar serviços/endpoints existentes sempre que possível; não duplicar lógica de backend.
-- Para importação temporária, preservar o arquivo e sua credencial temporária até o login/vinculação à conta; depois confirmar os dados brutos e iniciar o tratamento.
-- Para importação autenticada, respeitar os mesmos limites entre validação e carga.
-- A navegação deve permitir retomar uma importação/execução existente sem duplicar processamento.
+- O usuário percorre Extração → Validação → Carga.
+- Carga e suas operações exigem autenticação.
+- Importações temporárias são vinculadas à conta antes de entrar na Carga.
+- A navegação permite retomar execução sem duplicar processamento.
+- Detalhe e correção permanecem dentro da página Carga.
 
 ## Critérios de aceite
 
-- [ ] Extração concentra seleção, configuração e prévia local; não exige uma tela separada.
-- [ ] Validação mostra registros originais e os filtros Todos/Alertas em tabela compacta.
-- [ ] Os alertas da validação são fornecidos pelo backend; não são simulados pelo frontend.
-- [ ] Validação não mostra dados tratados nem revisão humana.
-- [ ] Carga mostra dados tratados e revisão humana.
-- [ ] Confirmação dos registros brutos e início do ETL acontecem na transição para Carga.
-- [ ] Não há rotas/telas intermediárias redundantes no fluxo principal.
-- [ ] Importações temporárias e autenticadas funcionam sem perda de arquivo ou duplicação de execução.
-- [ ] Testes de componentes, rotas e integração refletem as três responsabilidades.
-- [ ] Pull request permanece aberto e em Draft até revisão explícita do usuário.
+- [ ] Extração concentra seleção, configuração e prévia local.
+- [ ] Validação mostra registros originais e filtros Todos/Alertas.
+- [ ] Alertas de pré-validação são fornecidos pelo backend.
+- [ ] Validação não mostra dados tratados nem revisão operacional.
+- [ ] Carga é uma única página com componentes internos.
+- [ ] Carga utiliza os endpoints da Carga Direta.
+- [ ] Indicadores globais vêm dos contadores do backend.
+- [ ] Filtros Todos/Pendentes/Resolvidos são executados no backend.
+- [ ] Paginação utiliza metadados da API.
+- [ ] Detalhe distingue original, tratado e efetivo.
+- [ ] Correções são versionadas e não sobrescrevem o snapshot automático.
+- [ ] Revalidação é explícita e a situação muda conforme resposta do backend.
+- [ ] Histórico e auditoria permanecem disponíveis.
+- [ ] Não existe fila de aprovação/rejeição no fluxo operacional principal.
+- [ ] Importações temporárias e autenticadas funcionam sem perda ou duplicação.
+- [ ] Testes de serviços, componentes, rotas e integração refletem as três responsabilidades.
+- [ ] Pull request permanece em Draft até revisão explícita.
 
 ## Regra de mudança
 
-Não alterar a divisão de responsabilidades, o significado das abas ou a ordem das etapas sem discutir e obter aprovação explícita do usuário. Este documento é a fonte da verdade para futuras conversas e implementações do fluxo ETL frontend.
+Não alterar a divisão de responsabilidades, o significado dos filtros ou a ordem das etapas sem aprovação explícita. Manter este contrato atualizado quando uma decisão funcional for aprovada.
