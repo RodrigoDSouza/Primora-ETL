@@ -133,7 +133,7 @@ Não alterar a divisão de responsabilidades, o significado dos filtros ou a ord
 ### Tratamento de CNPJ e alertas opcionais
 
 - Ter 14 posições não torna um CNPJ matematicamente válido: os dois dígitos verificadores também são conferidos.
-- O código `CNPJ_VERIFICADOR_INVALIDO` indica que a estrutura foi preservada, mas os dígitos finais não correspondem à base. O sistema não inventa nem corrige esses dígitos automaticamente; a correção deve vir de uma fonte cadastral confiável.
+- O código `CNPJ_VERIFICADOR_INVALIDO` indica que a estrutura foi preservada, mas os dígitos finais não correspondem à base. Desde as regras `2.0.2`, essa condição é um alerta não bloqueante: o sistema não inventa nem corrige esses dígitos automaticamente; a correção pode vir de uma fonte cadastral confiável.
 - A amostra didática de 47 registros é fictícia e possui CNPJs com verificadores inválidos conforme o histórico documentado. Isso não é evidência de falha do algoritmo e não deve ser contornado enfraquecendo a regra.
 - Alertas não bloqueantes também podem ser expandidos. Quando o campo pertence à lista editável da API, o usuário pode complementar ou corrigir o valor voluntariamente; deixar o alerta sem alteração não impede que o registro seja resolvido.
 - Após qualquer correção, a situação e os contadores são recalculados pela revalidação do backend. Se o registro sair do filtro atual (por exemplo, de Pendentes para Resolvidos), ele deixa de permanecer expandido na lista.
