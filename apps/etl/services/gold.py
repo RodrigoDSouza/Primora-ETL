@@ -666,10 +666,24 @@ def project_gold(*, execucao_id, user, versao_politica=POLICY_VERSION, referenci
         recalculated = {(item["campo"], item["codigo"]) for item in issues}
         for item in client_validations:
             if item.codigo_regra in LOCAL_CODES:
+                current_cnpj_structure_issue = any(
+                    field == "cnpj"
+                    and code in {"CNPJ_ESTRUTURA_INVALIDA", "CNPJ_EXCEDE_LIMITE"}
+                    for field, code in recalculated
+                )
+                historical_cnpj_structure_code = item.codigo_regra in {
+                    "CNPJ_ESTRUTURA_INVALIDA",
+                    "CNPJ_EXCEDE_LIMITE",
+                }
                 keep = (
                     item.severidade == "erro"
                     and item.campo not in corrected
                     and (item.campo, item.codigo_regra) not in recalculated
+                    and not (
+                        item.campo == "cnpj"
+                        and historical_cnpj_structure_code
+                        and current_cnpj_structure_issue
+                    )
                 )
             elif item.codigo_regra in POSTAL_CODES:
                 keep = postal_status is None
