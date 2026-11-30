@@ -27,7 +27,7 @@ from .reference_data import (
     comparison_key,
 )
 
-RULE_VERSION = "2.0.2"
+RULE_VERSION = "2.0.3"
 _MONTH_FIRST_DATE = re.compile(r"([A-Za-zÀ-ÖØ-öø-ÿ]+)\.?[ \t]+([0-9]{1,2}),[ \t]*([0-9]{4})")
 _ASCII_UPPER = str.maketrans(string.ascii_lowercase, string.ascii_uppercase)
 _CNPJ_STRUCTURE = re.compile(r"[A-Z0-9]{12}[0-9]{2}\Z", flags=re.ASCII)
@@ -60,8 +60,8 @@ class RowResult:
     issues: list[Issue] = field(default_factory=list)
 
 
-def _issue(result, column, code, message, severity="alerta"):
-    result.issues.append(Issue(column, code, severity, message))
+def _issue(result, column, code, message, severity="alerta", details=None):
+    result.issues.append(Issue(column, code, severity, message, details or {}))
 
 
 def _text(original, column, result, *, collapse=False):
@@ -122,27 +122,28 @@ def _cnpj(original, result):
             else "ausente"
         )
         if status == "ausente":
-            _issue(result, "cnpj", "CNPJ_AUSENTE", "CNPJ não informado.")
+            _issue(result, "cnpj", "CNPJ_AUSENTE", "CNPJ obrigatório não informado.", "erro")
         return None, status
     value = re.sub(r"[./-]", "", text).translate(_ASCII_UPPER)
+    if len(value) > 14:
+        _issue(
+            result,
+            "cnpj",
+            "CNPJ_EXCEDE_LIMITE",
+            "O CNPJ informado ultrapassa 14 posições. Confira o número completo e informe novamente; nenhum caractere foi descartado.",
+            "erro",
+            details={"tamanho_recebido": len(value)},
+        )
+        return None, "estrutura_invalida"
     if not _CNPJ_STRUCTURE.fullmatch(value):
         _issue(
             result,
             "cnpj",
             "CNPJ_ESTRUTURA_INVALIDA",
-            "CNPJ exige 12 posições A–Z/0–9 e dois verificadores numéricos.",
+            "O CNPJ precisa ter 14 posições: 12 letras ou números e dois dígitos verificadores numéricos.",
             "erro",
+            details={"tamanho_recebido": len(value)},
         )
-        # Keep every representable invalid value; never truncate to fit VARCHAR(14).
-        if len(value) > 14:
-            _issue(
-                result,
-                "cnpj",
-                "CNPJ_EXCEDE_LIMITE",
-                "CNPJ maior que 14 posições: o tratado ficou nulo; consulte o valor bruto.",
-                "erro",
-            )
-            value = None
         return value, "estrutura_invalida"
     if value.isdigit() and len(set(value)) == 1:
         _issue(
