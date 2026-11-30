@@ -292,7 +292,10 @@ def test_invalid_cnpj_check_digit_is_resolved_with_alert_after_direct_revalidati
 
     original = authenticated_client.get(detail_endpoint(execution.pk, client.pk))
     assert original.status_code == 200, original.content
-    issue = next(item for item in original.json()["ocorrencias"] if item["codigo"] == "CNPJ_VERIFICADOR_INVALIDO")
+    issue = next(
+        item for item in original.json()["ocorrencias"]
+        if item["codigo"] == "CNPJ_VERIFICADOR_INVALIDO"
+    )
     assert issue["severidade"] == "alerta"
     assert issue["bloqueante"] is False
 
@@ -317,7 +320,13 @@ def test_invalid_cnpj_check_digit_is_resolved_with_alert_after_direct_revalidati
     assert body["contadores"] == {"todos": 1, "pendentes": 0, "resolvidos": 1}
     record = body["results"][0]
     assert record["situacao"] == "resolvido"
-    assert any(item["codigo"] == "CNPJ_VERIFICADOR_INVALIDO" and item["severidade"] == "alerta" and item["bloqueante"] is False for item in record["ocorrencias"])
+    assert any(
+        item["codigo"] == "CNPJ_VERIFICADOR_INVALIDO"
+        and item["severidade"] == "alerta"
+        and item["bloqueante"] is False
+        for item in record["ocorrencias"]
+    )
+
 
 def test_direct_revalidation_api_rejects_revision_from_another_execution(
     authenticated_client, imported_factory, treatment_row, user
