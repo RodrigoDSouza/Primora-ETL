@@ -153,7 +153,7 @@ class ClienteResultadoSerializer(serializers.ModelSerializer):
     validacoes = ValidacaoSerializer(many=True, read_only=True)
     pendencias_revisao = serializers.SerializerMethodField()
 
-    def get_pendencias_revisao(self, client):
+    def get_pendencias_revisao(self, client) -> list[dict]:
         # O queryset é pré-carregado e validado pelo endpoint de resultados.
         pendencies = getattr(client, "api_pendencias", [])
         return PendenciaSerializer(pendencies, many=True).data
