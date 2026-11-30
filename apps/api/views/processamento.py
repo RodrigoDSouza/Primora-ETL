@@ -5,7 +5,7 @@ from uuid import UUID
 
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.db import DatabaseError, transaction
-from django.db.models import F, Prefetch, Q
+from django.db.models import Exists, F, OuterRef, Prefetch, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
@@ -197,11 +197,13 @@ class ExecucaoResultadosView(ProcessingErrorsMixin, OwnedReadOnlyMixin, generics
             "validacao_origem",
             "proposta_por",
             "decisao__usuario",
-        )
+        ).order_by("criado_em", "pk")
         clients = ClienteTratado.objects.filter(
             execucao=execution,
             registro_bruto__execucao_id=source_id,
             registro_bruto__execucao__arquivo_id=execution.arquivo_id,
+        ).annotate(
+            api_has_pendencias=Exists(pending_items.filter(cliente_id=OuterRef("pk")))
         ).prefetch_related(
             Prefetch(
                 "alteracoes",
@@ -210,7 +212,6 @@ class ExecucaoResultadosView(ProcessingErrorsMixin, OwnedReadOnlyMixin, generics
                 ),
             ),
             Prefetch("validacoes", queryset=ResultadoValidacao.objects.filter(execucao=execution)),
-            Prefetch("pendencias_revisao", queryset=pending_items, to_attr="api_pendencias"),
         )
         records = (
             RegistroBruto.objects.filter(
@@ -224,6 +225,20 @@ class ExecucaoResultadosView(ProcessingErrorsMixin, OwnedReadOnlyMixin, generics
             )
         )
         page = self.paginate_queryset(records)
+        page_clients = [
+            client
+            for raw in page
+            for client in raw.api_tratados
+        ]
+        clients_with_pending = [
+            client.pk for client in page_clients if client.api_has_pendencias
+        ]
+        pending_by_client = {}
+        if clients_with_pending:
+            for pending in pending_items.filter(cliente_id__in=clients_with_pending):
+                pending_by_client.setdefault(pending.cliente_id, []).append(pending)
+        for client in page_clients:
+            client.api_pendencias = pending_by_client.get(client.pk, [])
         response = self.get_paginated_response(self.get_serializer(page, many=True).data)
         response.data["execucao"] = ResultadoExecucaoSerializer(execution).data
         return response
