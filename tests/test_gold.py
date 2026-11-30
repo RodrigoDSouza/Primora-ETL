@@ -664,8 +664,8 @@ def correct_and_validate(execution, client, user, values):
     return revision, result
 
 
-def test_gold_consolidates_historical_overlong_cnpj_structure_issue(gold_factory, user):
-    execution = gold_factory(rows=[{**fixtures.postal_row, "cnpj": "12345678901234567890"}])
+def test_gold_consolidates_historical_overlong_cnpj_structure_issue(gold_factory, gold_row, user):
+    execution = gold_factory(rows=[{**gold_row, "cnpj": "12345678901234567890"}])
     client = execution.clientes_tratados.get()
     ResultadoValidacao.objects.create(
         execucao=execution,
