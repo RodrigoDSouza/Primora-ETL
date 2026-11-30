@@ -198,6 +198,22 @@ def test_rejected_manual_correction_does_not_resolve_missing_value(gold_factory,
     assert not record["elegivel"] and "CNPJ_AUSENTE" in codes(record)
 
 
+
+
+def test_invalid_cnpj_check_digit_is_non_blocking_but_remains_visible_in_gold(gold_factory, gold_row, user):
+    execution = gold_factory(rows=[{**gold_row, "cnpj": "11444777000162"}])
+    record = run(execution, user)["registros"][0]
+    assert record["elegivel"]
+    assert record["status_cnpj"] == "verificador_invalido"
+    assert record["valores_efetivos"]["cnpj"] == "11444777000162"
+    assert any(
+        item["codigo"] == "CNPJ_VERIFICADOR_INVALIDO"
+        and item["severidade"] == "alerta"
+        and not item["bloqueante"]
+        for item in record["ocorrencias"]
+    )
+    assert record["motivos_nao_elegibilidade"] == []
+
 def test_approval_does_not_waive_another_fields_mathematical_error(pending_factory, user):
     pending = pending_factory(cnpj="11111111111111")
     decide(pending, user)
