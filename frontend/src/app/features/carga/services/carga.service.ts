@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpResponse } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import {
   CargaCorrectionRequest,
@@ -10,6 +11,7 @@ import {
   CargaRevalidationRequest,
   CargaRevalidationResponse,
   CargaSituacao,
+  CargaGoldSummary,
 } from '../models/carga.models';
 
 @Injectable({ providedIn: 'root' })
@@ -19,6 +21,24 @@ export class CargaService {
   getExecution(executionId: string): Observable<CargaExecution> {
     return this.http.get<CargaExecution>(
       `/api/v1/execucoes/${encodeURIComponent(executionId)}/`,
+    );
+  }
+
+  getGoldSummary(executionId: string): Observable<CargaGoldSummary> {
+    return this.http.get<CargaGoldSummary>(
+      `/api/v1/execucoes/${encodeURIComponent(executionId)}/gold/`,
+    );
+  }
+
+  exportCsv(executionId: string, sha256Gold: string): Observable<HttpResponse<Blob>> {
+    return this.http.post(
+      `/api/v1/execucoes/${encodeURIComponent(executionId)}/exportacoes/`,
+      {
+        formato: 'csv',
+        sha256_gold: sha256Gold,
+        somente_elegiveis: false,
+      },
+      { observe: 'response', responseType: 'blob' },
     );
   }
 
