@@ -58,7 +58,7 @@ def test_schema_has_exclusively_29_real_operations_and_valid_oas(spec):
     assert spec["openapi"] == "3.0.3"
     validate_schema(spec)
     expected = {
-        ("/api/v1/" + str(pattern.pattern).replace("<str:pk>", "{pk}"), method)
+        ("/api/v1/" + str(pattern.pattern).replace("<str:pk>", "{pk}").replace("<int:cliente_id>", "{cliente_id}"), method)
         for pattern in urlpatterns
         for method in pattern.callback.cls.http_method_names
         if method not in {"head", "options"} and hasattr(pattern.callback.cls, method)
@@ -77,7 +77,6 @@ def test_schema_has_exclusively_29_real_operations_and_valid_oas(spec):
         "Importações",
         "Processamento ETL",
         "Execuções",
-        "Revisão",
         "Camada Gold",
         "Exportações",
         "Auditoria",
@@ -176,14 +175,15 @@ def test_multipart_downloads_pagination_and_path_contracts(spec):
         "X-Registros-Excluidos",
     }
     for path, method, expected in (
-        ("validacoes/{pk}/propostas/", "post", "int64"),
-        ("pendencias/{pk}/", "get", "uuid"),
-        ("execucoes/{pk}/resultados/", "get", "uuid"),
+        ("execucoes/{pk}/resultados/", "get", "string"),
+        ("execucoes/{pk}/carga/registros/{cliente_id}/", "get", "integer"),
     ):
         params = operation(spec, path, method)["parameters"]
-        path_parameter = next(item for item in params if item["in"] == "path")
-        assert path_parameter["required"]
-        assert path_parameter["schema"]["format"] == expected
+        path_parameters = [item for item in params if item["in"] == "path"]
+        assert any(
+            item["required"] and item["schema"].get("format") == expected
+            for item in path_parameters
+        )
     for component, extras in (
         ("PaginaResultados", {"execucao"}),
         (
@@ -227,7 +227,7 @@ def test_only_real_filters_and_pagination_are_exposed(spec):
         ("auditoria/eventos/", AuditApiFilterForm.base_fields),
         ("auditoria/execucoes/", AuditApiFilterForm.base_fields),
         ("execucoes/{pk}/gold/", GoldFilterSerializer().fields),
-        ("execucoes/{pk}/pendencias/", PendenciaFilterSerializer().fields),
+        ("execucoes/{pk}/carga/registros/", {"situacao", "page"}),
         ("execucoes/{pk}/resultados/", {"page"}),
     ):
         assert {
@@ -393,5 +393,5 @@ def test_real_upload_processing_and_download_match_response_contracts(spec, user
         post(
             "execucoes/{pk}/exportacoes/",
             execution,
-            {"formato": formato, "sha256_gold": gold_hash, "somente_elegiveis": False},
+            {"formato": formato, "sha256_gold": gold_hash, "somente_elegiveis": True},
         )
