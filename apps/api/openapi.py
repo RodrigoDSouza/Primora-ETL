@@ -526,20 +526,34 @@ OPERATIONS = {
         page(
             "PaginaRegistrosCarga",
             inline_serializer(
-                "RegistroCarga",
+                "RegistroCargaDireta",
                 fields={
                     "id": s.IntegerField(),
+                    "cliente_id": s.IntegerField(),
+                    "execucao_id": s.UUIDField(),
                     "numero_linha": s.IntegerField(),
-                    "id_cliente": s.CharField(allow_null=True),
+                    "dados_originais": s.JSONField(),
+                    "valores_tratados": s.JSONField(),
+                    "valores_efetivos": s.JSONField(),
                     "situacao": s.CharField(),
-                    "tratado": s.DictField(allow_null=True),
+                    "revisao_direta_id": s.UUIDField(allow_null=True),
+                    "avaliacao_direta_id": s.UUIDField(allow_null=True),
+                    "ocorrencias": s.ListField(child=s.JSONField()),
                 },
             ),
             execucao_id=s.UUIDField(),
             situacao_selecionada=s.CharField(),
             contadores=s.DictField(child=s.IntegerField()),
         ),
-        params=(PAGE_WITH_LAST,),
+        params=(
+            OpenApiParameter(
+                "situacao",
+                str,
+                enum=("todos", "pendente", "resolvido"),
+                required=False,
+            ),
+            PAGE_WITH_LAST,
+        ),
         errors=(400, 403, 404),
     ),
     "execucao-carga-resumo": Operation(
