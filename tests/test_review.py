@@ -388,27 +388,6 @@ def test_manual_missing_field_proposal_uses_local_rules_and_is_idempotent(
     assert snapshot() == before
 
 
-@pytest.mark.parametrize(
-    ("field", "invalid_value", "code", "correction"),
-    [
-        ("cnpj", "bad", "CNPJ_ESTRUTURA_INVALIDA", "12ABC34501DE35"),
-        ("cnpj", "1234567890123456", "CNPJ_EXCEDE_LIMITE", "12ABC34501DE35"),
-        ("cnpj", "11111111111111", "CNPJ_SEQUENCIA_REPETIDA", "12ABC34501DE35"),
-        ("cnpj", "12ABC34501DE36", "CNPJ_VERIFICADOR_INVALIDO", "12ABC34501DE35"),
-        ("telefone", "ramal 2", "TELEFONE_FORMATO_INVALIDO", "+5511987654321"),
-        ("email", "sem-arroba", "EMAIL_SINTAXE_INVALIDA", "correto@example.org"),
-        ("cep", "7192675", "CEP_FORMATO_INVALIDO", "01001000"),
-        ("uf", "XX", "UF_INVALIDA", "SP"),
-        ("data_cadastro", "31/02/2026", "DATA_INVALIDA", "2026-03-01"),
-        ("data_cadastro", "02/03/04", "DATA_AMBIGUA", "2004-03-02"),
-        (
-            "data_cadastro",
-            "2026/02/01",
-            "DATA_FORMATO_NAO_SUPORTADO",
-            "2026-02-01",
-        ),
-    ],
-)
 def test_correction_allowlist_rejects_zero_cep_and_does_not_create_pending(
     enabled_cep, postal_import, postal_row, user
 ):
