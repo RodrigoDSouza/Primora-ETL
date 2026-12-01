@@ -247,8 +247,9 @@ def test_no_eligible_rows_generate_valid_empty_files(browser, gold_factory, gold
     assert response.headers["X-Registros-Exportados"] == "0"
     assert response.headers["X-Registros-Excluidos"] == "1"
     all_rows = download(browser, execution, body(browser, execution, format, only=False))
-    assert len(parsed(all_rows, format)) == 1
-    assert parsed(all_rows, format)[0]["elegivel"] is False
+    assert all_rows.status_code == 409
+    assert all_rows.json()["erro"]["codigo"] == "pendencias_bloqueantes"
+    assert not EventoAuditoria.objects.filter(operacao="exportacao_gerada").exists()
 
 
 @pytest.mark.parametrize("format", FORMATS)
@@ -601,8 +602,8 @@ def test_cross_origin_download_headers_and_no_permanent_storage(browser, gold_fa
 
 
 @pytest.mark.parametrize("format", FORMATS)
-def test_public_policy_in_every_download_preserves_values_and_history(
-    browser, gold_factory, user, format
+def test_public_policy_redacts_internal_data_and_blocks_ineligible_export(
+    browser, gold_factory, format
 ):
     execution = gold_factory()
     execution.metricas = {"private": "private-metadata-secret"}
@@ -626,60 +627,36 @@ def test_public_policy_in_every_download_preserves_values_and_history(
     before = fixtures.history()
     query = browser.get(route(execution))
     public_record = query.json()["results"][0]
+    assert "private-" not in query.content.decode()
+    assert public_record["elegivel"] is False
+    assert {
+        ("razao_social", "REGRA_NAO_PUBLICADA"),
+        (None, "REGRA_NAO_PUBLICADA"),
+        (None, "CNPJ_AUSENTE"),
+        ("cnpj", "CNPJ_AUSENTE"),
+    } <= {
+        (item["campo"], item["codigo"])
+        for item in public_record["motivos_nao_elegibilidade"]
+    }
     payload = {
         "formato": format,
         "sha256_gold": query.json()["sha256_gold"],
         "somente_elegiveis": False,
     }
     response = download(browser, execution, payload)
-    assert response.status_code == 200
-    row = parsed(response, format)[0]
-    assert not any(
-        value in json.dumps(row)
-        for value in (
-            "private-field-secret",
-            "private-code-secret",
-            "private-message-secret",
-            "private-details-secret",
-            "private-metadata-secret",
-        )
-    )
-    actual = {(r["campo"], r["codigo"]) for r in row["motivos_nao_elegibilidade"]}
-    expected = {(r["campo"], r["codigo"]) for r in public_record["motivos_nao_elegibilidade"]}
-    assert actual == expected
-    assert {
-        ("razao_social", "REGRA_NAO_PUBLICADA"),
-        (None, "REGRA_NAO_PUBLICADA"),
-        (None, "CNPJ_AUSENTE"),
-        ("cnpj", "CNPJ_AUSENTE"),
-    } <= actual
-    for field, value in public_record["valores_efetivos"].items():
-        assert row[field] == value
-    if format == "json":
-        assert "private-" not in response.content.decode()
-    if format == "xlsx":
-        from zipfile import ZipFile
-
-        with ZipFile(io.BytesIO(response.content)) as archive:
-            assert all(b"private-" not in archive.read(name) for name in archive.namelist())
-    if format == "csv":
-        assert "private-" not in response.content.decode("utf-8-sig")
-    after = fixtures.history()
-    before.pop("EventoAuditoria")
-    after.pop("EventoAuditoria")
-    assert after == before
-    event = EventoAuditoria.objects.get(operacao="exportacao_gerada")
-    assert event.metadados["sha256_gold"] == payload["sha256_gold"]
-    assert event.metadados["sha256_conteudo"] == hashlib.sha256(response.content).hexdigest()
+    assert response.status_code == 409
+    assert response.json()["erro"]["codigo"] == "pendencias_bloqueantes"
+    assert not EventoAuditoria.objects.filter(operacao="exportacao_gerada").exists()
+    assert execution.validacoes.count() == 4
 
 
 @pytest.mark.parametrize("format", FORMATS)
-@pytest.mark.parametrize("change", ["decision", "base"])
 def test_change_between_hash_validation_and_export_projection(
-    browser, gold_factory, gold_row, user, monkeypatch, format, change
+    browser, gold_factory, gold_row, user, monkeypatch, format
 ):
-    execution = gold_factory(rows=[{**gold_row, "cnpj": None}])
-    payload = body(browser, execution, format, only=False)
+    # Um registro elegível permite alcançar a segunda projeção da exportação.
+    execution = gold_factory(rows=[gold_row])
+    payload = body(browser, execution, format, only=True)
     original = project_gold(execucao_id=execution.pk, user=user)
     original_export = exports.export_gold
     calls = []
@@ -687,47 +664,15 @@ def test_change_between_hash_validation_and_export_projection(
     def interleave(**kwargs):
         calls.append(kwargs["referencia_gold"])
         assert kwargs["referencia_gold"] == original["referencia"]
-        if change == "decision":
-            pending = propose_correction(
-                validacao_id=execution.validacoes.get(codigo_regra="CNPJ_AUSENTE").pk,
-                user=user,
-                valores_propostos={"cnpj": "12ABC34501DE35"},
-            )
-            decide_pending(
-                pendencia_id=pending.pk,
-                user=user,
-                resultado="aprovada",
-                justificativa="Intercalacao controlada sem sleeps.",
-            )
-        else:
-            ExecucaoETL.objects.filter(pk=execution.pk).update(metricas={"changed": True})
+        ExecucaoETL.objects.filter(pk=execution.pk).update(metricas={"changed": True})
         return original_export(**kwargs)
 
     monkeypatch.setattr(exports, "export_gold", interleave)
     response = download(browser, execution, payload)
     assert len(calls) == 1
-    events = EventoAuditoria.objects.filter(operacao="exportacao_gerada")
-    if change == "base":
-        assert response.status_code == 409
-        assert not events.exists()
-        return
-    assert response.status_code == 200
-    row = parsed(response, format)[0]
-    assert row["cnpj"] is None
-    assert row["elegivel"] is False
-    event = events.get()
-    assert event.metadados["referencia_gold"] == original["referencia"]
-    assert event.metadados["sha256_gold"] == payload["sha256_gold"]
-    assert response.headers["X-Gold-SHA256"] == payload["sha256_gold"]
-    assert event.metadados["sha256_conteudo"] == hashlib.sha256(response.content).hexdigest()
-    assert (
-        project_gold(execucao_id=execution.pk, user=user)["sha256_projecao"]
-        != payload["sha256_gold"]
-    )
-    if format == "json":
-        descriptor = json.loads(response.content)
-        assert descriptor["sha256_gold"] == payload["sha256_gold"]
-        assert descriptor["referencia_gold"] == original["referencia"]
+    assert response.status_code == 409
+    assert response.json()["erro"]["codigo"] == "gold_incompativel"
+    assert not EventoAuditoria.objects.filter(operacao="exportacao_gerada").exists()
 
 
 def test_second_projection_hash_is_checked_before_generation_or_receipt(
@@ -765,11 +710,16 @@ def test_unknown_rule_identifier_does_not_redact_matching_cadastral_value(
         severidade="erro",
         mensagem="historical internal message",
     )
-    response = download(browser, execution, body(browser, execution, format, only=False))
+    response = browser.get(route(execution))
     assert response.status_code == 200
-    row = parsed(response, format)[0]
-    assert row["razao_social"] == "LEGACY_RULE"
+    row = response.json()["results"][0]
+    assert row["valores_efetivos"]["razao_social"] == "LEGACY_RULE"
     assert row["motivos_nao_elegibilidade"] == [
         {"campo": "razao_social", "codigo": "REGRA_NAO_PUBLICADA"}
     ]
+    assert row["elegivel"] is False
+    blocked = download(browser, execution, body(browser, execution, format, only=False))
+    assert blocked.status_code == 409
+    assert blocked.json()["erro"]["codigo"] == "pendencias_bloqueantes"
     assert execution.validacoes.filter(codigo_regra="LEGACY_RULE").exists()
+    assert not EventoAuditoria.objects.filter(operacao="exportacao_gerada").exists()
