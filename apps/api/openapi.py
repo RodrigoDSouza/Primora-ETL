@@ -11,7 +11,12 @@ from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import AllowAny
 
 from apps.api.serializers.auditoria import EventoAuditoriaSerializer, PublicAuditChoiceField
-from apps.api.serializers.carga_direta import DetalheRegistroCargaDiretaSerializer
+from apps.api.serializers.carga_direta import (
+    CorrecaoDiretaInputSerializer,
+    DetalheRegistroCargaDiretaSerializer,
+    RevalidacaoDiretaInputSerializer,
+    RevisaoDiretaCriadaSerializer,
+)
 from apps.api.serializers.common import UserSummarySerializer
 from apps.api.serializers.execucoes import ExecucaoSerializer
 from apps.api.serializers.gold import (
@@ -558,6 +563,31 @@ OPERATIONS = {
             PAGE_WITH_LAST,
         ),
         errors=(400, 403, 404),
+    ),
+    "execucao-carga-registro-direto-correcao": Operation(
+        PROCESS,
+        "Registrar correção direta em um registro da Carga",
+        RevisaoDiretaCriadaSerializer,
+        status=201,
+        request=CorrecaoDiretaInputSerializer,
+        errors=(400, 403, 404, 409),
+    ),
+    "execucao-carga-direta-revalidar": Operation(
+        PROCESS,
+        "Revalidar lote após correção direta",
+        inline_serializer(
+            "ResultadoRevalidacaoDireta",
+            fields={
+                "lote_id": s.UUIDField(),
+                "execucao_id": s.UUIDField(),
+                "total_registros": s.IntegerField(),
+                "pendentes": s.IntegerField(),
+                "resolvidos": s.IntegerField(),
+                "resolvidos_com_alertas": s.IntegerField(),
+            },
+        ),
+        request=RevalidacaoDiretaInputSerializer,
+        errors=(400, 403, 404, 409),
     ),
     "execucao-carga-registro-direto-detail": Operation(
         PROCESS,
