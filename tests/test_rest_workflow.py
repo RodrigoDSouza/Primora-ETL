@@ -96,8 +96,6 @@ def test_complete_http_session_workflow(
     assert old_gold.json()["indicadores"]["elegiveis"] == 0
     raw_snapshot = list(RegistroBruto.objects.filter(execucao_id=source_id).values())
     snapshot = list(ExecucaoETL.objects.get(pk=execution_id).clientes_tratados.values())
-    raw_snapshot = list(RegistroBruto.objects.filter(execucao_id=source_id).values())
-    snapshot = list(ExecucaoETL.objects.get(pk=execution_id).clientes_tratados.values())
     correction_path = reverse(
         "api:execucao-carga-registro-direto-correcao",
         kwargs={"pk": execution_id, "cliente_id": treated["id"]},
@@ -106,6 +104,7 @@ def test_complete_http_session_workflow(
         correction_path,
         json.dumps({"valores": {"cnpj": "12ABC34501DE35"}}),
         content_type="application/json",
+        HTTP_X_CSRFTOKEN=browser.cookies["csrftoken"].value,
     )
     assert correction.status_code == 201, correction.content
     revision_id = correction.json()["id"]
@@ -116,6 +115,7 @@ def test_complete_http_session_workflow(
         revalidate_path,
         json.dumps({"revisao_id": revision_id}),
         content_type="application/json",
+        HTTP_X_CSRFTOKEN=browser.cookies["csrftoken"].value,
     )
     assert revalidated.status_code == 200, revalidated.content
     assert revalidated.json()["pendentes"] == 0
