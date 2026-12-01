@@ -194,7 +194,11 @@ def test_results_persisted_evidence_and_read_only(
     for evidence in row["tratado"]["validacoes"]:
         stored = treated.validacoes.get(pk=evidence["id"])
         for field in ("campo", "codigo_regra", "resultado", "severidade", "mensagem", "detalhes"):
-            assert evidence[field] == getattr(stored, field)
+            if field == "detalhes":
+                # O contrato público não expõe JSON técnico livre das regras.
+                assert evidence[field] == {}
+            else:
+                assert evidence[field] == getattr(stored, field)
     for change in row["tratado"]["alteracoes"]:
         stored = treated.alteracoes.get(pk=change["id"])
         for field in ("campo", "valor_original", "valor_tratado", "codigo_regra", "versao_regra"):
