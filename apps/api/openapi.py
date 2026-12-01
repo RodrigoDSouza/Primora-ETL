@@ -520,6 +520,28 @@ OPERATIONS = {
         errors=(400,),
         extra={409: PROCESS_ERROR, 500: PROCESS_ERROR, 503: PROCESS_ERROR},
     ),
+    "execucao-carga-registros-diretos": Operation(
+        PROCESS,
+        "Listar registros da etapa Carga",
+        page(
+            "PaginaRegistrosCarga",
+            inline_serializer(
+                "RegistroCarga",
+                fields={
+                    "id": s.IntegerField(),
+                    "numero_linha": s.IntegerField(),
+                    "id_cliente": s.CharField(allow_null=True),
+                    "situacao": s.CharField(),
+                    "tratado": s.DictField(allow_null=True),
+                },
+            ),
+            execucao_id=s.UUIDField(),
+            situacao_selecionada=s.CharField(),
+            contadores=s.DictField(child=s.IntegerField()),
+        ),
+        params=(PAGE_WITH_LAST,),
+        errors=(400, 403, 404),
+    ),
     "execucao-carga-resumo": Operation(
         PROCESS,
         "Consultar resumo da etapa Carga",
