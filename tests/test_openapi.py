@@ -174,16 +174,19 @@ def test_multipart_downloads_pagination_and_path_contracts(spec):
         "X-Registros-Exportados",
         "X-Registros-Excluidos",
     }
-    for path, method, expected in (
-        ("execucoes/{pk}/resultados/", "get", "string"),
-        ("execucoes/{pk}/carga/registros/{cliente_id}/", "get", "integer"),
+    for path, expected in (
+        ("execucoes/{pk}/resultados/", {"pk": "string"}),
+        (
+            "execucoes/{pk}/carga/registros/{cliente_id}/",
+            {"pk": "string", "cliente_id": "integer"},
+        ),
     ):
-        params = operation(spec, path, method)["parameters"]
-        path_parameters = [item for item in params if item["in"] == "path"]
-        assert any(
-            item["required"] and item["schema"].get("format") == expected
-            for item in path_parameters
-        )
+        params = operation(spec, path)["parameters"]
+        path_parameters = {item["name"]: item for item in params if item["in"] == "path"}
+        assert set(path_parameters) == set(expected)
+        for name, schema_type in expected.items():
+            assert path_parameters[name]["required"]
+            assert path_parameters[name]["schema"]["type"] == schema_type
     for component, extras in (
         ("PaginaResultados", {"execucao"}),
         (
