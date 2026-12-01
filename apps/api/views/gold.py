@@ -121,15 +121,18 @@ class ExecucaoExportView(GoldBaseView):
                 },
                 status=409,
             )
-        if projection["indicadores"]["nao_elegiveis"] > 0:
+        if (
+            not values["somente_elegiveis"]
+            and projection["indicadores"]["nao_elegiveis"] > 0
+        ):
             return Response(
                 {
                     "erro": {
                         "codigo": "pendencias_bloqueantes",
                         "mensagem": (
-                            "A exportação está bloqueada enquanto houver registros "
-                            "com pendências bloqueantes. Resolva as pendências e "
-                            "consulte a Gold novamente."
+                            "A exportação integral está bloqueada enquanto houver registros "
+                            "com pendências bloqueantes. Resolva as pendências ou exporte "
+                            "somente os registros elegíveis."
                         ),
                         "registros_bloqueados": projection["indicadores"]["nao_elegiveis"],
                     }
