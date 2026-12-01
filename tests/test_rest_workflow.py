@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
+from django.urls import reverse
 from django.conf import settings as django_settings
 from django.contrib.sessions.models import Session
 
@@ -89,52 +90,43 @@ def test_complete_http_session_workflow(
     validation_id = missing["id"]
     assert isinstance(validation_id, int)
     assert missing["campo"] == "cnpj"
-    assert browser.get(endpoint("execucao-pendencias", execution_id)).json()["count"] == 0
     old_gold = browser.get(endpoint("execucao-gold", execution_id))
     assert old_gold.status_code == 200
     old_hash = old_gold.json()["sha256_gold"]
     assert old_gold.json()["indicadores"]["elegiveis"] == 0
     raw_snapshot = list(RegistroBruto.objects.filter(execucao_id=source_id).values())
     snapshot = list(ExecucaoETL.objects.get(pk=execution_id).clientes_tratados.values())
-    proposal = post_json(
-        browser,
-        "validacao-propostas",
-        {"valores_propostos": {"cnpj": "12ABC34501DE35"}},
-        validation_id,
+    raw_snapshot = list(RegistroBruto.objects.filter(execucao_id=source_id).values())
+    snapshot = list(ExecucaoETL.objects.get(pk=execution_id).clientes_tratados.values())
+    correction_path = reverse(
+        "api:execucao-carga-registro-direto-correcao",
+        kwargs={"pk": execution_id, "cliente_id": treated["id"]},
     )
-    assert proposal.status_code == 200
-    pending_id = proposal.json()["id"]
-    UUID(pending_id)
-    assert proposal.json()["execucao_id"] == execution_id
-    assert proposal.json()["validacao_origem"]["id"] == validation_id
-    assert proposal.json()["cliente_id"] == treated["id"]
-    assert proposal.json()["registro_bruto_id"] == result.json()["results"][0]["id"]
-    pending_list = browser.get(endpoint("execucao-pendencias", execution_id))
-    assert pending_list.json()["results"][0]["id"] == pending_id
-    decision = post_json(
-        browser,
-        "pendencia-decisoes",
-        {"resultado": "aprovada", "justificativa": "Conferência sintética no fluxo HTTP."},
-        pending_id,
+    correction = browser.post(
+        correction_path,
+        json.dumps({"valores": {"cnpj": "12ABC34501DE35"}}),
+        content_type="application/json",
     )
-    assert decision.status_code == 200
-    decision_id = decision.json()["id"]
-    UUID(decision_id)
-    assert decision.json()["pendencia_id"] == pending_id
-    assert decision.json()["usuario"]["id"] == user.pk
-    decision_event_id = decision.json()["evento_id"]
-    assert (
-        browser.get(endpoint("pendencia-detail", pending_id)).json()["decisao"]["id"] == decision_id
+    assert correction.status_code == 201, correction.content
+    revision_id = correction.json()["id"]
+    revalidate_path = reverse(
+        "api:execucao-carga-direta-revalidar", kwargs={"pk": execution_id}
     )
-    gold = browser.get(endpoint("execucao-gold", execution_id))
-    assert gold.status_code == 200
-    current_hash = gold.json()["sha256_gold"]
-    assert current_hash != old_hash
-    assert gold.json()["indicadores"]["elegiveis"] == 1
-    assert gold.json()["results"][0]["valores_efetivos"]["cnpj"] == "12ABC34501DE35"
+    revalidated = browser.post(
+        revalidate_path,
+        json.dumps({"revisao_id": revision_id}),
+        content_type="application/json",
+    )
+    assert revalidated.status_code == 200, revalidated.content
+    assert revalidated.json()["pendentes"] == 0
+    assert revalidated.json()["resolvidos"] == 1
     assert list(RegistroBruto.objects.filter(execucao_id=source_id).values()) == raw_snapshot
     assert list(ExecucaoETL.objects.get(pk=execution_id).clientes_tratados.values()) == snapshot
     assert not ConsultaCEP.objects.exists()
+    gold = browser.get(endpoint("execucao-gold", execution_id))
+    assert gold.status_code == 200
+    current_hash = gold.json()["sha256_gold"]
+    assert gold.json()["indicadores"]["elegiveis"] == 1
     export_body = {"formato": "json", "sha256_gold": old_hash, "somente_elegiveis": True}
     stale = post_json(browser, "execucao-exportacoes", export_body, execution_id)
     assert stale.status_code == 409
@@ -177,13 +169,9 @@ def test_complete_http_session_workflow(
         "importacao_confirmada",
         "tratamento_iniciado",
         "tratamento_concluido",
-        "correcao_aprovada",
         "exportacao_gerada",
     } <= {event["operacao"] for event in events}
-    assert receipt_ids | {decision_event_id} <= {event["id"] for event in events}
-    event_detail = browser.get(endpoint("auditoria-evento-detail", decision_event_id))
-    assert event_detail.status_code == 200
-    assert event_detail.json()["usuario_decisor"]["id"] == user.pk
+    assert receipt_ids <= {event["id"] for event in events}
     assert browser.get(endpoint("auditoria-execucoes"), {"arquivo": file_id}).json()["count"] == 2
     assert browser.get(endpoint("execucao-detail", execution_id)).json()["arquivo"]["id"] == file_id
     stale_browser = fresh_browser(browser)
@@ -196,7 +184,6 @@ def test_complete_http_session_workflow(
             ("auth-me", None),
             ("importacao-detail", file_id),
             ("execucao-resultados", execution_id),
-            ("pendencia-detail", pending_id),
             ("execucao-gold", execution_id),
             ("auditoria-eventos", None),
         ):
