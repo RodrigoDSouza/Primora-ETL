@@ -624,7 +624,6 @@ def test_public_policy_redacts_internal_data_and_blocks_ineligible_export(
             mensagem="private-message-secret",
             detalhes={"token": "private-details-secret"},
         )
-    before = fixtures.history()
     query = browser.get(route(execution))
     public_record = query.json()["results"][0]
     assert "private-" not in query.content.decode()
