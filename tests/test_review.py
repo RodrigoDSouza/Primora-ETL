@@ -403,6 +403,16 @@ def test_correction_allowlist_rejects_zero_cep_and_does_not_create_pending(
     assert not PendenciaRevisao.objects.exists()
 
 
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("cnpj", "11111111111111"),
+        ("cep", "00000000"),
+        ("data_cadastro", "31/02/2026"),
+        ("uf", "XX"),
+    ],
+)
+
 def test_manual_proposal_cannot_approve_invalid_values(
     enabled_cep, postal_import, postal_row, user, field, value
 ):
