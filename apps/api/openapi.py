@@ -118,13 +118,15 @@ def fix_nullable_references(result, **kwargs):
 
 
 def page(name, item, **extras):
+    # Aceita tanto classes de serializer quanto instâncias (ex.: inline_serializer).
+    item_many = item(many=True) if isinstance(item, type) else item.__class__(many=True)
     return inline_serializer(
         name,
         fields={
             "count": s.IntegerField(min_value=0),
             "next": s.URLField(allow_null=True),
             "previous": s.URLField(allow_null=True),
-            "results": item(many=True),
+            "results": item_many,
             **extras,
         },
     )
