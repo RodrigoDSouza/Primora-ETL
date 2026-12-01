@@ -246,10 +246,14 @@ def test_no_eligible_rows_generate_valid_empty_files(browser, gold_factory, gold
     assert parsed(response, format) == [] and len(response.content) > 0
     assert response.headers["X-Registros-Exportados"] == "0"
     assert response.headers["X-Registros-Excluidos"] == "1"
+    # A exportação elegível já gerou um recibo; a tentativa integral bloqueada
+    # não pode criar um segundo recibo.
+    receipts_before = EventoAuditoria.objects.filter(operacao="exportacao_gerada").count()
+    assert receipts_before == 1
     all_rows = download(browser, execution, body(browser, execution, format, only=False))
     assert all_rows.status_code == 409
     assert all_rows.json()["erro"]["codigo"] == "pendencias_bloqueantes"
-    assert not EventoAuditoria.objects.filter(operacao="exportacao_gerada").exists()
+    assert EventoAuditoria.objects.filter(operacao="exportacao_gerada").count() == receipts_before
 
 
 @pytest.mark.parametrize("format", FORMATS)
