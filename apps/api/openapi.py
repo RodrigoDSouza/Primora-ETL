@@ -11,6 +11,7 @@ from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import AllowAny
 
 from apps.api.serializers.auditoria import EventoAuditoriaSerializer, PublicAuditChoiceField
+from apps.api.serializers.carga_direta import DetalheRegistroCargaDiretaSerializer
 from apps.api.serializers.common import UserSummarySerializer
 from apps.api.serializers.execucoes import ExecucaoSerializer
 from apps.api.serializers.gold import (
@@ -556,6 +557,12 @@ OPERATIONS = {
             ),
             PAGE_WITH_LAST,
         ),
+        errors=(400, 403, 404),
+    ),
+    "execucao-carga-registro-direto-detail": Operation(
+        PROCESS,
+        "Consultar registro da etapa Carga",
+        DetalheRegistroCargaDiretaSerializer,
         errors=(400, 403, 404),
     ),
     "execucao-carga-resumo": Operation(
