@@ -1,4 +1,6 @@
 # Primora ETL — Análise e regras de validação
+
+> **Análise histórica — 29/10/2026.** As regras candidatas e pontos em aberto abaixo registram a proposta inicial. O [contrato de importação](contrato-importacao-arquivos.md) e os registros de implementação distinguem o comportamento entregue dos requisitos pendentes. A evolução arquitetural planejada para DRF e Angular está na [Etapa 4A](etapa-4a/README.md) e na [ADR-017](decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017), sem redefinir estas regras ETL.
 Versão 1.0 — 29/10/2026 | Status: proposta para revisão da dupla
 
 ## Objetivo

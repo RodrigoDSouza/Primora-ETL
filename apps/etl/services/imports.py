@@ -13,7 +13,9 @@ from django.utils import timezone
 
 from apps.etl.models import ArquivoImportado, EventoAuditoria, ExecucaoETL, RegistroBruto
 
-from .audit import operation_context, record_event
+from .audit import AuditContext, operation_context, record_event
+from .import_access import ImportAccessContext
+from .temporary_import_access import issue_temporary_access
 from .readers import ImportValidationError, SheetSelectionRequired, inspect_file
 
 logger = logging.getLogger(__name__)
@@ -32,8 +34,25 @@ def _digest(file_obj):
     return digest.hexdigest(), size
 
 
-def receive_upload(*, user, uploaded_file, delimiter=";", sheet_name=None, audit_context=None):
-    context = operation_context(user, audit_context)
+def receive_upload(
+    *,
+    user=None,
+    uploaded_file,
+    delimiter=";",
+    sheet_name=None,
+    audit_context=None,
+    return_temporary_secret=False,
+):
+    if user is None:
+        if not return_temporary_secret:
+            raise PermissionDenied
+        context = audit_context if audit_context is not None else AuditContext.temporary()
+        if not isinstance(context, AuditContext) or context.canal != "temporario":
+            raise PermissionDenied
+    else:
+        if return_temporary_secret:
+            raise PermissionDenied
+        context = operation_context(user, audit_context)
     digest, size = _digest(uploaded_file)
     # Nome original serve apenas para exibição e Content-Disposition, nunca como caminho.
     original_name = uploaded_file.name.replace("\\", "/").rsplit("/", 1)[-1]
@@ -61,13 +80,27 @@ def receive_upload(*, user, uploaded_file, delimiter=";", sheet_name=None, audit
                 resultado=EventoAuditoria.Resultado.SUCESSO,
                 arquivo=arquivo,
             )
+            secret = issue_temporary_access(arquivo) if user is None else None
     except Exception:
         # File storage não participa de transações do ORM: não deixar órfão se INSERT falhar.
         if arquivo.arquivo.name:
             arquivo.arquivo.delete(save=False)
         raise
-    prevalidate(arquivo_id=arquivo.pk, user=user, sheet_name=sheet_name)
+    if user is None:
+        access_context = ImportAccessContext.for_temporary_secret(
+            arquivo_id=arquivo.pk,
+            secret=secret,
+        )
+        prevalidate(
+            arquivo_id=arquivo.pk,
+            access_context=access_context,
+            sheet_name=sheet_name,
+        )
+    else:
+        prevalidate(arquivo_id=arquivo.pk, user=user, sheet_name=sheet_name)
     arquivo.refresh_from_db()
+    if user is None:
+        return arquivo, secret
     return arquivo
 
 
@@ -86,16 +119,25 @@ def _read_original(arquivo, sheet_name):
         )
 
 
-def _locked_file(arquivo_id, user):
+def _locked_file(arquivo_id, *, user=None, access_context=None):
     arquivo = ArquivoImportado.objects.select_for_update().get(pk=arquivo_id)
-    if arquivo.usuario_id != user.pk:
-        raise PermissionDenied
+    if access_context is not None:
+        if user is not None or not isinstance(access_context, ImportAccessContext):
+            raise PermissionDenied
+        access_context.assert_file(arquivo)
+        return arquivo
+    context = ImportAccessContext.for_authenticated_user(arquivo=arquivo, user=user)
+    context.assert_file(arquivo)
     return arquivo
 
 
 @transaction.atomic
-def prevalidate(*, arquivo_id, user, sheet_name=None):
-    arquivo = _locked_file(arquivo_id, user)
+def prevalidate(*, arquivo_id, user=None, access_context=None, sheet_name=None):
+    arquivo = _locked_file(
+        arquivo_id,
+        user=user,
+        access_context=access_context,
+    )
     if arquivo.status_validacao == ArquivoImportado.Status.IMPORTADO:
         raise ImportValidationError("A importação já foi concluída; a aba não pode ser alterada.")
     try:
@@ -130,7 +172,7 @@ def prevalidate(*, arquivo_id, user, sheet_name=None):
 @transaction.atomic
 def confirm_import(*, arquivo_id, user, audit_context=None):
     context = operation_context(user, audit_context)
-    arquivo = _locked_file(arquivo_id, user)
+    arquivo = _locked_file(arquivo_id, user=user)
     if arquivo.status_validacao == ArquivoImportado.Status.IMPORTADO:
         return arquivo.execucoes.get(
             tipo=ExecucaoETL.Tipo.IMPORTACAO, status=ExecucaoETL.Status.CONCLUIDO
@@ -209,6 +251,32 @@ def confirm_import(*, arquivo_id, user, audit_context=None):
     return execucao
 
 
+
+@transaction.atomic
+def preview_original_rows(*, arquivo_id, access_context):
+    """Retorna uma amostra do original após validar a credencial temporária."""
+    arquivo = _locked_file(arquivo_id, access_context=access_context)
+    if arquivo.status_validacao != ArquivoImportado.Status.VALIDO:
+        raise ImportValidationError(
+            "Conclua a pré-validação antes de consultar a prévia do arquivo."
+        )
+
+    result = _read_original(arquivo, arquivo.aba_selecionada)
+
+    def display(value):
+        if isinstance(value, (dict, list)):
+            return json.dumps(value, ensure_ascii=False)
+        return value
+
+    return [
+        {
+            column: display(row.get(column))
+            for column in arquivo.colunas
+        }
+        for row in result.rows[: settings.ETL_PREVIEW_LIMIT]
+    ]
+
+
 def preview_rows(arquivo, execucao):
     if not execucao or execucao.status != ExecucaoETL.Status.CONCLUIDO:
         return []
@@ -222,3 +290,57 @@ def preview_rows(arquivo, execucao):
         return value
 
     return [[display(row.get(column)) for column in arquivo.colunas] for row in rows]
+
+
+
+@transaction.atomic
+def build_prevalidation_report(*, arquivo_id, access_context):
+    """Classifica campos obrigatórios vazios sem modificar os registros originais.
+
+    A contagem considera todas as linhas; os detalhes retornados são limitados
+    ao mesmo limite de prévia utilizado pela API.
+    """
+    from apps.etl.services.readers import REQUIRED_COLUMNS
+
+    arquivo = _locked_file(arquivo_id, access_context=access_context)
+    if arquivo.status_validacao != ArquivoImportado.Status.VALIDO:
+        raise ImportValidationError(
+            "Conclua a pré-validação estrutural antes de consultar os alertas."
+        )
+
+    result = _read_original(arquivo, arquivo.aba_selecionada)
+    total_com_alertas = 0
+    total_alertas = 0
+    alertas_por_linha = []
+
+    for numero_linha, row in enumerate(result.rows, start=1):
+        alertas = []
+        for coluna in REQUIRED_COLUMNS:
+            valor = row.get(coluna)
+            vazio = valor is None or (isinstance(valor, str) and not valor.strip())
+            if vazio:
+                alertas.append({
+                    "codigo": "campo_obrigatorio_vazio",
+                    "tipo": "alerta",
+                    "campo": coluna,
+                    "mensagem": f"O campo obrigatório {coluna} está vazio.",
+                })
+        if alertas:
+            total_com_alertas += 1
+            total_alertas += len(alertas)
+            if numero_linha <= settings.ETL_PREVIEW_LIMIT:
+                alertas_por_linha.append({
+                    "numero_linha": numero_linha,
+                    "status": "com_alerta",
+                    "alertas": alertas,
+                })
+
+    return {
+        "total_registros": result.total_linhas,
+        "registros_com_alertas": total_com_alertas,
+        "registros_sem_alertas": result.total_linhas - total_com_alertas,
+        "total_alertas": total_alertas,
+        "limite_detalhes": settings.ETL_PREVIEW_LIMIT,
+        "detalhes_limitados": total_com_alertas > len(alertas_por_linha),
+        "alertas_por_linha": alertas_por_linha,
+    }

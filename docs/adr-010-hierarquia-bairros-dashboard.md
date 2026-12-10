@@ -1,5 +1,7 @@
 # ADR-010 — Hierarquia geográfica para análise comercial
 
+> **Leitura temporal da decisão.** O estado e os testes planejados abaixo registram a decisão de 29/10/2026. Preservação do detalhe e agrupamento local foram entregues na [Etapa 2](implementacao-etapa-2.md); dashboard e revisão humana continuam futuros. A direção DRF/Angular da [Etapa 4A](etapa-4a/README.md) e da [ADR-017](decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017) preserva esta regra geográfica.
+
 **Data:** 29/10/2026  
 **Estado:** aprovado como regra de negócio para planejamento; implementação pendente.  
 **Abrangência:** Primora ETL, validação de bairro/CEP, auditoria e dashboard.

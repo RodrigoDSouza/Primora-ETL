@@ -66,15 +66,25 @@ def test_digit_calculator_rejects_noncanonical_bases(base):
         calculate_cnpj_digits(base)
 
 
-@pytest.mark.parametrize(
-    "received", ["11444777000162", "12ABC34501DE36", "00000000000000", "11111111111111"]
-)
-def test_invalid_cnpj_check_digit_does_not_drop_or_repair_number(clean_record, received):
+@pytest.mark.parametrize("received", ["11444777000162", "12ABC34501DE36"])
+def test_invalid_cnpj_check_digit_is_a_non_blocking_alert(clean_record, received):
+    result = normalized(clean_record, cnpj=received)
+    assert result.values["status_cnpj"] == "verificador_invalido"
+    assert result.values["cnpj"] == received
+    assert result.values["status_qualidade"] == "com_alertas"
+    issue = next(issue for issue in result.issues if issue.code == "CNPJ_VERIFICADOR_INVALIDO")
+    assert issue.severity == "alerta"
+    assert codes(result, "cnpj")
+
+
+@pytest.mark.parametrize("received", ["00000000000000", "11111111111111"])
+def test_repeated_digit_cnpj_remains_blocking(clean_record, received):
     result = normalized(clean_record, cnpj=received)
     assert result.values["status_cnpj"] == "verificador_invalido"
     assert result.values["cnpj"] == received
     assert result.values["status_qualidade"] == "invalido"
-    assert codes(result, "cnpj")
+    issue = next(issue for issue in result.issues if issue.code == "CNPJ_SEQUENCIA_REPETIDA")
+    assert issue.severity == "erro"
 
 
 @pytest.mark.parametrize(
@@ -93,10 +103,11 @@ def test_invalid_cnpj_structure_is_not_repaired_by_removing_unknown_characters(
 ):
     result = normalized(clean_record, cnpj=received)
     assert result.values["status_cnpj"] == "estrutura_invalida"
-    assert "CNPJ_ESTRUTURA_INVALIDA" in codes(result, "cnpj")
     if len(received) > 14:
+        assert codes(result, "cnpj") == {"CNPJ_EXCEDE_LIMITE"}
         assert result.values["cnpj"] is None
     else:
+        assert codes(result, "cnpj") == {"CNPJ_ESTRUTURA_INVALIDA"}
         assert result.values["cnpj"] == received
 
 
@@ -104,7 +115,8 @@ def test_overlong_cnpj_has_null_typed_value_and_audit_keeps_original(clean_recor
     original = "12345678901234567890"
     result = normalized(clean_record, cnpj=original)
     assert result.values["cnpj"] is None
-    assert "CNPJ_EXCEDE_LIMITE" in codes(result, "cnpj")
+    assert codes(result, "cnpj") == {"CNPJ_EXCEDE_LIMITE"}
+    assert len([issue for issue in result.issues if issue.field == "cnpj"]) == 1
     change = next(change for change in result.changes if change.field == "cnpj")
     assert change.original == original
     assert change.treated is None
@@ -116,6 +128,8 @@ def test_missing_cnpj_classification(clean_record, received):
     assert result.values["cnpj"] is None
     assert result.values["status_cnpj"] == "ausente"
     assert "CNPJ_AUSENTE" in codes(result, "cnpj")
+    issue = next(issue for issue in result.issues if issue.code == "CNPJ_AUSENTE")
+    assert issue.severity == "erro"
 
 
 def test_names_ids_and_sellers_preserve_semantics_and_zeros(clean_record):
@@ -398,7 +412,7 @@ def test_named_month_first_dates_preserve_original_and_audit_explicit_rule(
     assert change.original == received
     assert change.treated == expected.isoformat()
     assert change.rule_code == "DATA_MES_NOME_INICIAL"
-    assert change.rule_version == RULE_VERSION == "2.0.1"
+    assert change.rule_version == RULE_VERSION == "2.0.3"
 
 
 @pytest.mark.parametrize(
@@ -451,7 +465,7 @@ def test_previous_date_formats_keep_their_audit_rule(clean_record):
         assert result.values["data_cadastro"] == date(2026, 2, 1)
         change = next(change for change in result.changes if change.field == "data_cadastro")
         assert change.rule_code == "DATA_FORMATO_EXPLICITO"
-        assert change.rule_version == "2.0.1"
+        assert change.rule_version == "2.0.3"
 
 
 @pytest.mark.parametrize(

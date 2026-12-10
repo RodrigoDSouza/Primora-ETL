@@ -18,6 +18,29 @@ lock. Esta revisão altera somente documentação, sem reexecutar as suítes.
 DJ-08 e SEC-01 acrescentam os controles do Admin e a orientação de logging.
 As demais datas e versões históricas são preservadas.
 
+**Consolidação arquitetural:** 04 nov. 2026. A direção DRF + Angular foi registrada
+na [ADR-017](decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017),
+com implementação ainda pendente. Esta revisão não atualiza retroativamente
+versões, datas de acesso, fontes normativas pendentes ou resultados de testes.
+
+## Catálogos de referência e arquitetura vigente
+
+Os catálogos existentes têm escopos complementares; referências à mesma fonte
+em decisões diferentes não representam novas tecnologias implementadas. Para
+evitar cópias, novas citações devem apontar às entradas existentes:
+
+| Catálogo | Responsabilidade |
+|---|---|
+| Este documento | Fontes das bibliotecas, contratos e regras já examinadas nas etapas de implementação; identificadores PY, DJ, PD, DB, IO, VAL, GEO, TEST e demais entradas preservados |
+| [Etapa 4A — estudo e referências](etapa-4a/estudo-e-referencias.md) | Referência principal da arquitetura-alvo: Django/DRF/Angular, comparações, livros e artigos que sustentam a ADR-017 |
+| [Arquitetura — índice complementar](arquitetura/referencias.md) | Correspondência com os catálogos anteriores e fontes adicionais de autenticação, segurança, IA e deploy; não substitui a Etapa 4A |
+
+As entradas PLAN-02/PLAN-03 registram candidatos históricos Render/Supabase,
+sem contratação ou deploy comprovado. Chart.js continua candidato, não requisito
+do Angular; Landing/Bronze/Silver têm correspondência no código, mas Gold completo
+permanece planejado. Para os quatro requisitos do professor, utilizar a
+[matriz canônica de rastreabilidade](etapa-4a/README.md#matriz-de-rastreabilidade-dos-requisitos-do-professor).
+
 ## Critérios de apresentação e escopo
 
 As referências abaixo usam apresentação próxima da ABNT NBR 6023:
@@ -760,4 +783,43 @@ projeto e os limites de rollback, disponibilidade e autoria histórica. A leitur
 das fontes não comprova execução dos testes; os resultados desta entrega são
 registrados separadamente no documento de implementação. Não houve atualização
 de dependências por esta revisão.
+
+### Conferência transversal da consolidação — 04/11/2026
+
+O README e os 32 documentos de `docs/` foram inventariados nesta consolidação.
+Foram verificadas **127 URLs públicas únicas**, normalizando fragmentos. Foram
+excluídos quatro endereços locais, a URL privada de clone e dois endpoints
+ilustrativos com `{cep}`; não houve consulta de CEP ou de dados pessoais.
+**120 URLs forneceram conteúdo útil e sete tiveram limitações**, listadas abaixo.
+Nenhum HTTP 404 foi confirmado. Acesso ao documento não equivale a homologação
+do serviço, leitura integral do livro, conferência normativa completa ou teste
+funcional do Primora.
+
+| Fonte já catalogada | Limitação observada nesta conferência |
+|---|---|
+| [BrasilAPI — documentação](https://brasilapi.com.br/docs) (GEO-02) | Conteúdo somente “Loading”; a leitura atual não confirmou a interface interativa |
+| [Anatel — Plano de Numeração Brasileiro](https://www.gov.br/anatel/pt-br/regulado/numeracao/plano-de-numeracao-brasileiro) (TEL-01) | Desafio JavaScript impediu leitura do conteúdo nesta rodada |
+| [Anatel — Nono Dígito](https://www.gov.br/anatel/pt-br/regulado/numeracao/codigos-nacionais/nono-digito) (TEL-02) | Desafio JavaScript impediu leitura do conteúdo nesta rodada |
+| [Anatel — Resolução nº 749](https://informacoes.anatel.gov.br/legislacao/resolucoes/2022/1641-resolucao-749) | Redirecionamento para manutenção; permanece a pendência normativa registrada anteriormente |
+| [BrasilAPI — schema de erros no commit citado](https://github.com/BrasilAPI/BrasilAPI/blob/0c229b4e56d0c8f789e1162b6a71d6ea1d54fc8b/pages/docs/doc/error.json) (GEO-02) | `Cache miss` na ferramenta de navegação |
+| [BrasilAPI — handler no commit citado](https://github.com/BrasilAPI/BrasilAPI/blob/0c229b4e56d0c8f789e1162b6a71d6ea1d54fc8b/pages/api/cep/v2/%5Bcep%5D.js) (GEO-02) | `Cache miss` na ferramenta de navegação |
+| [BrasilAPI — handler master](https://github.com/BrasilAPI/BrasilAPI/blob/master/pages/api/cep/v2/%5Bcep%5D.js) (GEO-02) | `Cache miss` no endereço GitHub; a alternativa em texto cru atual respondeu, sem substituir o endereço histórico |
+
+Bloqueio de acesso e falha de cache não comprovam link inexistente. As leituras
+anteriores de TEL-01/TEL-02 e GEO-02 continuam registradas com suas datas; não se
+reescreveu seu histórico. Redirecionamentos também ocorreram no DOI do SEI,
+RFC 7519 e endereço do PDF ITU, com conteúdo final acessível.
+
+Foram conferidos os títulos e as autorias de DRF, Angular, dos livros de Percival/
+Gregory e McKinney, dos artigos de Fowler/Nygard e do SEI. O artigo do SEI mantém
+Mark Sherman e a data de 12/02/2024. Openpyxl e xlrd continuam apresentando
+3.1.3 e 2.0.1 em seus manuais. O [manual Psycopg](https://www.psycopg.org/psycopg3/docs/)
+e suas [notas](https://www.psycopg.org/psycopg3/docs/news.html) agora identificam
+3.3.8; a descrição de 3.3.7.dev1 consultada em 30/10 permanece histórica em DB-03,
+e o lock do Primora continua 3.3.6. Não houve instalação ou atualização de pacote.
+
+As citações repetidas nos três catálogos foram conciliadas por escopo e remissões,
+sem apagar fichas, IDs, URLs ou resultados históricos. A relação das fontes com
+a arquitetura-alvo permanece no estudo principal da Etapa 4A; o catálogo
+complementar preserva as entradas adicionais de autenticação e deploy.
 

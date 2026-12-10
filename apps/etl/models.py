@@ -14,7 +14,7 @@ class ArquivoImportado(models.Model):
         IMPORTADO = "importado", "Importado"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True)
     nome_original = models.CharField(max_length=255)
     formato = models.CharField(
         max_length=4, choices=[(ext, ext.upper()) for ext in ("csv", "xls", "xlsx", "json")]
@@ -63,7 +63,7 @@ class ExecucaoETL(models.Model):
     arquivo = models.ForeignKey(
         ArquivoImportado, on_delete=models.PROTECT, related_name="execucoes"
     )
-    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True)
     iniciado_em = models.DateTimeField(auto_now_add=True)
     finalizado_em = models.DateTimeField(null=True, blank=True)
     status = models.CharField(max_length=24, choices=Status.choices, default=Status.EXECUTANDO)
@@ -295,11 +295,13 @@ class EventoAuditoria(models.Model):
         )
         CORRECAO_APROVADA = "correcao_aprovada", "Correção aprovada"
         CORRECAO_REJEITADA = "correcao_rejeitada", "Correção rejeitada"
+        CORRECAO_MANUAL = "correcao_manual", "Correção manual"
         ANALISE_IA_SOLICITADA = "analise_ia_solicitada", "Análise por IA solicitada"
         SUGESTAO_IA_REGISTRADA = "sugestao_ia_registrada", "Sugestão de IA registrada"
         REGISTRO_INSERIDO = "registro_inserido", "Registro inserido"
         VALOR_ALTERADO = "valor_alterado", "Valor alterado"
         EXCLUSAO_LOGICA = "exclusao_logica", "Exclusão lógica"
+        EXPORTACAO_GERADA = "exportacao_gerada", "Exportação Gold gerada"
 
     class Origem(models.TextChoices):
         USUARIO = "usuario", "Usuário"
@@ -384,3 +386,253 @@ class EventoAuditoria(models.Model):
 
     def __str__(self):
         return f"{self.get_operacao_display()} — {self.pk}"
+
+
+class PendenciaRevisao(models.Model):
+    """Proposta vinculada à evidência de um snapshot; não altera o tratado."""
+
+    class Situacao(models.TextChoices):
+        ABERTA = "aberta", "Aberta"
+        APROVADA = "aprovada", "Aprovada"
+        REJEITADA = "rejeitada", "Rejeitada"
+
+    class Origem(models.TextChoices):
+        POSTAL = "postal", "Evidência postal"
+        USUARIO = "usuario", "Correção informada pelo proprietário"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    execucao = models.ForeignKey(
+        ExecucaoETL, on_delete=models.PROTECT, related_name="pendencias_revisao"
+    )
+    cliente = models.ForeignKey(
+        ClienteTratado, on_delete=models.PROTECT, related_name="pendencias_revisao"
+    )
+    registro_bruto = models.ForeignKey(
+        RegistroBruto, on_delete=models.PROTECT, related_name="pendencias_revisao"
+    )
+    validacao_origem = models.OneToOneField(
+        ResultadoValidacao, on_delete=models.PROTECT, related_name="pendencia_revisao"
+    )
+    consulta_cep = models.ForeignKey(
+        ConsultaCEP,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="pendencias_revisao",
+    )
+    origem = models.CharField(max_length=8, choices=Origem.choices)
+    campos = models.JSONField()
+    valores_anteriores = models.JSONField()
+    valores_propostos = models.JSONField()
+    proposta_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="propostas_revisao",
+    )
+    situacao = models.CharField(max_length=9, choices=Situacao.choices, default=Situacao.ABERTA)
+    versao_contrato = models.CharField(max_length=32)
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["criado_em", "pk"]
+        default_permissions = ("view",)
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(situacao__in=["aberta", "aprovada", "rejeitada"]),
+                name="revisao_situacao_valida",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(origem="postal", proposta_por__isnull=True, consulta_cep__isnull=False)
+                    | models.Q(origem="usuario", proposta_por__isnull=False)
+                ),
+                name="revisao_origem_coerente",
+            ),
+        ]
+
+
+class DecisaoRevisao(models.Model):
+    """Decisão terminal e evidência antes/depois; uma por pendência."""
+
+    class Resultado(models.TextChoices):
+        APROVADA = "aprovada", "Aprovada"
+        REJEITADA = "rejeitada", "Rejeitada"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    pendencia = models.OneToOneField(
+        PendenciaRevisao, on_delete=models.PROTECT, related_name="decisao"
+    )
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="decisoes_revisao"
+    )
+    resultado = models.CharField(max_length=9, choices=Resultado.choices)
+    justificativa = models.TextField()
+    decidido_em = models.DateTimeField(auto_now_add=True)
+    valores_anteriores = models.JSONField()
+    valores_aprovados = models.JSONField(default=dict)
+    validacao_aprovacao = models.JSONField(default=dict)
+    versao_regras = models.CharField(max_length=32)
+    evento = models.OneToOneField(
+        EventoAuditoria, on_delete=models.PROTECT, related_name="decisao_revisao"
+    )
+
+    class Meta:
+        ordering = ["decidido_em", "pk"]
+        default_permissions = ("view",)
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(resultado__in=["aprovada", "rejeitada"]),
+                name="decisao_resultado_valido",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(justificativa=""), name="decisao_justificativa_presente"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(resultado="aprovada") | models.Q(valores_aprovados={}),
+                name="rejeicao_sem_valores_aprovados",
+            ),
+        ]
+
+
+class AcessoTemporarioImportacao(models.Model):
+    """Credencial de curta duração para uma importação ainda sem proprietário."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    arquivo = models.OneToOneField(
+        ArquivoImportado, on_delete=models.PROTECT, related_name="acesso_temporario"
+    )
+    segredo_hash = models.CharField(max_length=64, unique=True)
+    criado_em = models.DateTimeField(auto_now_add=True)
+    expira_em = models.DateTimeField()
+    revogado_em = models.DateTimeField(null=True, blank=True)
+    vinculado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="importacoes_temporarias_vinculadas",
+    )
+    vinculado_em = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-criado_em"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(vinculado_por__isnull=True, vinculado_em__isnull=True)
+                    | models.Q(vinculado_por__isnull=False, vinculado_em__isnull=False)
+                ),
+                name="acesso_temporario_vinculo_coerente",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Acesso temporário — {self.arquivo_id}"
+
+
+class RevisaoRegistro(models.Model):
+    """Versão imutável dos valores efetivos após uma correção direta do proprietário."""
+
+    class Situacao(models.TextChoices):
+        AGUARDANDO_VALIDACAO = "aguardando_validacao", "Aguardando validação completa"
+        PENDENTE = "pendente", "Pendente"
+        RESOLVIDO = "resolvido", "Resolvido"
+        RESOLVIDO_COM_ALERTAS = "resolvido_com_alertas", "Resolvido com alertas"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    cliente = models.ForeignKey(
+        ClienteTratado,
+        on_delete=models.PROTECT,
+        related_name="revisoes_diretas",
+    )
+    execucao = models.ForeignKey(
+        ExecucaoETL,
+        on_delete=models.PROTECT,
+        related_name="revisoes_diretas",
+    )
+    usuario = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="revisoes_diretas_registros",
+    )
+    versao = models.PositiveIntegerField()
+    valores_anteriores = models.JSONField()
+    valores_efetivos = models.JSONField()
+    campos_alterados = models.JSONField()
+    ocorrencias_validacao = models.JSONField(default=list, blank=True)
+    situacao = models.CharField(
+        max_length=24,
+        choices=Situacao.choices,
+        default=Situacao.AGUARDANDO_VALIDACAO,
+    )
+    versao_regras = models.CharField(max_length=32)
+    evento = models.OneToOneField(
+        EventoAuditoria,
+        on_delete=models.PROTECT,
+        related_name="revisao_direta",
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["cliente_id", "versao"]
+        default_permissions = ("view",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=["cliente", "versao"],
+                name="revisao_direta_versao_unica",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(versao__gte=1),
+                name="revisao_direta_versao_positiva",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Revisão {self.versao} — cliente {self.cliente_id}"
+
+
+class AvaliacaoRegistro(models.Model):
+    """Resultado imutável de uma revalidação completa do lote na revisão direta."""
+
+    class Situacao(models.TextChoices):
+        PENDENTE = "pendente", "Pendente"
+        RESOLVIDO = "resolvido", "Resolvido"
+        RESOLVIDO_COM_ALERTAS = "resolvido_com_alertas", "Resolvido com alertas"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    lote_id = models.UUIDField(db_index=True)
+    execucao = models.ForeignKey(
+        ExecucaoETL,
+        on_delete=models.PROTECT,
+        related_name="avaliacoes_registros",
+    )
+    cliente = models.ForeignKey(
+        ClienteTratado,
+        on_delete=models.PROTECT,
+        related_name="avaliacoes_revisao",
+    )
+    revisao = models.ForeignKey(
+        RevisaoRegistro,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="avaliacoes",
+    )
+    valores_efetivos = models.JSONField()
+    ocorrencias = models.JSONField(default=list)
+    situacao = models.CharField(max_length=24, choices=Situacao.choices)
+    versao_regras = models.CharField(max_length=32)
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["lote_id", "cliente_id"]
+        default_permissions = ("view",)
+        constraints = [
+            models.UniqueConstraint(
+                fields=["lote_id", "cliente"],
+                name="avaliacao_revisao_lote_cliente_unico",
+            ),
+        ]
+

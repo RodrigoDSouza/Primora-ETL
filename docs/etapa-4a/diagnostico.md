@@ -4,6 +4,15 @@
 Este é um levantamento do checkout local; propostas futuras estão separadas em
 [arquitetura-alvo](arquitetura-alvo.md). Nenhuma aplicação foi reorganizada.
 
+**Escopo histórico:** o commit, as alterações locais e as verificações abaixo
+registram a fotografia inicial da Etapa 4A. Não descrevem automaticamente o Git
+da revisão posterior. Consulte o
+[diagnóstico posterior](../arquitetura/diagnostico-atual.md) para a atualização
+do checkout; a [arquitetura-alvo desta etapa](arquitetura-alvo.md) continua sendo
+a referência principal para a evolução. A direção DRF + Angular foi consolidada
+na [ADR-017](../decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017),
+sem implementação dessas tecnologias nesta revisão documental.
+
 ## Método e limites
 
 Foram examinados os arquivos de `config/`, todas as aplicações de `apps/`, os
@@ -185,8 +194,12 @@ Os documentos [arquitetura-proposta](../arquitetura-proposta.md),
 contêm propostas anteriores ou estados como “não implementado”. Devem ser lidos
 como históricos junto aos registros de implementação recentes. O marco antigo
 de entrega em 15/11 não foi apagado; a apresentação atual informada é 01/12 e a
-conciliação dos marcos faz parte da revisão. A ADR-013 histórica mantém Templates;
-a adoção de Angular é agora estudada, sem instalação ou substituição nesta etapa.
+conciliação dos marcos faz parte da revisão. A ADR-013 registra a diretriz
+histórica de Templates. Na consolidação, a
+[ADR-017](../decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017)
+substitui parcialmente essa diretriz para adotar DRF + Angular como alvo,
+preservando Python/Django, regras no backend e Templates durante a transição.
+Não houve instalação nem substituição de telas nesta revisão.
 
 ## Verificações desta etapa documental
 

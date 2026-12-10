@@ -1,5 +1,7 @@
 # Registro de implementação — etapa 1
 
+> **Registro histórico — entrega de 29/10/2026.** Arquitetura, modelos, resultados e pendências abaixo referem-se à Etapa 1. Evoluções funcionais estão nos registros seguintes, até a [auditoria detalhada](auditoria-detalhada.md). A [Etapa 4A](etapa-4a/README.md) e a [ADR-017](decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017) definem a futura transição DRF/Angular; não substituem os resultados desta entrega.
+
 Implementação local em **29/10/2026**, exclusivamente na branch `dev-rodrigo`.
 A árvore inicial estava limpa. Nenhum commit, push, merge ou Pull Request foi feito.
 

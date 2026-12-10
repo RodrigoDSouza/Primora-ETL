@@ -1,13 +1,19 @@
 # Etapa 4A — Migração incremental, validação, esforço e equipe
 
 **Análise:** 04/11/2026. **Apresentação informada:** 01/12/2026.
-**Estado:** proposta para revisão, sem implementação nesta etapa.
+**Estado:** execução planejada da direção DRF + Angular definida pelo usuário na
+[ADR-017](../decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017);
+escopo, contratos e disponibilidade ainda sujeitos à revisão. Sem implementação
+nesta etapa documental.
 
 Este plano complementa a [arquitetura-alvo](arquitetura-alvo.md). Não autoriza,
 por si, mover arquivos, instalar DRF/Angular, alterar dados ou executar publicação.
 A implementação começará depois da revisão arquitetural solicitada pelo usuário.
-O marco de entrega de 15/11/2026 ainda escrito no README pode ser distinto da
-apresentação de 01/12; os dois devem ser conciliados na revisão do planejamento.
+O marco antigo de 15/11/2026 é preservado como histórico; a apresentação informada
+para este planejamento é 01/12/2026. O
+[complemento de testes e deploy](../arquitetura/estrategia-testes-deploy.md)
+detalha alternativas operacionais sem substituir este plano principal ou tornar
+as metas de publicação já realizadas.
 
 ## 1. Escopo mínimo e estratégia
 
@@ -97,9 +103,10 @@ também deve entrar no roteiro operacional.
 
 Antes: referência Git conhecida, inventário dos arquivos privados, backup de
 banco e uploads com restauro validado, estado das migrations registrado e suíte
-existente verde. A captura deve incluir as alterações locais da auditoria que
-ainda não estão em commit; não usar somente `HEAD` como se representasse toda a
-funcionalidade disponível no workspace.
+existente verde. A fotografia inicial tinha alterações locais da auditoria ainda
+não incluídas em commit, como registra o [diagnóstico inicial](diagnostico.md).
+Em cada execução futura, conferir o Git novamente e incluir quaisquer alterações
+locais aplicáveis; `HEAD` sozinho não representa necessariamente todo o workspace.
 
 Depois: mesmos IDs, tabelas, relações, permissões, versões de regra, hashes e
 snapshots; mesmos arquivos privados acessíveis; `makemigrations --check --dry-run`
@@ -228,6 +235,11 @@ cotação de hospedagem. Logo, não há valor mensal em reais aprovado. A opçã
 gratuita de um serviço não pode ser assumida como suficiente para PostgreSQL,
 processamento pandas e retenção privada dos arquivos.
 
+O [estudo complementar de deploy](../arquitetura/estrategia-testes-deploy.md)
+acrescenta referências públicas posteriores de preços e limites gratuitos, com
+datas e premissas próprias. Essas consultas não são faturas, orçamento dimensionado
+ou contratação; não substituem a cotação do ambiente que será efetivamente usado.
+
 | Cenário | Custos a avaliar | Premissas e limites |
 |---|---|---|
 | Desenvolvimento/demonstração local | Computador, energia, internet e tempo da equipe | Incremento de licença/hospedagem pode ser R$ 0 se recursos e licenças adequados já existirem; isso não torna trabalho e operação gratuitos |
@@ -282,6 +294,7 @@ Dev A concentra alterações sensíveis a `models.py`, migrations e transações
 Dev C concentra Compose/configuração operacional. Os três combinam janelas para
 arquivos compartilhados e registram mudanças de contrato. A estratégia de
 integração e versionamento fica sob as regras do usuário: esta etapa não cria
-branches nem executa `git add`, commit, push ou merge. As mudanças locais da
-auditoria precisam integrar a referência reproduzível antes de outra pessoa
-assumir que o repositório remoto já contém tudo.
+branches nem executa `git add`, commit, push ou merge. A referência reproduzível
+precisa incluir o estado funcional e quaisquer mudanças locais aplicáveis antes
+de outra pessoa assumir que o repositório remoto já contém tudo; o inventário
+inicial não é uma afirmação sobre publicação posterior.

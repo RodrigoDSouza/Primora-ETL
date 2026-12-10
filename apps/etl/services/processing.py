@@ -24,7 +24,9 @@ from .audit import operation_context, record_event
 from .cep import CepLookup, CepPolicy
 from .cep_enrichment import RULE_VERSION as CEP_RULE_VERSION
 from .cep_enrichment import enrich_rows
+from .failures import FAILURE_KEY, classify_failure
 from .readers import REQUIRED_COLUMNS, ImportValidationError
+from .review import _create_postal_pending
 
 logger = logging.getLogger(__name__)
 COMPLETE_STATUSES = (ExecucaoETL.Status.CONCLUIDO, ExecucaoETL.Status.CONCLUIDO_COM_ALERTAS)
@@ -109,7 +111,8 @@ def _save_rows(execucao, raw_records, rows, consultations=None):
                 for issue in row.issues
             )
         AlteracaoAuditada.objects.bulk_create(changes, batch_size=500)
-        ResultadoValidacao.objects.bulk_create(issues, batch_size=500)
+        saved_issues = ResultadoValidacao.objects.bulk_create(issues, batch_size=500)
+        _create_postal_pending(saved_issues)
 
 
 def _save_consultations(execucao, lookup):
@@ -280,7 +283,11 @@ def process_import(
         logger.error("Falha no tratamento %s (%s).", execucao.pk, type(exc).__name__)
         execucao.status = ExecucaoETL.Status.FALHOU
         execucao.erro_resumido = "Não foi possível concluir o tratamento. Nenhum resultado parcial desta execução foi salvo. Os dados brutos e os tratamentos anteriores foram preservados."
-        execucao.metricas = {"recebidos": source.total_linhas, "tratados": 0}
+        execucao.metricas = {
+            "recebidos": source.total_linhas,
+            "tratados": 0,
+            FAILURE_KEY: classify_failure(exc),
+        }
         if consult_cep:
             execucao.metricas["cep"] = _cep_metrics(policy, lookup)
     else:

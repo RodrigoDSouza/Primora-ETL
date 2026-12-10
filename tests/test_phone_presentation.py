@@ -150,7 +150,7 @@ def test_phone_display_preserves_postgresql_e164_originals_and_audit(
     execution = process_import(arquivo_id=arquivo.pk, user=user)
     clients = list(execution.clientes_tratados.all())
     assert connection.vendor == "postgresql"
-    assert execution.versao_regras == RULE_VERSION == "2.0.1"
+    assert execution.versao_regras == RULE_VERSION == "2.0.3"
     assert [client.telefone for client in clients] == [stored for _, stored, _ in cases]
     assert all(not client.validacoes.filter(campo="telefone").exists() for client in clients[:3])
     assert clients[3].validacoes.filter(codigo_regra="TELEFONE_DDD_OU_TAMANHO").exists()

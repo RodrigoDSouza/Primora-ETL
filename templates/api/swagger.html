@@ -1,0 +1,15 @@
+{% load static %}
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Primora ETL | Swagger UI</title>
+  <link rel="stylesheet" href="{% static 'drf_spectacular_sidecar/swagger-ui-dist/swagger-ui.css' %}">
+  <script defer src="{% static 'drf_spectacular_sidecar/swagger-ui-dist/swagger-ui-bundle.js' %}"></script>
+  <script defer src="{% static 'api/swagger.js' %}"></script>
+</head>
+<body>
+  <div id="swagger-ui" data-schema="{% url 'api-schema' %}" data-csrf="{% url 'api:auth-csrf' %}"></div>
+</body>
+</html>

@@ -4,6 +4,7 @@ Os chamadores fornecem contexto confiável de Python, nunca IDs vindos do formul
 A escrita participa da transação do chamador e não usa callbacks após o commit.
 """
 
+import copy
 import re
 from dataclasses import dataclass
 from uuid import UUID
@@ -19,7 +20,7 @@ class AuditContext:
     canal: str = "comando"
 
     def __post_init__(self):
-        if self.canal not in {"web", "comando", "sistema"}:
+        if self.canal not in {"web", "comando", "sistema", "temporario"}:
             raise ValidationError("Canal de auditoria inválido.")
         user = self.usuario_iniciador
         if user is not None and (not user.is_authenticated or user.pk is None):
@@ -37,6 +38,11 @@ class AuditContext:
     def system(cls):
         # O terminal não autentica uma identidade Django para seu operador.
         return cls()
+
+    @classmethod
+    def temporary(cls):
+        # A credencial temporária identifica o recurso, não uma pessoa autenticada.
+        return cls(canal="temporario")
 
     @property
     def origem(self):
@@ -76,7 +82,106 @@ BOOL_FIELDS = frozenset({"consultar_cep", "verificar_fontes"})
 REASONS = frozenset({"falha_persistencia", "falha_tratamento", "original_indisponivel"})
 
 
-def _safe_metadata(metadata, context):
+def _safe_export_metadata(metadata):
+    """Contrato técnico exclusivo de exportação, sem dados cadastrais livres."""
+    from django.conf import settings
+
+    from . import gold
+
+    counts = {
+        "total_registros",
+        "elegiveis",
+        "nao_elegiveis",
+        "quantidade_exportada",
+        "quantidade_excluida",
+        "tamanho_bytes",
+        "celulas_protegidas",
+    }
+    expected = counts | {
+        "referencia_gold",
+        "versao_politica",
+        "versao_exportacao",
+        "formato",
+        "somente_elegiveis",
+        "sha256_conteudo",
+        "sha256_gold",
+    }
+    if not isinstance(metadata, dict) or set(metadata) != expected:
+        raise ValidationError("Metadados de exportação incompatíveis.")
+    if any(type(metadata[key]) is not int or metadata[key] < 0 for key in counts):
+        raise ValidationError("Contagem de exportação inválida.")
+    if (
+        not isinstance(metadata["formato"], str)
+        or metadata["formato"] not in {"csv", "xlsx", "json"}
+        or type(metadata["somente_elegiveis"]) is not bool
+        or metadata["versao_exportacao"] != "5c.1"
+    ):
+        raise ValidationError("Contrato de exportação inválido.")
+    for key in ("sha256_conteudo", "sha256_gold"):
+        if not isinstance(metadata[key], str) or not re.fullmatch(r"[0-9a-f]{64}", metadata[key]):
+            raise ValidationError("Hash de exportação inválido.")
+    reference = metadata["referencia_gold"]
+    if not isinstance(reference, dict) or set(reference) != gold.REFERENCE_KEYS:
+        raise ValidationError("Referência técnica Gold inválida.")
+    if (
+        metadata["versao_politica"] != reference["versao_politica"]
+        or reference["versao_politica"] not in {"gold.1", "gold.2"}
+        or reference["versao_normalizacao"] not in gold.LOCAL_VERSIONS
+        or reference["versao_revisao"] != gold.REVIEW_VERSION
+    ):
+        raise ValidationError("Versões de exportação incompatíveis.")
+    try:
+        UUID(reference["execucao_id"])
+        for key in (
+            "pendencias_ids",
+            "decisoes_ids",
+            "revisoes_diretas_ids",
+        ):
+            values = reference[key]
+            if (
+                not isinstance(values, list)
+                or len(values) > settings.ETL_MAX_CELLS
+                or any(not isinstance(value, str) for value in values)
+                or len(set(values)) != len(values)
+            ):
+                raise ValueError
+            for value in values:
+                UUID(value)
+        batch_id = reference["avaliacao_lote_id"]
+        if batch_id is not None:
+            if not isinstance(batch_id, str):
+                raise ValueError
+            UUID(batch_id)
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise ValidationError("Identificadores Gold inválidos.") from exc
+    for key in ("sha256_base", "sha256_revisoes"):
+        if not isinstance(reference[key], str) or not re.fullmatch(r"[0-9a-f]{64}", reference[key]):
+            raise ValidationError("Hash Gold inválido.")
+    dependencies = reference["dependencias"]
+    if (
+        not isinstance(dependencies, dict)
+        or set(dependencies) != {"pandas", "phonenumbers", "email-validator"}
+        or any(
+            not isinstance(value, str) or not re.fullmatch(r"[0-9][a-zA-Z0-9.+-]{0,31}", value)
+            for value in dependencies.values()
+        )
+    ):
+        raise ValidationError("Versões de dependências inválidas.")
+    total, eligible = metadata["total_registros"], metadata["elegiveis"]
+    expected_count = eligible if metadata["somente_elegiveis"] else total
+    if (
+        total != eligible + metadata["nao_elegiveis"]
+        or metadata["quantidade_exportada"] != expected_count
+        or metadata["quantidade_excluida"] != total - expected_count
+        or metadata["tamanho_bytes"] == 0
+    ):
+        raise ValidationError("Totais de exportação inconsistentes.")
+    return copy.deepcopy(metadata)
+
+
+def _safe_metadata(metadata, context, operacao=None):
+    if operacao == EventoAuditoria.Operacao.EXPORTACAO_GERADA:
+        return {"canal": context.canal, **_safe_export_metadata(metadata)}
     if metadata is None:
         metadata = {}
     if not isinstance(metadata, dict):
@@ -174,6 +279,17 @@ def record_event(
         raise ValidationError("Código técnico de regra inválido.")
     if versao_regra and not re.fullmatch(r"[0-9][a-zA-Z0-9.+-]{0,31}", versao_regra):
         raise ValidationError("Versão técnica de regra inválida.")
+    if operacao == EventoAuditoria.Operacao.EXPORTACAO_GERADA and (
+        execucao is None
+        or context.usuario_iniciador is None
+        or origem != EventoAuditoria.Origem.USUARIO
+        or resultado != EventoAuditoria.Resultado.SUCESSO
+        or context.usuario_iniciador.pk != arquivo.usuario_id
+        or not isinstance(metadados, dict)
+        or not isinstance(metadados.get("referencia_gold"), dict)
+        or metadados["referencia_gold"].get("execucao_id") != str(execucao.pk)
+    ):
+        raise ValidationError("Exportação sem contexto autorizado.")
     event = EventoAuditoria(
         operacao=operacao,
         origem=origem,
@@ -187,7 +303,7 @@ def record_event(
         registro_id=str(registro_id),
         codigo_regra=codigo_regra,
         versao_regra=versao_regra,
-        metadados=_safe_metadata(metadados, context),
+        metadados=_safe_metadata(metadados, context, operacao),
     )
     event.save(force_insert=True)
     return event

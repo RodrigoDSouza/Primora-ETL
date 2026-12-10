@@ -3,6 +3,8 @@ Decisões registradas em 29/10/2026; revisão documental e de fontes em 30/10/20
 Atualização da Etapa 3A em 03/11/2026; as regras locais `2.0.1` são preservadas.
 Referências de telefonia complementadas em 03/11/2026, sem mudança funcional.
 Auditoria de operações e seus solicitantes acrescentada na Etapa 3D em 04/11/2026.
+Consolidação arquitetural em 04/11/2026: ADR-017 registra a adoção incremental
+de DRF e Angular e substitui parcialmente a ADR-013, preservada como histórico.
 
 | ADR | Decisão e finalidade | Estado | Fundamentação |
 |---|---|---|---|
@@ -17,12 +19,20 @@ Auditoria de operações e seus solicitantes acrescentada na Etapa 3D em 04/11/2
 | 010 | Bairro detalhado e agrupamento comercial, preservando Norte/Sul/I/II; sem RA/setor obrigatórios | Dicionário local e confronto postal implementados; gráficos planejados | [ADR-010](adr-010-hierarquia-bairros-dashboard.md) é regra interna de negócio, não classificação oficial atribuída ao IBGE |
 | 011 | CNPJ de 14 posições, numérico ou alfanumérico, com cálculo oficial de DV | Implementada sem consulta de situação cadastral | [Manual Receita/SERPRO](referencias-bibliograficas.md#cnpj-01), [perguntas e respostas](referencias-bibliograficas.md#cnpj-02) e [regras detalhadas](etl-transformacao-demais-colunas.md) |
 | 012 | Onze cabeçalhos em qualquer ordem, vazios permitidos, extras no bruto, JSON array e uma aba Excel selecionada | Importação implementada; diferenças do contrato alvo documentadas | [Contrato interno](contrato-importacao-arquivos.md); bibliotecas de leitura sustentam o mecanismo, não impõem esse esquema |
-| 013 | Python 3.12 e Django 5.2 LTS no backend; lógica e clientes HTTP em Python; interface com Django Templates, HTML, CSS e Bootstrap | Diretriz obrigatória vigente; CEP implementado em Python na Etapa 3A | Diretriz do usuário registrada em 30/10/2026; condições detalhadas abaixo |
+| 013 | Python 3.12 e Django 5.2 LTS no backend; lógica e clientes HTTP em Python; interface com Django Templates, HTML, CSS e Bootstrap | Histórica, parcialmente substituída pela ADR-017 quanto à exclusividade de Templates e à adoção de Angular; backend Python e preservação do ETL mantidos | Diretriz do usuário registrada em 30/10/2026; texto original preservado abaixo |
 | 014 | Integração postal opcional, limitada e auditável, sem alterar snapshots históricos | Implementada na Etapa 3A; mocks executados, homologação real pendente | [urllib](referencias-bibliograficas.md#py-11), GEO-01/GEO-02 e [registro da Etapa 3A](implementacao-etapa-3a.md); políticas de limites/enriquecimento internas |
 | 015 | Eventos centralizados com iniciador separado da origem automática, sem autoria histórica inferida | Implementada na Etapa 3D; revisão humana e IA futuras | [Django auth](referencias-bibliograficas.md#dj-01), [ORM](referencias-bibliograficas.md#dj-02), [transações](referencias-bibliograficas.md#dj-04), [Admin](referencias-bibliograficas.md#dj-08), [OWASP Logging](referencias-bibliograficas.md#sec-01) e [registro da Etapa 3D](implementacao-etapa-3d.md) |
 | 016 | Histórico Django por proprietário, evidências detalhadas por referência e causalidade opcional entre eventos | Implementada como evolução da Etapa 3D; edição/exclusão lógica futuras | [Contrato da auditoria detalhada](auditoria-detalhada.md), [paginação Django](referencias-bibliograficas.md#dj-09), [privilégios PostgreSQL](referencias-bibliograficas.md#db-04) e [OWASP Logging](referencias-bibliograficas.md#sec-01) |
+| 017 | Evoluir incrementalmente para monólito modular Django + DRF, REST versionado e Angular | Direção adotada; API inicial de leitura entregue na Etapa 4B; Angular e demais incrementos futuros; substitui parcialmente a ADR-013 | [Etapa 4A](etapa-4a/README.md), [API de leitura 4B](etapa-4b-api-rest.md), [estudo e fontes](etapa-4a/estudo-e-referencias.md) e registro abaixo |
 
 ## Diretriz tecnológica obrigatória — ADR-013
+
+**Estado em 04/11/2026:** decisão histórica parcialmente substituída pela
+[ADR-017](#adoção-incremental-de-drf-e-angular--adr-017). A exigência de autorização
+para Angular foi atendida pela nova direção solicitada pelo usuário; a exclusividade
+da interface em Templates deixa de ser a arquitetura-alvo. O backend Python/Django,
+as regras ETL e a manutenção dos templates durante a transição continuam válidos.
+O texto original abaixo é preservado para explicar as escolhas das etapas anteriores.
 
 Registrada em 30/10/2026 por determinação do usuário, aplicável às próximas etapas:
 
@@ -159,6 +169,119 @@ mera conversão de um valor inválido em nulo durante a normalização. Aprovaç
 rejeição e IA também continuam sem produtores ou interface. A transação e os
 limites de persistência da ADR-015 permanecem válidos; a interface não oferece
 imutabilidade absoluta contra acesso privilegiado ao banco ou aos backups.
+
+## Adoção incremental de DRF e Angular — ADR-017
+
+**Data:** 04/11/2026. **Estado:** direção arquitetural adotada por solicitação
+explícita do usuário; implementação e contratos detalhados ainda pendentes.
+Não se registra aprovação do professor ou implantação inexistente.
+
+**Evolução posterior — 04/11/2026:** a [Etapa 4B](etapa-4b-api-rest.md)
+implementa DRF e cinco consultas HTTP de leitura sob `/api/v1/`, incluindo health,
+sem substituir Templates ou mover o Django. Angular e comandos REST continuam
+futuros. O texto abaixo conserva o contexto e as estimativas da decisão original;
+contratos efetivamente entregues e verificações estão no registro de 4B.
+
+### Contexto e decisão
+
+O Primora já possui importação, tratamento pandas, persistência PostgreSQL,
+autenticação por sessão e auditoria detalhada com Django Templates. Reescrever
+essas entregas comprometeria a preservação dos dados e o prazo de apresentação
+em **01/12/2026**. A [Etapa 4A](etapa-4a/README.md) passa a ser a referência
+principal da arquitetura-alvo; [docs/arquitetura](arquitetura/arquitetura-alvo.md)
+conserva estudos complementares e uma fotografia posterior do repositório.
+
+Adotar **monólito modular Django 5.2, API REST com DRF sob `/api/v1/` e frontend
+Angular/TypeScript**, em incrementos pequenos e reversíveis. As regras de
+importação, normalização, validação, integração e auditoria continuam no backend.
+DRF será um adaptador para os serviços existentes, sem duplicar essas regras em
+serializers ou no Angular. As fronteiras de módulos são responsabilidades-alvo,
+sem criar automaticamente nove apps ou trocar o rótulo Django `etl`.
+
+Manter o Django e o Compose na raiz inicialmente. A árvore final com `backend/`,
+`frontend/`, `docs/`, `infra/` e `data/` é uma organização recomendada, cuja
+movimentação física depende de paridade e ensaio de armazenamento/imports/volumes.
+Preservar modelos, migrations, originais, snapshots, histórico de auditoria,
+contratos de dados e testes. Templates continuam disponíveis até a substituição
+validada de cada fluxo. Esta ADR não instala dependências nem altera código.
+
+Para o primeiro cliente web, a recomendação técnica é mesma origem, sessão
+Django, cookies seguros e CSRF, com autorização no servidor por proprietário e
+permissões explícitas. JWT depende de necessidade demonstrada de clientes ou
+origens independentes; não é obrigatório por haver REST. Google/OIDC continua
+opção futura sujeita a desenho próprio. A configuração de autenticação da API
+precisa de revisão e testes antes de ser considerada implementada.
+
+### Alternativas e consequências
+
+| Alternativa | Benefício | Custo ou limite | Encaminhamento |
+|---|---|---|---|
+| Continuar somente com Templates | Menor esforço imediato e reaproveitamento integral | Não atende à direção de cliente Angular separado e contrato REST reutilizável | Mantida como interface de transição e contingência para demonstração |
+| JSON com views Django sem DRF | Dispensa biblioteca adicional | Serialização, validação de entrada, paginação e contratos exigem mais convenções próprias | Não selecionada para a API-alvo |
+| DRF + Angular incremental | Reaproveita ORM/serviços; explicita contratos; permite evoluir telas separadamente | Dois ambientes de desenvolvimento, aprendizado, testes de integração e compatibilidade | Selecionada, começando por consulta autenticada |
+| Reescrita ou mudança de todas as pastas junto com a API | Estrutura final imediata | Concentra regressões de caminhos, migrations, arquivos e infraestrutura | Adiada; sem reescrita das funcionalidades prontas |
+| Microserviços | Implantação e escala independentes em contextos que precisem disso | Comunicação distribuída, observabilidade e operação adicionais para equipe de três | Não selecionados nesta fase |
+
+Benefícios esperados, ainda sem métricas medidas: separação entre apresentação e
+regras de negócio, contratos versionados testáveis e limites internos que podem
+evoluir sem distribuição prematura. Os principais custos são aprendizado Angular/DRF,
+toolchain frontend futura, testes de autorização/contrato, manutenção temporária de
+duas interfaces e preparação de deploy com persistência privada.
+
+### Esforço, custo, prazo e riscos
+
+O [plano principal de migração e equipe](etapa-4a/migracao-e-equipe.md) estima
+**90–156 horas-pessoa**, ou **108–203 com contingência**, para o recorte priorizado;
+uma mudança física posterior para `backend/` adiciona **8–20 horas-pessoa**.
+São estimativas de planejamento, sem medição de produtividade ou garantia de
+conclusão. Horas de três desenvolvedores não se convertem automaticamente em prazo
+linear: contratos, revisão e integração são dependências comuns. Não há custo
+monetário de pessoal informado, orçamento aprovado ou provedor contratado.
+
+O calendário até 01/12 prioriza baseline e contrato, API de leitura, primeiro
+fluxo Angular, integração e homologação/deploy ensaiado; critérios e datas estão
+no plano, sem repetir outra agenda aqui. O marco original de 15/11 permanece no
+histórico, distinto da apresentação. Se faltar capacidade, adiar telas secundárias,
+IA, Google login e mudança física de diretórios, preservando um fluxo demonstrável
+e os templates funcionais. O recorte deve ser explicitado à equipe, sem afirmar
+que um incremento incompleto cumpriu seus critérios.
+
+Riscos: vazamento entre proprietários na API; CSRF/CORS incorretos; perda da
+identidade do iniciador ou mudança dos limites transacionais da auditoria; quebra
+de imports serializados nas migrations e dos caminhos baseados em `BASE_DIR`;
+troca acidental do volume PostgreSQL ao mover Compose; custo de aprendizagem;
+persistência/backup insuficientes em planos gratuitos. Mitigar com incrementos de
+leitura, testes negativos de permissão, comparação de evidências, backups restaurados
+em ambiente isolado e escolha de hospedagem com banco e originais persistentes.
+Alternativas e limites de custo estão no
+[estudo de deploy](arquitetura/estrategia-testes-deploy.md); referências de preço
+são datadas e exigem nova cotação antes da contratação.
+
+### Aceite e substituição parcial da ADR-013
+
+Cada incremento precisa cumprir os [critérios de migração](etapa-4a/migracao-e-equipe.md):
+preservação da baseline, contrato REST versionado, autorização por objeto, paridade
+de dados/auditoria e rollback ensaiado. Retornar uma rota/tela ao adaptador Django
+não deve apagar gravações válidas feitas pela API; rollback de código não significa
+restaurar um banco antigo sobre dados novos. Nenhum template é removido antes da
+aceitação do fluxo equivalente.
+
+Esta decisão substitui **somente** a exclusividade futura de Templates e a
+restrição anterior à adoção de Angular/TypeScript e sua ferramenta de build.
+Preserva a ADR-013 no histórico e mantém Python/Django no backend, clientes HTTP
+em Python e as regras ETL existentes. Não declara DRF, Angular, autenticação Google,
+IA no produto, CI ou deploy implementados. As propostas 4A e ARQ detalham esta
+direção, com os estados e condições registrados em seus documentos.
+
+### Fundamentação
+
+As documentações oficiais de Django, DRF (serialização, permissões e versionamento)
+e Angular sustentam os mecanismos; não comprovam implementação no Primora.
+*Architecture Patterns with Python*, de Harry Percival e Bob Gregory, sustenta
+fronteiras e serviços; *Monolith First*, de Martin Fowler, fundamenta evitar
+distribuição prematura; *Documenting Architecture Decisions*, de Michael Nygard,
+fundamenta preservar decisões substituídas. Títulos, autores, URLs e limites de
+leitura estão no [estudo bibliográfico principal](etapa-4a/estudo-e-referencias.md).
 
 ## Escolhas de bibliotecas e evidências
 

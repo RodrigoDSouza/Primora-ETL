@@ -1,0 +1,73 @@
+<section class="site-container auth-section">
+  <div class="auth-intro">
+    <span class="eyebrow">SUA ÁREA DE TRABALHO</span>
+    <h1>Bem-vindo<br>ao Primora.</h1>
+    <p>Acesse suas importações e acompanhe a origem de cada registro.</p>
+    <a class="text-link" routerLink="/">
+      <span aria-hidden="true">←</span>
+      Voltar ao início
+    </a>
+  </div>
+
+  <div class="panel auth-panel">
+    <h2>Entrar na conta</h2>
+    <p class="muted">Use suas credenciais para continuar.</p>
+
+    <form #loginForm="ngForm" (ngSubmit)="onSubmit()" class="primora-form">
+      <div class="form-field">
+        <label for="username">Usuário</label>
+        <input
+          id="username"
+          name="username"
+          type="text"
+          [(ngModel)]="username"
+          autocomplete="username"
+          required
+        />
+      </div>
+
+      <div class="form-field">
+        <label for="password">Senha</label>
+        <input
+          id="password"
+          name="password"
+          type="password"
+          [(ngModel)]="password"
+          autocomplete="current-password"
+          required
+        />
+      </div>
+
+      <button
+        type="submit"
+        class="button button-primary button-full"
+        [disabled]="loginForm.invalid || isSubmitting"
+      >
+        @if (isSubmitting) {
+          Entrando...
+        } @else {
+          Entrar
+        }
+        <span aria-hidden="true">→</span>
+      </button>
+    </form>
+
+    @if (feedback) {
+      <div class="notice notice-info" role="status">{{ feedback }}</div>
+    }
+
+    @if (hasPendingUpload) {
+      <button
+        type="button"
+        class="button button-outline button-full"
+        (click)="cancelPendingUpload()"
+      >
+        Cancelar envio pendente
+      </button>
+    }
+
+    <p class="auth-help">
+      Precisa de acesso? Solicite uma conta ao administrador do projeto.
+    </p>
+  </div>
+</section>

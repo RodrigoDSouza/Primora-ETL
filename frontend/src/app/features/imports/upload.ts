@@ -1,0 +1,256 @@
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ImportService } from '../../core/services/import.service';
+import { PendingUpload, PendingUploadService } from '../../core/services/pending-upload.service';
+
+@Component({
+  selector: 'app-upload',
+  imports: [FormsModule],
+  templateUrl: './upload.html',
+})
+export class Upload implements OnInit {
+  isUploading = false;
+  isPreparingUpload = false;
+  isPendingUpload = false;
+  isDragOver = false;
+  apiError = '';
+  fileError = '';
+  feedback = '';
+  sheetNames: string[] = [];
+  delimiter = ';';
+  sheetName = '';
+  selectedFile: File | null = null;
+  importName = '';
+
+  readonly maxFileSize = 10 * 1024 * 1024;
+  readonly requiredColumns = [
+    'id_cliente', 'razao_social', 'cnpj', 'telefone', 'email', 'bairro_informado',
+    'cep', 'cidade', 'uf', 'data_cadastro', 'vendedor_responsavel',
+  ];
+
+  constructor(
+    private readonly router: Router,
+    private readonly route: ActivatedRoute,
+    private readonly importService: ImportService,
+    private readonly pendingUpload: PendingUploadService,
+    private readonly cdr: ChangeDetectorRef,
+  ) {}
+
+  ngOnInit(): void {
+    const aviso = this.route.snapshot.queryParamMap.get('aviso');
+    if (aviso === 'previa-ausente') {
+      this.feedback = 'A prévia não está mais disponível nesta sessão do navegador. Selecione o arquivo para gerar uma nova.';
+    } else if (aviso === 'importacao-ja-enviada') {
+      this.feedback = 'Esta importação já foi enviada. Para iniciar outro processo, selecione um novo arquivo.';
+    }
+    const pending = this.pendingUpload.get();
+    if (pending) {
+      this.restoreSelection(pending, true);
+      this.startUpload(pending);
+      return;
+    }
+
+    const selection = this.pendingUpload.getSelection();
+    if (selection) this.restoreSelection(selection, false);
+  }
+
+  removeSelectedFile(fileInput: HTMLInputElement): void {
+    if (this.isPendingUpload || this.isUploading || this.isPreparingUpload) return;
+    this.selectFile(null);
+    this.delimiter = ';';
+    this.sheetName = '';
+    this.importName = '';
+    fileInput.value = '';
+    this.cdr.markForCheck();
+  }
+
+  onFileChange(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.selectFile(input.files?.[0] ?? null);
+  }
+
+  onDragOver(event: DragEvent): void {
+    event.preventDefault();
+    this.isDragOver = !this.isPendingUpload && !this.isUploading && !this.isPreparingUpload;
+  }
+
+  onDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    this.isDragOver = false;
+  }
+
+  onDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.isDragOver = false;
+    if (this.isPendingUpload || this.isUploading || this.isPreparingUpload) return;
+    this.selectFile(event.dataTransfer?.files?.[0] ?? null);
+  }
+
+  private selectFile(file: File | null): void {
+    if (!this.isPendingUpload) this.pendingUpload.clearSelection();
+    this.selectedFile = file;
+    this.fileError = '';
+    if (!file) this.importName = '';
+    this.feedback = '';
+    this.apiError = '';
+    this.sheetNames = [];
+    this.sheetName = '';
+
+    if (!this.selectedFile) {
+      this.pendingUpload.clearSelection();
+      return;
+    }
+
+    const extension = this.selectedFile.name.split('.').pop()?.toLowerCase();
+    if (!extension || !['csv', 'xls', 'xlsx', 'json'].includes(extension)) {
+      this.fileError = 'Formato não permitido. Envie CSV, XLS, XLSX ou JSON.';
+      return;
+    }
+    if (this.selectedFile.size === 0) {
+      this.fileError = 'O arquivo está vazio.';
+      return;
+    }
+    if (this.selectedFile.size > this.maxFileSize) {
+      this.fileError = 'O arquivo excede o limite de 10 MiB.';
+      return;
+    }
+
+    this.persistSelection();
+  }
+
+  onDelimiterChange(): void {
+    this.persistSelection();
+  }
+
+  onSheetChange(sheetName: string): void {
+    this.sheetName = sheetName;
+    this.persistSelection();
+  }
+
+  startOfficialUpload(): void {
+    if (!this.selectedFile || this.fileError || this.isUploading || this.isPreparingUpload) return;
+    const draft: PendingUpload = {
+      file: this.selectedFile,
+      delimiter: this.delimiter,
+      sheetName: this.sheetName,
+    };
+    if (!this.pendingUpload.save(draft)) {
+      this.apiError = 'Não foi possível preparar o envio. Tente novamente.';
+      return;
+    }
+    this.startUpload(draft);
+  }
+
+  retryOfficialUpload(): void {
+    const pending = this.pendingUpload.get();
+    if (pending && !this.isUploading && !this.isPreparingUpload) this.startUpload(pending);
+  }
+
+  cancelPendingUpload(fileInput: HTMLInputElement): void {
+    if (this.isUploading || this.isPreparingUpload || !this.pendingUpload.cancel()) return;
+    this.selectedFile = null;
+    this.delimiter = ';';
+    this.sheetName = '';
+    this.isPendingUpload = false;
+    this.sheetNames = [];
+    this.fileError = '';
+    this.apiError = '';
+    this.feedback = 'Envio pendente cancelado. VocÃª pode selecionar outro arquivo.';
+    fileInput.value = '';
+    this.cdr.markForCheck();
+  }
+
+  private restoreSelection(draft: PendingUpload, pending: boolean): void {
+    this.selectedFile = draft.file;
+    this.delimiter = draft.delimiter;
+    this.sheetName = draft.sheetName;
+    this.isPendingUpload = pending;
+    this.cdr.markForCheck();
+  }
+
+  private persistSelection(): void {
+    if (this.selectedFile && !this.isPendingUpload) {
+      this.pendingUpload.saveSelection({
+        file: this.selectedFile,
+        delimiter: this.delimiter,
+        sheetName: this.sheetName,
+      });
+    }
+  }
+
+  private startUpload(draft: PendingUpload): void {
+    if (!this.pendingUpload.beginUpload()) {
+      this.feedback = 'O envio deste arquivo jÃ¡ estÃ¡ em andamento.';
+      this.cdr.markForCheck();
+      return;
+    }
+    this.isPendingUpload = true;
+    this.isUploading = true;
+    this.apiError = '';
+    this.cdr.markForCheck();
+
+    this.importService.uploadTemporario(draft.file, draft.delimiter, draft.sheetName).subscribe({
+      next: (response) => {
+        this.pendingUpload.saveTemporaryImport({
+          id: response.id,
+          accessToken: response.access_token,
+          nome_original: response.nome_original,
+          formato: response.formato,
+          tamanho_bytes: response.tamanho_bytes,
+          status_validacao: response.status_validacao,
+          mensagem_validacao: response.mensagem_validacao,
+          colunas: response.colunas,
+          total_linhas: response.total_linhas,
+          abas: response.abas,
+          aba_selecionada: response.aba_selecionada,
+        });
+        this.pendingUpload.complete();
+        this.isUploading = false;
+        this.isPendingUpload = false;
+        this.cdr.markForCheck();
+        void this.router.navigate(['/importacoes', response.id], {
+          state: {
+            fileName: response.nome_original,
+            fileSizeBytes: response.tamanho_bytes,
+            status: response.status_validacao,
+            columns: response.colunas,
+            totalRows: response.total_linhas,
+            sheets: response.abas,
+            selectedSheet: response.aba_selecionada,
+          },
+        });
+      },
+      error: (error: unknown) => {
+        this.isUploading = false;
+        this.pendingUpload.finishUpload();
+        this.apiError = this.getUploadErrorMessage(error);
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  private getUploadErrorMessage(error: unknown): string {
+    if (error instanceof HttpErrorResponse) {
+      if (error.status === 0) return 'NÃ£o foi possÃ­vel conectar ao servidor. Verifique se o Django estÃ¡ em execuÃ§Ã£o.';
+      const body = error.error as Record<string, unknown> | null;
+      if (body && typeof body['detail'] === 'string') return body['detail'];
+      if (body && typeof body['mensagem'] === 'string') return body['mensagem'];
+      if (body) {
+        const messages = Object.values(body)
+          .flatMap((value) => (Array.isArray(value) ? value : [value]))
+          .filter((value): value is string => typeof value === 'string');
+        if (messages.length) return messages.join(' ');
+      }
+    }
+    return 'Ocorreu um erro ao enviar o arquivo. Tente novamente.';
+  }
+
+  get selectedFileSize(): string {
+    if (!this.selectedFile) return '';
+    const sizeInKb = this.selectedFile.size / 1024;
+    return sizeInKb >= 1024 ? `${(sizeInKb / 1024).toFixed(2)} MB` : `${sizeInKb.toFixed(2)} KB`;
+  }
+}

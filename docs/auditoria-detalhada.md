@@ -1,5 +1,7 @@
 # Auditoria detalhada de operações e alterações
 
+> **Entrega funcional documentada em 04/11/2026.** Este registro descreve a auditoria em Django Templates; os resultados abaixo são evidências daquela entrega, sem nova execução nesta revisão. A [Etapa 4A](etapa-4a/README.md) e a [ADR-017](decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017) planejam DRF/Angular com preservação desta funcionalidade e de seu histórico.
+
 **Data:** 04/11/2026 · **Evolução da Etapa 3D** · **ADR-016**.
 
 ## Estrutura e escopo

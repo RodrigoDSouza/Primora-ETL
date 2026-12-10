@@ -1,11 +1,19 @@
-# Etapa 4A — Proposta de arquitetura-alvo
+# Etapa 4A — Arquitetura-alvo
 
 **Data:** 04/11/2026 · **Apresentação prevista:** 01/12/2026.
-**Estado:** proposta para revisão; nenhuma das mudanças estruturais abaixo foi
-implementada ou aprovada por este documento. Os diretórios, módulos e endpoints
-propostos não devem ser interpretados como recursos disponíveis hoje.
+**Estado consolidado:** direção DRF + Angular adotada pelo usuário, conforme a
+[ADR-017](../decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017).
+Este é o desenho principal do alvo; contratos, versões e detalhes operacionais
+continuam sujeitos à revisão. A decisão não implementa mudanças: diretórios,
+módulos e endpoints propostos não são recursos disponíveis hoje. Os
+[complementos de revisão](../arquitetura/arquitetura-alvo.md) remetem a este desenho.
 
-## 1. Decisão proposta e base reaproveitada
+**Incremento posterior — Etapa 4B:** a [API de leitura implementada](../etapa-4b-api-rest.md)
+entrega health e consultas autenticadas de importações/execuções. O catálogo
+mais amplo abaixo permanece planejamento: `/importacoes/` é o recurso REST
+efetivamente escolhido para 4B, e Angular e comandos de escrita ainda são futuros.
+
+## 1. Direção adotada e base reaproveitada
 
 Evoluir o backend para um monólito modular Python/Django 5.2, com uma API REST
 versionada em Django REST Framework (DRF), consumida por Angular/TypeScript.
@@ -39,7 +47,7 @@ apenas ao iniciar seu caso de uso; não haverá nove apps Django vazias.
 
 ```text
 Primora-ETL/
-├── README.md                          # guia geral preservado; atualizar só na migração aprovada
+├── README.md                          # guia geral: separar operação atual de arquitetura futura
 ├── .env.example                       # configuração de referência, sem segredos
 ├── .gitignore                         # ampliar para artefatos Angular antes da instalação
 ├── backend/                           # movimento físico futuro, em etapa isolada
@@ -111,6 +119,12 @@ ou eventos. Uma futura extração do corpo do serviço deve retirar a implementa
 anterior e conservar adaptadores compatíveis quando exigidos pelo histórico.
 O movimento físico e eventual redistribuição de modelos são decisões distintas;
 a segunda não faz parte da janela mínima para a apresentação.
+
+**Sequência recomendada:** manter Django, `manage.py` e Compose na raiz durante
+a primeira API e a integração Angular. A árvore acima é o destino de organização,
+não uma condição para essas entregas. Mover para `backend/` e `infra/` somente
+em etapa isolada que cumpra os [gates de migração](migracao-e-equipe.md#3-viabilidade-e-riscos-de-mover-o-backend),
+podendo adiar esse movimento para depois de 01/12/2026.
 
 ## 3. Responsabilidades e limites dos módulos
 
@@ -379,9 +393,10 @@ tratar cada movimento como uma mudança isolada, com rollback verificável.
 
 - Aprovar o corte mínimo para a apresentação de 01/12/2026, a ordem API → Angular
   e os critérios que permitem ou adiam o movimento físico para `backend/`.
-- Registrar a evolução da diretriz tecnológica anterior (ADR-013) para o alvo
-  proposto: a solicitação atual pede planejamento de Angular/DRF, mas esta Etapa
-  4A não instala nem implementa essas tecnologias e não reescreve ADRs históricas.
+- Aplicar a [ADR-017](../decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017),
+  que registra DRF + Angular e a substituição parcial da ADR-013; preservar sua
+  parte histórica e as diretrizes de Python/Django e regras no backend. A decisão
+  não autoriza implementação nesta revisão documental.
 - Validar os contratos HTTP, tipos, erros, login/CSRF e permissões antes de gerar
   um OpenAPI e desenvolver a SPA. Definir ferramentas e versões compatíveis.
 - Selecionar implantação, custos, CI e política de segredos sem presumir serviço
@@ -390,6 +405,6 @@ tratar cada movimento como uma mudança isolada, com rollback verificável.
   Ferramentas/agentes usados para desenvolver o projeto não são agentes de IA
   implementados no produto. Nenhum LLM, provider ou desempenho é assumido aqui.
 
-Estas são propostas internas fundamentadas em capacidades documentadas; as
-fontes não certificam o desenho, os controles ou o desempenho do Primora.
+Os detalhes de implementação são propostas internas fundamentadas em capacidades
+documentadas; as fontes não certificam o desenho, os controles ou o desempenho do Primora.
 As fontes oficiais citadas foram consultadas em 04/11/2026.

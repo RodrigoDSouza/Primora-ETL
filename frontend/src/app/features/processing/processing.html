@@ -1,0 +1,262 @@
+
+<section class="site-container workspace-section validation-workspace">
+  <a class="text-link back-link" routerLink="/importacoes/nova">
+    <span aria-hidden="true">←</span>
+    Nova importação
+  </a>
+
+  <header class="validation-heading">
+    <div>
+      <span class="eyebrow">IMPORTAÇÕES / CARGA</span>
+      <h1>Tratamento dos dados</h1>
+      <p>Confira os registros tratados, as transformações aplicadas e os alertas identificados.</p>
+    </div>
+    @if (execution) {
+      <span class="validation-status">{{ statusLabel }}</span>
+    }
+  </header>
+
+  <ol class="validation-stepper" aria-label="Etapas do fluxo ETL">
+    <li class="validation-step validation-step-complete"><span>1</span><strong>Extração</strong></li>
+    <li class="validation-step validation-step-complete"><span>2</span><strong>Validação</strong></li>
+    <li class="validation-step validation-step-active" aria-current="step"><span>3</span><strong>Carga</strong></li>
+  </ol>
+
+  @if (apiError) {
+    <div class="notice notice-error validation-feedback" role="alert">{{ apiError }}</div>
+  }
+
+  @if (isLoadingExecution) {
+    <div class="panel validation-empty" role="status">Carregando a execução e os registros tratados…</div>
+  } @else if (!execution) {
+    <div class="panel validation-empty">
+      <h2>Nenhuma execução encontrada</h2>
+      <p>O tratamento ainda não está disponível para esta importação.</p>
+      <a class="button button-outline" routerLink="/importacoes/nova">Iniciar nova importação</a>
+    </div>
+  } @else {
+    @if (execution.erro) {
+      <div class="notice notice-error validation-feedback" role="alert">{{ execution.erro.mensagem }}</div>
+    }
+
+    @if (execution.status === 'executando') {
+      <div class="panel validation-running">
+        <div>
+          <strong>Tratamento em andamento</strong>
+          <p>Os resultados serão atualizados quando o processamento terminar.</p>
+        </div>
+        <button type="button" class="button button-outline" (click)="refreshResults()" [disabled]="isLoadingResults">Atualizar</button>
+      </div>
+    }
+
+    @if (canReprocess) {
+      <div class="panel validation-running">
+        <div>
+          <strong>A execução anterior falhou</strong>
+          <p>Uma nova tentativa preservará o histórico desta execução.</p>
+        </div>
+        <button type="button" class="button button-primary" (click)="reprocess()" [disabled]="isProcessing">
+          {{ isProcessing ? 'Reprocessando…' : 'Reprocessar' }}
+        </button>
+      </div>
+    }
+
+    @if (isLoadingLoadSummary) {
+      <div class="load-summary-state" role="status">Carregando o resumo da carga…</div>
+    } @else if (loadSummaryError) {
+      <div class="notice notice-error validation-feedback" role="alert">{{ loadSummaryError }}</div>
+    } @else if (loadSummary) {
+      <section class="load-summary panel" aria-label="Resumo da carga">
+        <div class="load-summary-heading">
+          <div>
+            <span class="eyebrow">VISÃO GERAL DA CARGA</span>
+            <h2>Resultado do tratamento</h2>
+          </div>
+          <span class="validation-status">{{ statusLabel }}</span>
+        </div>
+
+        <div class="load-summary-grid">
+          <article class="load-summary-card">
+            <span>Registros tratados</span>
+            <strong>{{ loadSummary.dados_tratados.total }}</strong>
+            <small>Registros processados pelo ETL</small>
+          </article>
+
+          <article class="load-summary-card">
+            <span>Ocorrências de alertas</span>
+            <strong>{{ loadSummary.alertas.ocorrencias }}</strong>
+            <small>{{ loadSummary.alertas.registros_afetados }} registros afetados</small>
+          </article>
+
+          <article class="load-summary-card load-summary-card-error">
+            <span>Erros</span>
+            <strong>{{ loadSummary.alertas.erros.ocorrencias }}</strong>
+            <small>{{ loadSummary.alertas.erros.registros_afetados }} registros afetados</small>
+          </article>
+
+          <article class="load-summary-card load-summary-card-review">
+            <span>Pendências abertas</span>
+            <strong>{{ loadSummary.pendencias.abertas }}</strong>
+            <small>{{ loadSummary.pendencias.aprovadas }} aprovadas · {{ loadSummary.pendencias.rejeitadas }} rejeitadas</small>
+          </article>
+        </div>
+      </section>
+    }
+
+    <section class="validation-summary panel" aria-label="Resumo da importação">
+      <div class="validation-file-heading">
+        <div>
+          <span class="eyebrow">ARQUIVO PROCESSADO</span>
+          <h2>{{ fileName }}</h2>
+          <p>Execução {{ execution.id }} · Regras {{ execution.versao_regras }}</p>
+        </div>
+        <span class="validation-status">{{ statusLabel }}</span>
+      </div>
+
+      <div class="validation-metrics">
+        <article class="validation-metric">
+          <span>Registros identificados</span>
+          <strong>{{ execution.total_linhas }}</strong>
+          <small>Linhas recebidas para tratamento</small>
+        </article>
+
+        <article class="validation-metric">
+          <span>Colunas obrigatórias</span>
+          <strong>{{ requiredColumnCount }} campos</strong>
+          <small>Estrutura esperada pelo Primora</small>
+        </article>
+
+        <article class="validation-metric validation-metric-attention">
+          <span>Com atenção nesta página</span>
+          <strong>{{ alertRecordsOnCurrentPage }}</strong>
+          <small>{{ results.length }} registros carregados nesta página</small>
+        </article>
+      </div>
+    </section>
+
+    <section class="validation-records panel" aria-labelledby="validation-records-title">
+      <div class="validation-records-heading">
+        <div>
+          <h2 id="validation-records-title">Dados tratados</h2>
+          <p>Consulte os valores originais, as transformações aplicadas e os alertas identificados.</p>
+        </div>
+        <span class="validation-count">{{ resultCount }} registros</span>
+      </div>
+
+      @if (isLoadingResults) {
+        <div class="validation-loading" role="status">Carregando registros…</div>
+      } @else if (records.length === 0) {
+        <div class="validation-empty-inline">
+          <strong>Nenhum registro encontrado</strong>
+          <p>Esta execução ainda não retornou resultados para esta página.</p>
+        </div>
+      } @else {
+        <div class="validation-record-list">
+          @for (record of records; track record.line) {
+            <article class="validation-record" [class.validation-record-attention]="record.hasAttention">
+              <button
+                type="button"
+                class="validation-record-trigger"
+                [attr.aria-expanded]="expandedRecordLine === record.line"
+                [attr.aria-controls]="'validation-detail-' + record.line"
+                (click)="toggleRecord(record.line)"
+              >
+                <span class="validation-record-main">
+                  <span class="eyebrow">REGISTRO {{ record.line }}</span>
+                  <strong>Cliente {{ record.clientId }}</strong>
+                  <small>{{ record.fields.length }} campos · {{ record.changes.length }} alterações automáticas</small>
+                </span>
+
+                <span class="validation-record-state">
+                  @if (record.hasAttention) {
+                    <span class="validation-pill validation-pill-warning">{{ record.attentionCount }} pontos de atenção</span>
+                  } @else {
+                    <span class="validation-pill validation-pill-success">Sem pendências identificadas</span>
+                  }
+                  <span class="validation-chevron" aria-hidden="true">{{ expandedRecordLine === record.line ? '−' : '+' }}</span>
+                </span>
+              </button>
+
+              @if (expandedRecordLine === record.line) {
+                <div class="validation-record-detail" [id]="'validation-detail-' + record.line">
+                  <div class="validation-fields-grid">
+                    @for (field of record.fields; track field.name) {
+                      <article class="validation-field" [class.validation-field-missing]="field.missing" [class.validation-field-issue]="field.issues.length > 0">
+                        <div class="validation-field-heading">
+                          <strong>{{ field.label }}</strong>
+                          @if (field.changed) {
+                            <span class="validation-field-changed">Normalizado</span>
+                          }
+                          @if (field.missing) {
+                            <span class="validation-field-missing-label">Obrigatório ausente</span>
+                          }
+                        </div>
+
+                        <div class="validation-field-values">
+                          <div><small>Original</small><span>{{ field.original }}</span></div>
+                          <div><small>Tratado</small><span>{{ field.treated }}</span></div>
+                        </div>
+
+                        @for (issue of field.issues; track issue.validation.id) {
+                          <div class="validation-field-issue-message" [class.validation-issue-error]="issue.severity === 'erro' || issue.severity === 'error' || issue.severity === 'critico'">
+                            <strong>{{ issue.title }}</strong>
+                            <span>{{ issue.message }}</span>
+                            <code>{{ issue.code }}</code>
+                          </div>
+                        }
+
+                        @if (field.missing && field.issues.length === 0) {
+                          <div class="validation-field-issue-message">
+                            <strong>Dado obrigatório pendente</strong>
+                            <span>Este campo precisa ser conferido antes da etapa Carga.</span>
+                          </div>
+                        }
+                      </article>
+                    }
+                  </div>
+
+                  <details class="validation-audit">
+                    <summary>Ver alterações automáticas auditadas ({{ record.changes.length }})</summary>
+
+                    @if (record.changes.length > 0) {
+                      <div class="table-scroll">
+                        <table class="data-table">
+                          <thead>
+                            <tr>
+                              <th>Campo</th>
+                              <th>Original</th>
+                              <th>Tratado</th>
+                              <th>Regra / versão</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            @for (change of record.changes; track change.field) {
+                              <tr>
+                                <th>{{ change.field }}</th>
+                                <td>{{ change.original }}</td>
+                                <td>{{ change.treated }}</td>
+                                <td><code>{{ change.rule }}</code><small>{{ change.version }}</small></td>
+                              </tr>
+                            }
+                          </tbody>
+                        </table>
+                      </div>
+                    } @else {
+                      <p>Nenhuma alteração automática foi registrada neste registro.</p>
+                    }
+                  </details>
+                </div>
+              }
+            </article>
+          }
+        </div>
+      }
+
+      <nav class="validation-pagination" aria-label="Paginação dos registros">
+        <button type="button" class="button button-outline" (click)="previousPage()" [disabled]="!canLoadPreviousPage">Anterior</button>
+        <span>Página {{ currentPage }} · {{ resultCount }} registros</span>
+        <button type="button" class="button button-outline" (click)="nextPage()" [disabled]="!canLoadNextPage">Próxima</button>
+      </nav>
+    </section>
+  }
+</section>

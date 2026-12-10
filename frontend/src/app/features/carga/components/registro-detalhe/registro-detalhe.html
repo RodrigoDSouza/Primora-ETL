@@ -1,0 +1,215 @@
+<section class="registro-detail" aria-label="Detalhes do registro">
+  @if (isLoading) {
+    <p class="registro-detail-state" role="status">Carregando detalhes do registro…</p>
+  } @else if (errorMessage) {
+    <p class="registro-detail-error" role="alert">{{ errorMessage }}</p>
+  } @else if (detail) {
+    <div class="registro-detail-summary">
+      <span class="eyebrow">DETALHAMENTO DO REGISTRO</span>
+      <p>Abra uma pendência para corrigir o campo ou um alerta para complementar o dado opcionalmente. Campos obrigatórios não podem ser enviados vazios.</p>
+    </div>
+
+    @if (pendingOccurrences.length > 0) {
+      <section class="registro-occurrences" aria-labelledby="registro-pending-title">
+        <h3 id="registro-pending-title">Pendências que precisam de correção ({{ pendingOccurrences.length }})</h3>
+        @for (occurrence of pendingOccurrences; track occurrenceKey(occurrence)) {
+          <article class="registro-occurrence">
+            <button type="button" class="registro-occurrence-trigger"
+              [attr.aria-expanded]="isOccurrenceExpanded(occurrence)"
+              (click)="toggleOccurrence(occurrence)">
+              <span class="registro-occurrence-title">
+                <strong>{{ occurrence.campo }}</strong>
+                <small>{{ occurrence.mensagem }}</small>
+                <small class="registro-occurrence-code">{{ occurrence.codigo }} · {{ occurrence.origem }}</small>
+              </span>
+              <span class="registro-occurrence-side">
+                <span class="registro-occurrence-pending">Pendente</span>
+                <span class="registro-occurrence-chevron" aria-hidden="true">
+                  {{ isOccurrenceExpanded(occurrence) ? '−' : '+' }}
+                </span>
+              </span>
+            </button>
+
+            @if (isOccurrenceExpanded(occurrence)) {
+              <div class="registro-occurrence-editor">
+                <div class="registro-current-value">
+                  <span>Valor efetivo atual</span>
+                  <strong>{{ detail.valores_efetivos[occurrence.campo] ?? '—' }}</strong>
+                </div>
+                @if (occurrence.codigo === 'CNPJ_AUSENTE') {
+                  <p class="registro-cnpj-guidance">
+                    O CNPJ é obrigatório para este cadastro. Informe o número completo antes de salvar a correção.
+                  </p>
+                }
+                @if (occurrence.codigo === 'CNPJ_EXCEDE_LIMITE') {
+                  <p class="registro-cnpj-guidance">
+                    O valor ultrapassa o limite de 14 posições. Confira o número na fonte cadastral e informe novamente, sem abreviar ou acrescentar caracteres.
+                  </p>
+                }
+                @if (occurrence.codigo === 'CNPJ_VERIFICADOR_INVALIDO') {
+                  <p class="registro-cnpj-guidance">
+                    Este CNPJ tem 14 posições, mas os dígitos verificadores não correspondem à base informada.
+                    Informe o número correto conforme a fonte cadastral. O sistema não inventa nem ajusta os dígitos automaticamente.
+                  </p>
+                }
+                @if (isEditable(occurrence)) {
+                  <label class="registro-input-label" [for]="'correcao-' + occurrence.campo">
+                    Novo valor para {{ occurrence.campo }}
+                  </label>
+                  <input class="registro-correction-input" type="text"
+                    [id]="'correcao-' + occurrence.campo"
+                    [value]="draftValues[occurrence.campo] ?? ''"
+                    (input)="setDraftValue(occurrence.campo, $any($event.target).value)"
+                    [disabled]="savingOccurrenceKey !== null"
+                    required
+                    autocomplete="off" />
+                  <small class="registro-optional-note">Para salvar, informe um valor. Não é permitido enviar o campo vazio.</small>
+                  <div class="registro-editor-actions">
+                    <button type="button" class="registro-save-button"
+                      (click)="saveOccurrence(occurrence)"
+                      [disabled]="savingOccurrenceKey !== null">
+                      {{ savingOccurrenceKey === occurrenceKey(occurrence) ? savingLabel(occurrence) : actionLabel(occurrence) }}
+                    </button>
+                  </div>
+                } @else {
+                  <p class="registro-not-editable">
+                    Esta ocorrência não corresponde a um campo editável pela correção direta. Consulte os dados e as regras de origem.
+                  </p>
+                }
+              </div>
+            }
+          </article>
+        }
+      </section>
+    } @else {
+      <p class="registro-no-occurrences">Nenhuma pendência que impeça a resolução foi retornada.</p>
+    }
+
+    @if (alertOccurrences.length > 0) {
+      <section class="registro-alerts" aria-labelledby="registro-alerts-title">
+        <h3 id="registro-alerts-title">Alertas informativos ({{ alertOccurrences.length }})</h3>
+        <p class="registro-alerts-hint">Os alertas não impedem a resolução. Se desejar, você pode complementar ou corrigir um campo disponível.</p>
+        @for (occurrence of alertOccurrences; track occurrenceKey(occurrence)) {
+          <article class="registro-alert" [class.registro-alert-expanded]="isOccurrenceExpanded(occurrence)">
+            <button type="button" class="registro-alert-trigger"
+              [attr.aria-expanded]="isOccurrenceExpanded(occurrence)"
+              (click)="toggleOccurrence(occurrence)">
+              <span class="registro-alert-title">
+                <strong>{{ occurrence.campo }}</strong>
+                <small>{{ occurrence.mensagem }}</small>
+                <small class="registro-alert-code">{{ occurrence.codigo }} · {{ occurrence.origem }}</small>
+              </span>
+              <span class="registro-alert-side">
+                <span>Informativo</span>
+                <span class="registro-alert-chevron" aria-hidden="true">
+                  {{ isOccurrenceExpanded(occurrence) ? '−' : '+' }}
+                </span>
+              </span>
+            </button>
+            @if (isOccurrenceExpanded(occurrence)) {
+              <div class="registro-alert-editor">
+                <div class="registro-current-value">
+                  <span>Valor efetivo atual</span>
+                  <strong>{{ detail.valores_efetivos[occurrence.campo] ?? 'Não informado' }}</strong>
+                </div>
+                @if (isEditable(occurrence)) {
+                  <label class="registro-input-label" [for]="'correcao-alerta-' + occurrence.campo">
+                    Valor opcional para {{ occurrence.campo }}
+                  </label>
+                  <input class="registro-correction-input" type="text"
+                    [id]="'correcao-alerta-' + occurrence.campo"
+                    [value]="draftValues[occurrence.campo] ?? ''"
+                    (input)="setDraftValue(occurrence.campo, $any($event.target).value)"
+                    [disabled]="savingOccurrenceKey !== null"
+                    required
+                    autocomplete="off" />
+                  <small class="registro-optional-note">Se decidir salvar uma alteração, informe um valor. Você também pode deixar o alerta sem alteração.</small>
+                  <div class="registro-editor-actions">
+                    <button type="button" class="registro-save-button"
+                      (click)="saveOccurrence(occurrence)"
+                      [disabled]="savingOccurrenceKey !== null">
+                      {{ savingOccurrenceKey === occurrenceKey(occurrence) ? savingLabel(occurrence) : actionLabel(occurrence) }}
+                    </button>
+                  </div>
+                  <small class="registro-optional-note">Você pode deixar este alerta sem alteração. Ele não bloqueia a resolução do registro.</small>
+                } @else {
+                  <p class="registro-not-editable">
+                    Este alerta é apenas informativo e não corresponde a um campo editável pela correção direta.
+                  </p>
+                }
+              </div>
+            }
+          </article>
+        }
+      </section>
+    }
+
+    @if (actionMessage) {
+      <p class="registro-action-message" role="status">{{ actionMessage }}</p>
+    }
+    @if (actionError) {
+      <p class="registro-action-error" role="alert">{{ actionError }}</p>
+    }
+    @if (pendingRevisionId) {
+      <div class="registro-retry-row">
+        <button type="button" class="registro-save-button"
+          (click)="retryRevalidation()" [disabled]="savingOccurrenceKey !== null">
+          {{ savingOccurrenceKey === 'revalidation' ? 'Revalidando…' : 'Tentar revalidação novamente' }}
+        </button>
+      </div>
+    }
+
+    <div class="registro-snapshots">
+      <section class="registro-snapshot">
+        <h3>Original</h3>
+        <p>Dados recebidos no arquivo.</p>
+        @for (field of originalFields; track field.campo) {
+          <div class="registro-field">
+            <span>{{ field.campo }}</span>
+            <strong>{{ field.valor }}</strong>
+          </div>
+        }
+      </section>
+
+      <section class="registro-snapshot">
+        <h3>Tratado</h3>
+        <p>Resultado automático do ETL.</p>
+        @for (field of treatedFields; track field.campo) {
+          <div class="registro-field">
+            <span>{{ field.campo }}</span>
+            <strong>{{ field.valor }}</strong>
+          </div>
+        }
+      </section>
+
+      <section class="registro-snapshot registro-snapshot-effective">
+        <h3>Efetivo</h3>
+        <p>Valores vigentes para este registro.</p>
+        @for (field of effectiveFields; track field.campo) {
+          <div class="registro-field">
+            <span>{{ field.campo }}</span>
+            <strong>{{ field.valor }}</strong>
+          </div>
+        }
+      </section>
+    </div>
+
+    @if (detail.historico.length > 0) {
+      <section class="registro-history">
+        <h3>Histórico de correções</h3>
+        @for (revision of detail.historico; track revision.id) {
+          <article>
+            <div>
+              <strong>Versão {{ revision.versao }}</strong>
+              <span>{{ revision.situacao }}</span>
+            </div>
+            <small>{{ revision.criado_em | date:'dd/MM/yyyy HH:mm' }}</small>
+            <p>Campos alterados: {{ revision.campos_alterados.join(', ') }}</p>
+          </article>
+        }
+      </section>
+    }
+  } @else {
+    <p class="registro-detail-state">Não há detalhes disponíveis para este registro.</p>
+  }
+</section>

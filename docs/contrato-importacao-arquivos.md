@@ -1,5 +1,7 @@
 # Contrato de importação de arquivos — Primora ETL
 
+> **Consolidação documental — 04/11/2026, sem mudança contratual.** As pendências de enriquecimento/auditoria no corpo v1.4 devem ser lidas por etapa: o CEP controlado já está descrito na [Etapa 3A](implementacao-etapa-3a.md), e a [auditoria detalhada](auditoria-detalhada.md) registra a evolução posterior. IBGE, revisão humana e dashboard completo seguem planejados. A transição DRF/Angular da [Etapa 4A](etapa-4a/README.md) e da [ADR-017](decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017) preserva este contrato; não comprova uma API REST implementada.
+
 **Versão:** 1.4 | **Data:** 03/11/2026
 
 **Estado:** importação bruta (Etapa 1), tratamento local, validação matemática e
@@ -364,3 +366,8 @@ futuros permanecem no [plano de testes](plano-de-testes.md).
 - Aprovar catálogo de equivalências de bairros e vendedores.
 - Implementar enriquecimento externo, revisão humana, dashboard completo e exportação.
 - Planejar filas e hospedagem Render/Supabase em etapas próprias.
+
+
+### Política de severidade do CNPJ — regras 2.0.2
+
+Um CNPJ com estrutura válida e dígito verificador incompatível recebe `CNPJ_VERIFICADOR_INVALIDO` como alerta não bloqueante. O valor tratado permanece preservado, sem correção automática. Essa classificação permite que o registro siga como resolvido com alertas quando não houver outros bloqueios. Sequências repetidas e estruturas inválidas não são abrangidas por essa exceção.

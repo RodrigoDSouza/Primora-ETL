@@ -1,5 +1,7 @@
 # Registro de implementação — Etapa 3D
 
+> **Registro histórico — primeira entrega de 04/11/2026.** Resultados e situação da migration abaixo pertencem àquela entrega; a evolução posterior está indicada a seguir. A [Etapa 4A](etapa-4a/README.md) e a [ADR-017](decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017) definem a transição DRF/Angular planejada, preservando os mecanismos de auditoria aqui entregues.
+
 **Data:** 04/11/2026 · **Escopo:** auditoria de operações, seus solicitantes e origem.
 
 **Evolução posterior nesta branch:** o [Histórico de Auditoria detalhado](auditoria-detalhada.md)

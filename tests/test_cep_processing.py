@@ -494,7 +494,7 @@ def test_local_snapshot_and_external_cache_remain_isolated_across_reprocessing(
     assert factory.viacep.query.call_count == 2
     assert ConsultaCEP.objects.count() == 2
     local.refresh_from_db()
-    assert local.versao_regras == "2.0.1"
+    assert local.versao_regras == "2.0.3"
     assert local.metricas == old_metrics
     assert list(local.clientes_tratados.values()) == old_client
     assert list(local.validacoes.values()) == old_issues
@@ -516,7 +516,7 @@ def test_local_execution_stays_offline_even_with_global_permission(
     factory = Mock(side_effect=AssertionError("External lookup must not be constructed."))
     monkeypatch.setattr(processing, "CepLookup", factory)
     execution = process_import(arquivo_id=arquivo.pk, user=user)
-    assert execution.versao_regras == "2.0.1"
+    assert execution.versao_regras == "2.0.3"
     assert execution.clientes_tratados.get().status_cep == "formato_valido_nao_consultado"
     assert not execution.consultas_cep.exists()
     assert "cep" not in execution.metricas

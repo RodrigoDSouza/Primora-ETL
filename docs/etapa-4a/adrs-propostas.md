@@ -1,11 +1,18 @@
 # ADRs propostas para a evolução arquitetural
 
-**Data:** 04/11/2026. **Estado de todas as ADRs abaixo:** proposta para revisão.
+**Data:** 04/11/2026. **Estado de origem dos registros abaixo:** propostas para revisão.
 Os identificadores `4A-*` evitam renumerar ou sobrescrever as
 [ADRs históricas](../decisoes-tecnicas.md). Nenhuma destas propostas altera código
 ou registra aceitação pelo professor/equipe. O formato de contexto, decisão,
 alternativas e consequências se baseia em
 [Documenting Architecture Decisions](estudo-e-referencias.md#ar-02).
+
+**Consolidação:** a [ADR-017 central](../decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017)
+registra a direção DRF + Angular definida pelo usuário e a substituição parcial
+da ADR-013. Os registros `4A-*` preservam o estudo de alternativas e os critérios
+detalhados; não são novas ADRs concorrentes nem aprovação automática de cada
+endpoint, versão, provedor ou procedimento proposto. A implementação continua
+pendente e os critérios permanecem sujeitos à revisão da equipe.
 
 ## 4A-01 — Monólito modular com identidade de persistência preservada
 
@@ -52,8 +59,10 @@ existentes já atendem importação, processamento e auditoria.
 
 **Decisão proposta:** implementar uma fatia Angular em `/app/` sobre contratos
 aprovados; manter rotas Django durante a paridade. A diretriz histórica ADR-013
-será conciliada na revisão, sem apagar seu conteúdo. Nesta etapa não instalar
-Angular, Node ou DRF.
+foi parcialmente substituída pela
+[ADR-017](../decisoes-tecnicas.md#adoção-incremental-de-drf-e-angular--adr-017),
+sem apagar seu conteúdo ou alterar as regras no backend. Nesta revisão documental
+não instalar Angular, Node ou DRF.
 
 **Alternativas:** substituir todas as telas de uma vez; manter somente Templates.
 

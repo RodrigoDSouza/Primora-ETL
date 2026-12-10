@@ -1,0 +1,343 @@
+:host {
+  display: block;
+  color: #102033;
+}
+
+.validation-workspace {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding-top: 32px;
+  padding-bottom: 56px;
+}
+
+.validation-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  margin-bottom: 28px;
+
+  h1 {
+    margin: 8px 0 4px;
+    font-size: clamp(1.7rem, 3vw, 2.2rem);
+    font-weight: 700;
+    letter-spacing: -0.04em;
+  }
+
+  p { margin: 0; color: #64748b; font-size: 0.95rem; }
+}
+
+.eyebrow {
+  color: #087f70;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.back-link {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 20px;
+  color: #087f70;
+  text-decoration: none;
+  font-size: 0.85rem;
+}
+
+.validation-stepper {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding: 0 0 24px;
+  margin: 0 0 24px;
+  border-bottom: 1px solid #d7e2e3;
+  list-style: none;
+
+  li { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; }
+  span {
+    display: grid; width: 27px; height: 27px; place-items: center;
+    border-radius: 50%; background: #e7eeee; color: #64748b; font-weight: 700;
+  }
+}
+
+.validation-step-complete span,
+.validation-step-active span { background: #087f70; color: white; }
+
+.panel {
+  padding: 22px;
+  border: 1px solid #d7e2e3;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.validation-summary { margin-bottom: 28px; background: #f3f8f8; }
+
+.validation-file-heading,
+.validation-records-heading,
+.validation-running {
+  display: flex; justify-content: space-between; align-items: center; gap: 20px;
+}
+
+.validation-file-heading {
+  padding-bottom: 20px; border-bottom: 1px solid #d7e2e3;
+  h2 { margin: 6px 0; font-size: 1rem; }
+  p { margin: 0; color: #64748b; font-size: 0.8rem; }
+}
+
+.validation-status,
+.validation-count {
+  display: inline-flex; align-items: center; padding: 6px 12px;
+  border-radius: 20px; background: #fff0d8; color: #a85b00;
+  font-size: 0.75rem; font-weight: 600;
+}
+
+.validation-metrics {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px; padding-top: 20px;
+}
+
+.validation-metric {
+  display: flex; flex-direction: column; gap: 6px;
+  span { color: #64748b; font-size: 0.85rem; }
+  strong { font-size: 1.8rem; font-weight: 700; }
+  small { color: #94a3b8; font-size: 0.75rem; }
+}
+
+.validation-metric-attention strong { color: #c76b00; }
+
+.validation-records { padding: 22px; }
+.validation-records-heading {
+  margin-bottom: 20px;
+  h2 { margin: 0; font-size: 1.15rem; }
+  p { margin: 6px 0 0; color: #64748b; font-size: 0.85rem; }
+}
+
+.validation-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 4px;
+  margin-bottom: 20px;
+  border-radius: 10px;
+  background: #edf3f3;
+}
+
+.validation-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 1 auto;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #334155;
+  cursor: pointer;
+  font-size: 0.85rem;
+  transition: background 160ms ease;
+}
+.validation-tab-active { background: white; color: #087f70; box-shadow: 0 1px 4px #10203312; }
+
+.validation-record-list { display: flex; flex-direction: column; gap: 10px; }
+.validation-record {
+  overflow: hidden; border: 1px solid #d7e2e3; border-radius: 11px;
+  background: #fff; transition: border-color 160ms ease;
+  &:hover { border-color: #9dbdb8; }
+}
+.validation-record-attention { border-left: 3px solid #d78a24; }
+.validation-record-trigger {
+  display: flex; width: 100%; justify-content: space-between; align-items: center;
+  gap: 16px; padding: 16px; border: 0; background: transparent;
+  color: inherit; text-align: left; cursor: pointer;
+}
+.validation-record-main,
+.validation-record-state { display: flex; align-items: center; gap: 10px; }
+.validation-record-main {
+  flex-direction: column; align-items: flex-start;
+  strong { font-size: 0.9rem; }
+  small { color: #64748b; font-size: 0.75rem; }
+}
+.validation-pill { padding: 5px 9px; border-radius: 20px; font-size: 0.7rem; font-weight: 600; }
+.validation-pill-warning { background: #fff0d8; color: #a85b00; }
+.validation-pill-success { background: #dff2e9; color: #087f55; }
+.validation-chevron { color: #64748b; font-size: 1.2rem; }
+
+.validation-record-detail {
+  padding: 18px; border-top: 1px solid #d7e2e3; background: #f8fbfb;
+}
+.validation-fields-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.validation-field { padding: 14px; border: 1px solid #d7e2e3; border-radius: 9px; background: #fff; }
+.validation-field-heading,
+.validation-field-values { display: flex; justify-content: space-between; gap: 12px; }
+.validation-field-heading strong { font-size: 0.85rem; }
+.validation-field-values {
+  margin-top: 14px;
+  > div { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  small { color: #64748b; font-size: 0.7rem; }
+  span { overflow-wrap: anywhere; font-size: 0.8rem; }
+}
+.validation-field-changed,
+.validation-field-missing-label { font-size: 0.7rem; font-weight: 600; }
+.validation-field-changed { color: #087f70; }
+.validation-field-missing-label { color: #c76b00; }
+.validation-field-issue-message {
+  display: flex; flex-direction: column; gap: 5px; margin-top: 12px;
+  padding: 10px; border-radius: 7px; background: #fff4df; color: #8a5200; font-size: 0.78rem;
+  code { font-size: 0.7rem; }
+}
+.validation-issue-error { background: #fff0ef; color: #b42318; }
+.validation-audit {
+  margin-top: 18px; font-size: 0.85rem;
+  summary { cursor: pointer; font-weight: 600; }
+}
+.table-scroll { overflow-x: auto; margin-top: 12px; }
+.validation-empty,
+.validation-empty-inline,
+.validation-loading { padding: 28px; color: #64748b; text-align: center; }
+.validation-running {
+  margin-bottom: 18px;
+  p { margin: 6px 0 0; color: #64748b; font-size: 0.85rem; }
+}
+.validation-feedback { margin-bottom: 18px; }
+.validation-pagination {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  padding-top: 22px; margin-top: 20px; border-top: 1px solid #d7e2e3;
+  span { color: #64748b; font-size: 0.8rem; }
+}
+
+/* Resumo real retornado pelo endpoint de Carga */
+.load-summary { margin-bottom: 24px; background: #f7faf9; }
+.load-summary-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.load-summary-heading h2 { margin: 6px 0 0; font-size: 1.1rem; }
+.load-summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 20px; }
+.load-summary-card {
+  display: flex; flex-direction: column; gap: 7px; min-width: 0;
+  padding: 16px; border: 1px solid #dce7e4; border-radius: 10px; background: #fff;
+  span { color: #64748b; font-size: 0.78rem; }
+  strong { color: #102f2a; font-size: 1.8rem; line-height: 1.1; }
+  small { color: #7b8b8a; font-size: 0.72rem; }
+}
+.load-summary-card-error strong { color: #b42318; }
+.load-summary-card-review strong { color: #a85b00; }
+.load-summary-state { padding: 18px; margin-bottom: 20px; color: #64748b; text-align: center; }
+
+@media (max-width: 850px) {
+  .load-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .validation-workspace { padding-top: 20px; }
+  .validation-heading,
+  .validation-file-heading,
+  .validation-records-heading { align-items: flex-start; flex-direction: column; }
+  .validation-stepper {
+    gap: 12px; justify-content: space-between;
+    li { gap: 6px; font-size: 0.75rem; }
+  }
+  .validation-metrics,
+  .validation-fields-grid,
+  .load-summary-grid { grid-template-columns: 1fr; }
+  .validation-record-trigger { align-items: flex-start; }
+  .validation-record-state { align-items: flex-end; flex-direction: column; }
+  .validation-pagination { flex-wrap: wrap; }
+  .load-summary-heading { align-items: flex-start; flex-direction: column; }
+}
+
+
+.validation-tab span {
+  display: inline-grid;
+  min-width: 22px;
+  height: 22px;
+  place-items: center;
+  padding: 0 6px;
+  border-radius: 12px;
+  background: #e1eae8;
+  color: #385b55;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.validation-tab-active span {
+  background: #d9eee8;
+  color: #087f70;
+}
+.record-review-items {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 20px;
+  padding: 16px;
+  border: 1px solid #cbded8;
+  border-radius: 10px;
+  background: #f2f8f6;
+}
+.record-review-heading,
+.record-review-item-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.record-review-heading > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.record-review-heading strong { font-size: 0.9rem; }
+.record-review-heading span,
+.record-review-decision small { color: #64748b; font-size: 0.75rem; }
+.record-review-item {
+  padding: 14px;
+  border: 1px solid #d7e2e3;
+  border-radius: 8px;
+  background: white;
+}
+.record-review-item-heading strong { font-size: 0.82rem; }
+.review-status {
+  flex: 0 0 auto;
+  padding: 4px 9px;
+  border-radius: 20px;
+  background: #e8edf0;
+  color: #475569;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+.review-status-open {
+  background: #fff0d8;
+  color: #a85b00;
+}
+.record-review-values {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.record-review-values > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 7px;
+  background: #f7faf9;
+}
+.record-review-values small { color: #64748b; font-size: 0.7rem; }
+.record-review-values span { overflow-wrap: anywhere; font-size: 0.82rem; }
+.record-review-decision {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 12px;
+  padding: 10px;
+  border-left: 3px solid #087f70;
+  background: #f1f8f5;
+  font-size: 0.8rem;
+}
+@media (max-width: 700px) {
+  .record-review-heading,
+  .record-review-item-heading { align-items: flex-start; flex-direction: column; }
+  .record-review-values { grid-template-columns: 1fr; }
+}
