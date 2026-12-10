@@ -17,13 +17,13 @@ from django.db import transaction
 from django.db.models import Q
 
 from apps.etl.models import (
+    AvaliacaoRegistro,
     ClienteTratado,
     DecisaoRevisao,
     ExecucaoETL,
     PendenciaRevisao,
     ResultadoValidacao,
     RevisaoRegistro,
-    AvaliacaoRegistro,
 )
 
 from . import cep_enrichment, normalization, review
