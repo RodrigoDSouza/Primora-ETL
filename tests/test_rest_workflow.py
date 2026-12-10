@@ -6,9 +6,9 @@ from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
-from django.urls import reverse
 from django.conf import settings as django_settings
 from django.contrib.sessions.models import Session
+from django.urls import reverse
 
 from apps.etl.models import (
     ArquivoImportado,

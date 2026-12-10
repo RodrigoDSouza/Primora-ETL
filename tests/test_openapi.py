@@ -23,7 +23,6 @@ from rest_framework.renderers import JSONRenderer
 from apps.api.serializers.execucoes import ExecucaoSerializer
 from apps.api.serializers.gold import GoldFilterSerializer
 from apps.api.serializers.processamento import AlteracaoSerializer, RegistroResultadoSerializer
-from apps.api.serializers.revisao import PendenciaFilterSerializer
 from apps.api.urls import urlpatterns
 from apps.api.views.auditoria import AuditApiFilterForm
 from apps.etl.models import ClienteTratado, EventoAuditoria, ExecucaoETL

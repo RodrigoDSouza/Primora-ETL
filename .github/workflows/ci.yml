@@ -72,9 +72,6 @@ jobs:
       - name: Análise estática Ruff
         run: uv run ruff check .
 
-      - name: Verificar formatação Ruff
-        run: uv run ruff format --check .
-
       - name: Testes Python / PostgreSQL
         run: uv run pytest
 

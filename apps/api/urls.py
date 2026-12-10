@@ -1,5 +1,11 @@
 from django.urls import path
 
+from apps.api.views.auditoria import (
+    AuditEventDetailView,
+    AuditEventListView,
+    AuditExecutionListView,
+)
+from apps.api.views.auth import CsrfView, LoginView, LogoutView, MeView
 from apps.api.views.carga import ExecucaoCargaResumoView
 from apps.api.views.carga_direta import (
     ExecucaoCargaDiretaRevalidarView,
@@ -7,20 +13,14 @@ from apps.api.views.carga_direta import (
     ExecucaoRegistrosCargaDiretaView,
     RegistroCargaDiretaCorrecaoView,
 )
-from apps.api.views.auditoria import (
-    AuditEventDetailView,
-    AuditEventListView,
-    AuditExecutionListView,
-)
-from apps.api.views.auth import CsrfView, LoginView, LogoutView, MeView
 from apps.api.views.execucoes import ExecucaoDetailView, ExecucaoListView
 from apps.api.views.gold import ExecucaoExportView, ExecucaoGoldView
 from apps.api.views.health import HealthView
 from apps.api.views.importacao_claim import ImportacaoVincularTemporariaView
 from apps.api.views.importacao_commands import (
     ImportacaoConfirmarView,
-    ImportacaoPrevalidarView,
     ImportacaoPrevalidarTemporariaView,
+    ImportacaoPrevalidarView,
     ImportacaoPreviewTemporariaView,
     ImportacaoPreviewView,
     ImportacaoUploadTemporarioView,

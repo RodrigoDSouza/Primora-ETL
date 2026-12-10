@@ -26,8 +26,8 @@ from apps.etl.services.audit import AuditContext, record_event
 from apps.etl.services.imports import confirm_import, receive_upload
 from apps.etl.services.processing import process_import
 
-from . import test_processing as processing_fixtures
 from . import test_gold as gold_fixtures
+from . import test_processing as processing_fixtures
 
 imported_factory = processing_fixtures.imported_factory
 treatment_row = processing_fixtures.treatment_row

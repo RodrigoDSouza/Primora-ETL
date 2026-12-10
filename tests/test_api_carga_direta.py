@@ -5,9 +5,9 @@ import json
 import pytest
 from django.urls import reverse
 
-from apps.etl.models import RevisaoRegistro, ResultadoValidacao
-from apps.etl.services.processing import process_import
+from apps.etl.models import ResultadoValidacao, RevisaoRegistro
 from apps.etl.services.direct_corrections import registrar_correcao_direta
+from apps.etl.services.processing import process_import
 
 from . import test_processing as processing_fixtures
 
