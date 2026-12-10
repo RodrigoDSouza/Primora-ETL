@@ -177,6 +177,7 @@ Com o ambiente de teste e PostgreSQL disponíveis:
 uv run python manage.py check
 uv run python manage.py makemigrations --check --dry-run
 uv run ruff check .
+uv run ruff format --check .
 uv run pytest
 
 # Na pasta frontend
@@ -236,6 +237,7 @@ Capturas da aplicação Angular em execução local com Django e PostgreSQL, usa
 
 | Tema | Referência |
 | --- | --- |
+| Portfólio e roteiro de apresentação | [Apresentação profissional](docs/apresentacao-profissional.md) |
 | Fluxo Angular, Extração/Validação/Carga | [Contrato do frontend](docs/contrato-fluxo-etl-frontend.md) |
 | Importação e formatos | [Contrato de importação](docs/contrato-importacao-arquivos.md) |
 | Regras de CEP e bairro | [Tratamento de CEP e bairro](docs/etl-transformacao-cep-bairro.md) |
