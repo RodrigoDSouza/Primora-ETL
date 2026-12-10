@@ -4,8 +4,6 @@ from uuid import UUID
 
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.utils.decorators import method_decorator
-from django.views.decorators.cache import never_cache
 
 from django.db.models import (
     Case,
@@ -21,6 +19,8 @@ from django.db.models import (
     When,
 )
 from django.shortcuts import get_object_or_404
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -29,6 +29,13 @@ from rest_framework.views import APIView
 from apps.api.pagination import ApiPagination
 from apps.api.parsers import StrictJSONParser
 from apps.api.permissions import IsResourceOwner
+from apps.api.serializers.carga_direta import (
+    CorrecaoDiretaInputSerializer,
+    DetalheRegistroCargaDiretaSerializer,
+    RegistroCargaDiretaSerializer,
+    RevalidacaoDiretaInputSerializer,
+    RevisaoDiretaCriadaSerializer,
+)
 from apps.etl.models import (
     AvaliacaoRegistro,
     ClienteTratado,
@@ -38,13 +45,6 @@ from apps.etl.models import (
 )
 
 from .base import OwnedReadOnlyMixin
-from apps.api.serializers.carga_direta import (
-    CorrecaoDiretaInputSerializer,
-    DetalheRegistroCargaDiretaSerializer,
-    RegistroCargaDiretaSerializer,
-    RevalidacaoDiretaInputSerializer,
-    RevisaoDiretaCriadaSerializer,
-)
 
 
 class CargaDiretaPagination(ApiPagination):
