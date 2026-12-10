@@ -33,8 +33,7 @@ def _json_value(value):
 
 def _snapshot(cliente):
     values = {
-        field: _json_value(getattr(cliente, field))
-        for field in (*SNAPSHOT_FIELDS, *SYSTEM_FIELDS)
+        field: _json_value(getattr(cliente, field)) for field in (*SNAPSHOT_FIELDS, *SYSTEM_FIELDS)
     }
     return values
 
@@ -47,14 +46,16 @@ def _validate_patch(values):
     cleaned = {}
     for field, value in values.items():
         if value is None:
-            raise ValidationError({
-                field: "O campo não pode ser enviado vazio. Informe um valor antes de salvar."
-            })
+            raise ValidationError(
+                {field: "O campo não pode ser enviado vazio. Informe um valor antes de salvar."}
+            )
         if not isinstance(value, str):
             raise ValidationError({field: "O valor precisa ser texto."})
         if isinstance(value, str):
             if not value.strip():
-                raise ValidationError({field: "O campo não pode ser enviado vazio. Informe um valor antes de salvar."})
+                raise ValidationError(
+                    {field: "O campo não pode ser enviado vazio. Informe um valor antes de salvar."}
+                )
             if len(value) > 10000:
                 raise ValidationError({field: "O valor excede 10000 caracteres."})
             try:
@@ -98,9 +99,7 @@ def registrar_correcao_direta(*, cliente_id, user, valores):
 
     patch = _validate_patch(valores)
     latest = (
-        RevisaoRegistro.objects.filter(cliente=cliente)
-        .order_by("-versao", "-criado_em")
-        .first()
+        RevisaoRegistro.objects.filter(cliente=cliente).order_by("-versao", "-criado_em").first()
     )
     current = latest.valores_efetivos if latest else _snapshot(cliente)
     updated = {**current, **patch}

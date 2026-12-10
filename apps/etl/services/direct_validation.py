@@ -110,23 +110,22 @@ def revalidar_lote_correcao_direta(*, execucao_id, user, revisao_id):
 
     latest_revisions = {}
     revisions = list(
-        RevisaoRegistro.objects.filter(execucao=execution, cliente__in=clients)
-        .order_by("cliente_id", "-versao", "-criado_em")
+        RevisaoRegistro.objects.filter(execucao=execution, cliente__in=clients).order_by(
+            "cliente_id", "-versao", "-criado_em"
+        )
     )
     for revision in revisions:
         latest_revisions.setdefault(revision.cliente_id, revision)
 
     if latest_revisions.get(requested_revision.cliente_id) != requested_revision:
-        raise ValidationError("A revisão não é mais a versão efetiva. Atualize os dados antes de validar.")
+        raise ValidationError(
+            "A revisão não é mais a versão efetiva. Atualize os dados antes de validar."
+        )
 
     effective_values = []
     for client in clients:
         latest = latest_revisions.get(client.pk)
-        values = (
-            copy.deepcopy(latest.valores_efetivos)
-            if latest is not None
-            else _snapshot(client)
-        )
+        values = copy.deepcopy(latest.valores_efetivos) if latest is not None else _snapshot(client)
         effective_values.append(values)
 
     rows = normalization.normalize_records(effective_values)
@@ -215,9 +214,7 @@ def revalidar_lote_correcao_direta(*, execucao_id, user, revisao_id):
                 execucao=execution,
                 cliente=client,
                 revisao=latest_revisions.get(client.pk),
-                valores_efetivos={
-                    key: _json_value(value) for key, value in effective.items()
-                },
+                valores_efetivos={key: _json_value(value) for key, value in effective.items()},
                 ocorrencias=issues,
                 situacao=situation,
                 versao_regras=normalization.RULE_VERSION,
@@ -229,7 +226,9 @@ def revalidar_lote_correcao_direta(*, execucao_id, user, revisao_id):
         "lote_id": str(batch_id),
         "execucao_id": str(execution.pk),
         "total_registros": len(assessments),
-        "pendentes": sum(item.situacao == AvaliacaoRegistro.Situacao.PENDENTE for item in assessments),
+        "pendentes": sum(
+            item.situacao == AvaliacaoRegistro.Situacao.PENDENTE for item in assessments
+        ),
         "resolvidos": sum(
             item.situacao
             in {

@@ -207,7 +207,6 @@ def test_rejected_manual_correction_does_not_resolve_missing_value(gold_factory,
     assert not record["elegivel"] and "CNPJ_AUSENTE" in codes(record)
 
 
-
 def test_invalid_cnpj_check_digit_is_non_blocking_but_remains_visible_in_gold(
     gold_factory, gold_row, user
 ):
@@ -662,12 +661,8 @@ def test_approval_requires_compatible_postal_evidence(pending_factory, user, cor
     assert {"GOLD_DECISAO_INAPLICAVEL", "GOLD_EVIDENCIA_POSTAL_INVALIDA"} <= codes(record)
 
 
-
-
 def correct_and_validate(execution, client, user, values):
-    revision = registrar_correcao_direta(
-        cliente_id=client.pk, user=user, valores=values
-    )
+    revision = registrar_correcao_direta(cliente_id=client.pk, user=user, valores=values)
     result = revalidar_lote_correcao_direta(
         execucao_id=execution.pk, user=user, revisao_id=revision.pk
     )
@@ -697,9 +692,7 @@ def test_gold_consolidates_historical_overlong_cnpj_structure_issue(gold_factory
     assert record["valores_efetivos"]["cnpj"] is None
 
 
-def test_gold_uses_revalidated_direct_values_without_mutating_etl_snapshot(
-    gold_factory, user
-):
+def test_gold_uses_revalidated_direct_values_without_mutating_etl_snapshot(gold_factory, user):
     execution = gold_factory()
     client = execution.clientes_tratados.get()
     snapshot_email = client.email
@@ -711,9 +704,7 @@ def test_gold_uses_revalidated_direct_values_without_mutating_etl_snapshot(
     record = projection["registros"][0]
 
     client.refresh_from_db()
-    assessment = AvaliacaoRegistro.objects.get(
-        lote_id=validation["lote_id"], cliente=client
-    )
+    assessment = AvaliacaoRegistro.objects.get(lote_id=validation["lote_id"], cliente=client)
     assert assessment.revisao_id == revision.pk
     assert record["valores_snapshot"]["email"] == snapshot_email
     assert record["valores_efetivos"]["email"] == "revisado@example.com"
@@ -737,9 +728,7 @@ def test_gold_refuses_direct_correction_without_matching_assessment(gold_factory
 def test_gold_refuses_assessment_for_older_direct_revision(gold_factory, user):
     execution = gold_factory()
     client = execution.clientes_tratados.get()
-    first, _ = correct_and_validate(
-        execution, client, user, {"email": "primeiro@example.com"}
-    )
+    first, _ = correct_and_validate(execution, client, user, {"email": "primeiro@example.com"})
     registrar_correcao_direta(
         cliente_id=client.pk, user=user, valores={"email": "segundo@example.com"}
     )
@@ -748,9 +737,7 @@ def test_gold_refuses_assessment_for_older_direct_revision(gold_factory, user):
         run(execution, user)
 
 
-def test_gold_reference_replays_previous_direct_assessment(
-    gold_factory, user
-):
+def test_gold_reference_replays_previous_direct_assessment(gold_factory, user):
     execution = gold_factory()
     client = execution.clientes_tratados.get()
     correct_and_validate(execution, client, user, {"email": "primeiro@example.com"})

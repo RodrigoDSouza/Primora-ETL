@@ -412,7 +412,6 @@ def test_correction_allowlist_rejects_zero_cep_and_does_not_create_pending(
         ("uf", "XX"),
     ],
 )
-
 def test_manual_proposal_cannot_approve_invalid_values(
     enabled_cep, postal_import, postal_row, user, field, value
 ):

@@ -98,6 +98,11 @@ def test_direct_load_rejects_invalid_filters_and_hides_other_owner(
     assert authenticated_client.get(endpoint(execution.pk)).status_code == 404
     own_document, _ = imported_factory(rows=[treatment_row], owner=user)
     own_execution = process_import(arquivo_id=own_document.pk, user=user)
-    assert authenticated_client.get(endpoint(own_execution.pk) + "?situacao=desconhecido").status_code == 400
-    assert authenticated_client.get(endpoint(own_execution.pk) + "?page=1&page=2").status_code == 400
+    assert (
+        authenticated_client.get(endpoint(own_execution.pk) + "?situacao=desconhecido").status_code
+        == 400
+    )
+    assert (
+        authenticated_client.get(endpoint(own_execution.pk) + "?page=1&page=2").status_code == 400
+    )
     assert authenticated_client.get(endpoint("invalido")).status_code == 404

@@ -57,7 +57,13 @@ def test_schema_has_exclusively_29_real_operations_and_valid_oas(spec):
     assert spec["openapi"] == "3.0.3"
     validate_schema(spec)
     expected = {
-        ("/api/v1/" + str(pattern.pattern).replace("<str:pk>", "{pk}").replace("<int:cliente_id>", "{cliente_id}"), method)
+        (
+            "/api/v1/"
+            + str(pattern.pattern)
+            .replace("<str:pk>", "{pk}")
+            .replace("<int:cliente_id>", "{cliente_id}"),
+            method,
+        )
         for pattern in urlpatterns
         for method in pattern.callback.cls.http_method_names
         if method not in {"head", "options"} and hasattr(pattern.callback.cls, method)

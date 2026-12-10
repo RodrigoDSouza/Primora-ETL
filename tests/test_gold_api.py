@@ -635,10 +635,7 @@ def test_public_policy_redacts_internal_data_and_blocks_ineligible_export(
         (None, "REGRA_NAO_PUBLICADA"),
         (None, "CNPJ_AUSENTE"),
         ("cnpj", "CNPJ_AUSENTE"),
-    } <= {
-        (item["campo"], item["codigo"])
-        for item in public_record["motivos_nao_elegibilidade"]
-    }
+    } <= {(item["campo"], item["codigo"]) for item in public_record["motivos_nao_elegibilidade"]}
     payload = {
         "formato": format,
         "sha256_gold": query.json()["sha256_gold"],

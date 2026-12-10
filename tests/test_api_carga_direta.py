@@ -100,9 +100,15 @@ def test_direct_load_rejects_invalid_filters_and_hides_other_owner(
     assert authenticated_client.get(endpoint(execution.pk)).status_code == 404
     own_document, _ = imported_factory(rows=[treatment_row], owner=user)
     own_execution = process_import(arquivo_id=own_document.pk, user=user)
-    assert authenticated_client.get(endpoint(own_execution.pk) + "?situacao=desconhecido").status_code == 400
-    assert authenticated_client.get(endpoint(own_execution.pk) + "?page=1&page=2").status_code == 400
+    assert (
+        authenticated_client.get(endpoint(own_execution.pk) + "?situacao=desconhecido").status_code
+        == 400
+    )
+    assert (
+        authenticated_client.get(endpoint(own_execution.pk) + "?page=1&page=2").status_code == 400
+    )
     assert authenticated_client.get(endpoint("invalido")).status_code == 404
+
 
 def test_direct_load_does_not_expose_assessment_from_previous_revision(
     authenticated_client, imported_factory, treatment_row, user
@@ -136,8 +142,6 @@ def test_direct_load_does_not_expose_assessment_from_previous_revision(
     assert record["revisao_direta_id"] == str(latest_revision.pk)
     assert record["avaliacao_direta_id"] is None
     assert record["valores_efetivos"]["razao_social"] == "Segunda versão"
-
-
 
 
 def detail_endpoint(execution_id, cliente_id):
@@ -188,7 +192,6 @@ def test_direct_load_detail_returns_404_for_record_outside_execution(
     document, _ = imported_factory(rows=[treatment_row])
     execution = process_import(arquivo_id=document.pk, user=user)
     assert authenticated_client.get(detail_endpoint(execution.pk, 999999)).status_code == 404
-
 
 
 def correction_endpoint(execution_id, cliente_id):
@@ -312,7 +315,8 @@ def test_invalid_cnpj_check_digit_is_resolved_with_alert_after_direct_revalidati
     original = authenticated_client.get(detail_endpoint(execution.pk, client.pk))
     assert original.status_code == 200, original.content
     issue = next(
-        item for item in original.json()["ocorrencias"]
+        item
+        for item in original.json()["ocorrencias"]
         if item["codigo"] == "CNPJ_VERIFICADOR_INVALIDO"
     )
     assert issue["severidade"] == "alerta"
@@ -359,8 +363,7 @@ def test_missing_cnpj_blocks_until_a_non_empty_valid_value_is_revalidated(
     initial = authenticated_client.get(detail_endpoint(execution.pk, client.pk))
     assert initial.status_code == 200, initial.content
     missing = next(
-        item for item in initial.json()["ocorrencias"]
-        if item["codigo"] == "CNPJ_AUSENTE"
+        item for item in initial.json()["ocorrencias"] if item["codigo"] == "CNPJ_AUSENTE"
     )
     assert missing["severidade"] == "erro"
     assert missing["bloqueante"] is True

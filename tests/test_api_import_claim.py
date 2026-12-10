@@ -22,9 +22,7 @@ def test_temporary_import_claim_requires_authentication(client, upload_file):
     assert response.status_code in (401, 403)
 
 
-def test_authenticated_owner_can_claim_temporary_import(
-    client, user, upload_file
-):
+def test_authenticated_owner_can_claim_temporary_import(client, user, upload_file):
     from apps.etl.models import AcessoTemporarioImportacao, ArquivoImportado
 
     payload = _temporary_upload(client, upload_file)
@@ -66,9 +64,7 @@ def test_authenticated_owner_can_claim_temporary_import(
     assert repeated.json()["vinculada"] is True
 
 
-def test_temporary_import_cannot_be_claimed_by_another_user(
-    client, user, other_user, upload_file
-):
+def test_temporary_import_cannot_be_claimed_by_another_user(client, user, other_user, upload_file):
     from apps.etl.models import ArquivoImportado
 
     payload = _temporary_upload(client, upload_file)

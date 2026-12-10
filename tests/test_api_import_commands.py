@@ -1,4 +1,3 @@
-
 import io
 import json
 
@@ -11,9 +10,7 @@ from openpyxl import Workbook
 pytestmark = pytest.mark.django_db
 
 
-def test_api_upload_confirm_and_preview(
-    authenticated_client, upload_file, sample_row
-):
+def test_api_upload_confirm_and_preview(authenticated_client, upload_file, sample_row):
     upload_response = authenticated_client.post(
         reverse("api:importacao-upload"),
         {
@@ -29,9 +26,7 @@ def test_api_upload_confirm_and_preview(
     assert uploaded["status_validacao"] == "valido"
     assert uploaded["total_linhas"] == 1
 
-    preview_url = reverse(
-        "api:importacao-previa", kwargs={"pk": arquivo_id}
-    )
+    preview_url = reverse("api:importacao-previa", kwargs={"pk": arquivo_id})
     before_confirmation = authenticated_client.get(preview_url)
 
     assert before_confirmation.status_code == 200
@@ -52,9 +47,7 @@ def test_api_upload_confirm_and_preview(
     assert preview_response.json()["registros"] == [sample_row]
 
 
-def test_api_prevalidate_selects_spreadsheet_sheet(
-    authenticated_client, sample_row
-):
+def test_api_prevalidate_selects_spreadsheet_sheet(authenticated_client, sample_row):
     workbook = Workbook()
 
     first_sheet = workbook.active
@@ -137,10 +130,7 @@ def test_api_commands_do_not_allow_access_to_another_users_file(
     assert confirm_response.status_code == 404
 
 
-
-def test_anonymous_temporary_upload_returns_one_time_secret_and_audits_origin(
-    client, upload_file
-):
+def test_anonymous_temporary_upload_returns_one_time_secret_and_audits_origin(client, upload_file):
     from apps.etl.models import AcessoTemporarioImportacao, ArquivoImportado, EventoAuditoria
 
     response = client.post(
@@ -167,9 +157,7 @@ def test_anonymous_temporary_upload_returns_one_time_secret_and_audits_origin(
     assert response["Pragma"] == "no-cache"
 
 
-def test_anonymous_temporary_prevalidation_requires_matching_secret(
-    client, upload_file
-):
+def test_anonymous_temporary_prevalidation_requires_matching_secret(client, upload_file):
     from apps.etl.models import ArquivoImportado
 
     upload = client.post(
@@ -201,10 +189,7 @@ def test_anonymous_temporary_prevalidation_requires_matching_secret(
     assert "private" in accepted["Cache-Control"]
 
 
-
-def test_anonymous_temporary_preview_requires_matching_secret(
-    client, upload_file, sample_row
-):
+def test_anonymous_temporary_preview_requires_matching_secret(client, upload_file, sample_row):
     upload = client.post(
         reverse("api:importacao-upload-temporario"),
         {"arquivo": upload_file(), "delimitador": ";"},
@@ -240,6 +225,7 @@ def test_anonymous_temporary_preview_requires_matching_secret(
     assert "private" in accepted["Cache-Control"]
     assert accepted["Pragma"] == "no-cache"
 
+
 def test_temporary_secret_cannot_authorize_a_different_import(client, upload_file):
     first = client.post(
         reverse("api:importacao-upload-temporario"),
@@ -273,8 +259,6 @@ def test_authenticated_upload_endpoint_remains_protected(client, upload_file):
     assert response.status_code in (401, 403)
 
 
-
-
 @override_settings(ETL_PREVIEW_LIMIT=2)
 def test_temporary_validation_alert_details_match_the_returned_preview_sample(
     client, upload_file, sample_row
@@ -304,6 +288,7 @@ def test_temporary_validation_alert_details_match_the_returned_preview_sample(
     assert result["validacao"]["alertas_por_linha"] == []
     assert result["validacao"]["detalhes_limitados"] is True
 
+
 def test_temporary_preview_reports_empty_required_fields_without_changing_original(
     client, upload_file, sample_row
 ):
@@ -327,23 +312,25 @@ def test_temporary_preview_reports_empty_required_fields_without_changing_origin
     assert result["validacao"]["registros_com_alertas"] == 1
     assert result["validacao"]["registros_sem_alertas"] == 0
     assert result["validacao"]["total_alertas"] == 2
-    assert result["validacao"]["alertas_por_linha"] == [{
-        "numero_linha": 1,
-        "status": "com_alerta",
-        "alertas": [
-            {
-                "codigo": "campo_obrigatorio_vazio",
-                "tipo": "alerta",
-                "campo": "telefone",
-                "mensagem": "O campo obrigatório telefone está vazio.",
-            },
-            {
-                "codigo": "campo_obrigatorio_vazio",
-                "tipo": "alerta",
-                "campo": "email",
-                "mensagem": "O campo obrigatório email está vazio.",
-            },
-        ],
-    }]
+    assert result["validacao"]["alertas_por_linha"] == [
+        {
+            "numero_linha": 1,
+            "status": "com_alerta",
+            "alertas": [
+                {
+                    "codigo": "campo_obrigatorio_vazio",
+                    "tipo": "alerta",
+                    "campo": "telefone",
+                    "mensagem": "O campo obrigatório telefone está vazio.",
+                },
+                {
+                    "codigo": "campo_obrigatorio_vazio",
+                    "tipo": "alerta",
+                    "campo": "email",
+                    "mensagem": "O campo obrigatório email está vazio.",
+                },
+            ],
+        }
+    ]
     assert result["registros"][0]["telefone"] == ""
     assert result["registros"][0]["email"] == "   "

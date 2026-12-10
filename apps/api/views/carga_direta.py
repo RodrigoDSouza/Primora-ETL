@@ -76,7 +76,10 @@ class ExecucaoRegistrosCargaDiretaView(OwnedReadOnlyMixin, APIView):
                 execucao_origem__status=ExecucaoETL.Status.CONCLUIDO,
             )
         )
-        if execution.execucao_origem_id is None or execution.execucao_origem.arquivo_id != execution.arquivo_id:
+        if (
+            execution.execucao_origem_id is None
+            or execution.execucao_origem.arquivo_id != execution.arquivo_id
+        ):
             raise NotFound()
 
         params = request.query_params
@@ -88,9 +91,7 @@ class ExecucaoRegistrosCargaDiretaView(OwnedReadOnlyMixin, APIView):
             )
         situation = params.get("situacao", "todos")
         if situation not in {"todos", "pendente", "resolvido"}:
-            raise ValidationError(
-                {"situacao": "Informe todos, pendente ou resolvido."}
-            )
+            raise ValidationError({"situacao": "Informe todos, pendente ou resolvido."})
 
         latest_revision = RevisaoRegistro.objects.filter(
             execucao_id=execution.pk, cliente_id=OuterRef("pk")
@@ -114,12 +115,8 @@ class ExecucaoRegistrosCargaDiretaView(OwnedReadOnlyMixin, APIView):
             .annotate(
                 api_ultima_revisao_id=Subquery(latest_revision.values("pk")[:1]),
                 api_ultima_avaliacao_id=Subquery(latest_assessment.values("pk")[:1]),
-                api_avaliacao_revisao_id=Subquery(
-                    latest_assessment.values("revisao_id")[:1]
-                ),
-                api_avaliacao_situacao=Subquery(
-                    latest_assessment.values("situacao")[:1]
-                ),
+                api_avaliacao_revisao_id=Subquery(latest_assessment.values("revisao_id")[:1]),
+                api_avaliacao_situacao=Subquery(latest_assessment.values("situacao")[:1]),
                 api_tem_erro_original=Exists(has_original_error),
             )
             .annotate(
@@ -199,7 +196,6 @@ class ExecucaoRegistrosCargaDiretaView(OwnedReadOnlyMixin, APIView):
         return response
 
 
-
 class ExecucaoRegistroCargaDiretaDetailView(OwnedReadOnlyMixin, APIView):
     """Detalha um registro da Carga, incluindo histórico de correções."""
 
@@ -266,12 +262,17 @@ class ExecucaoRegistroCargaDiretaDetailView(OwnedReadOnlyMixin, APIView):
                         ),
                         then=Value("pendente"),
                     ),
-                    When(api_avaliacao_situacao=AvaliacaoRegistro.Situacao.PENDENTE,
-                         then=Value("pendente")),
-                    When(api_avaliacao_situacao__in=(
-                        AvaliacaoRegistro.Situacao.RESOLVIDO,
-                        AvaliacaoRegistro.Situacao.RESOLVIDO_COM_ALERTAS,
-                    ), then=Value("resolvido")),
+                    When(
+                        api_avaliacao_situacao=AvaliacaoRegistro.Situacao.PENDENTE,
+                        then=Value("pendente"),
+                    ),
+                    When(
+                        api_avaliacao_situacao__in=(
+                            AvaliacaoRegistro.Situacao.RESOLVIDO,
+                            AvaliacaoRegistro.Situacao.RESOLVIDO_COM_ALERTAS,
+                        ),
+                        then=Value("resolvido"),
+                    ),
                     When(api_tem_erro_original=True, then=Value("pendente")),
                     default=Value("resolvido"),
                     output_field=CharField(),
@@ -281,9 +282,9 @@ class ExecucaoRegistroCargaDiretaDetailView(OwnedReadOnlyMixin, APIView):
             .prefetch_related(
                 Prefetch(
                     "revisoes_diretas",
-                    queryset=RevisaoRegistro.objects.filter(execucao=execution).select_related(
-                        "usuario"
-                    ).order_by("versao", "criado_em", "pk"),
+                    queryset=RevisaoRegistro.objects.filter(execucao=execution)
+                    .select_related("usuario")
+                    .order_by("versao", "criado_em", "pk"),
                     to_attr="api_historico_revisoes",
                 ),
                 Prefetch(
@@ -311,7 +312,6 @@ class ExecucaoRegistroCargaDiretaDetailView(OwnedReadOnlyMixin, APIView):
         client.api_avaliacao_atual = assessments[0] if assessments else None
 
         return Response(DetalheRegistroCargaDiretaSerializer(client).data)
-
 
 
 class CargaDiretaWriteMixin:

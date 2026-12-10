@@ -638,7 +638,6 @@ def test_import_confirmation_in_system_context_does_not_promote_owner_to_request
     assert payload["executor"] == {"tipo": "sistema", "nome_exibicao": "Sistema ETL"}
 
 
-
 def test_export_endpoint_refuses_csv_when_gold_has_blocking_records(
     authenticated_client, gold_factory, gold_row
 ):
@@ -649,19 +648,19 @@ def test_export_endpoint_refuses_csv_when_gold_has_blocking_records(
         ]
     )
     projection = json_response(
-        authenticated_client.get(
-            reverse("api:execucao-gold", kwargs={"pk": execution.pk})
-        )
+        authenticated_client.get(reverse("api:execucao-gold", kwargs={"pk": execution.pk}))
     )
     assert projection["indicadores"]["nao_elegiveis"] == 1
 
     response = authenticated_client.post(
         reverse("api:execucao-exportacoes", kwargs={"pk": execution.pk}),
-        data=json.dumps({
-            "formato": "csv",
-            "sha256_gold": projection["sha256_gold"],
-            "somente_elegiveis": False,
-        }),
+        data=json.dumps(
+            {
+                "formato": "csv",
+                "sha256_gold": projection["sha256_gold"],
+                "somente_elegiveis": False,
+            }
+        ),
         content_type="application/json",
     )
 
