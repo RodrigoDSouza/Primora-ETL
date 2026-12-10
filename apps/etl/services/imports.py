@@ -15,8 +15,8 @@ from apps.etl.models import ArquivoImportado, EventoAuditoria, ExecucaoETL, Regi
 
 from .audit import AuditContext, operation_context, record_event
 from .import_access import ImportAccessContext
-from .temporary_import_access import issue_temporary_access
 from .readers import ImportValidationError, SheetSelectionRequired, inspect_file
+from .temporary_import_access import issue_temporary_access
 
 logger = logging.getLogger(__name__)
 
