@@ -182,37 +182,44 @@ class ExecucaoResultadosView(ProcessingErrorsMixin, OwnedReadOnlyMixin, generics
         )
         # Conferir também os vínculos: escritas privilegiadas incoerentes não
         # podem expor registros de outro proprietário ou snapshot.
-        pending_items = PendenciaRevisao.objects.filter(
-            execucao=execution,
-            execucao__arquivo__usuario=request.user,
-            cliente__execucao_id=F("execucao_id"),
-            cliente__registro_bruto_id=F("registro_bruto_id"),
-            validacao_origem__cliente_id=F("cliente_id"),
-            validacao_origem__execucao_id=F("execucao_id"),
-            registro_bruto__execucao_id=F("execucao__execucao_origem_id"),
-            registro_bruto__execucao__arquivo_id=F("execucao__arquivo_id"),
-        ).filter(
-            Q(consulta_cep__isnull=True) | Q(consulta_cep__execucao_id=F("execucao_id"))
-        ).select_related(
-            "execucao__arquivo",
-            "validacao_origem",
-            "proposta_por",
-            "decisao__usuario",
-        ).order_by("criado_em", "pk")
-        clients = ClienteTratado.objects.filter(
-            execucao=execution,
-            registro_bruto__execucao_id=source_id,
-            registro_bruto__execucao__arquivo_id=execution.arquivo_id,
-        ).annotate(
-            api_has_pendencias=Exists(pending_items.filter(cliente_id=OuterRef("pk")))
-        ).prefetch_related(
-            Prefetch(
-                "alteracoes",
-                queryset=AlteracaoAuditada.objects.filter(
-                    execucao=execution, registro_bruto_id=F("cliente__registro_bruto_id")
+        pending_items = (
+            PendenciaRevisao.objects.filter(
+                execucao=execution,
+                execucao__arquivo__usuario=request.user,
+                cliente__execucao_id=F("execucao_id"),
+                cliente__registro_bruto_id=F("registro_bruto_id"),
+                validacao_origem__cliente_id=F("cliente_id"),
+                validacao_origem__execucao_id=F("execucao_id"),
+                registro_bruto__execucao_id=F("execucao__execucao_origem_id"),
+                registro_bruto__execucao__arquivo_id=F("execucao__arquivo_id"),
+            )
+            .filter(Q(consulta_cep__isnull=True) | Q(consulta_cep__execucao_id=F("execucao_id")))
+            .select_related(
+                "execucao__arquivo",
+                "validacao_origem",
+                "proposta_por",
+                "decisao__usuario",
+            )
+            .order_by("criado_em", "pk")
+        )
+        clients = (
+            ClienteTratado.objects.filter(
+                execucao=execution,
+                registro_bruto__execucao_id=source_id,
+                registro_bruto__execucao__arquivo_id=execution.arquivo_id,
+            )
+            .annotate(api_has_pendencias=Exists(pending_items.filter(cliente_id=OuterRef("pk"))))
+            .prefetch_related(
+                Prefetch(
+                    "alteracoes",
+                    queryset=AlteracaoAuditada.objects.filter(
+                        execucao=execution, registro_bruto_id=F("cliente__registro_bruto_id")
+                    ),
                 ),
-            ),
-            Prefetch("validacoes", queryset=ResultadoValidacao.objects.filter(execucao=execution)),
+                Prefetch(
+                    "validacoes", queryset=ResultadoValidacao.objects.filter(execucao=execution)
+                ),
+            )
         )
         records = (
             RegistroBruto.objects.filter(
@@ -226,14 +233,8 @@ class ExecucaoResultadosView(ProcessingErrorsMixin, OwnedReadOnlyMixin, generics
             )
         )
         page = self.paginate_queryset(records)
-        page_clients = [
-            client
-            for raw in page
-            for client in raw.api_tratados
-        ]
-        clients_with_pending = [
-            client.pk for client in page_clients if client.api_has_pendencias
-        ]
+        page_clients = [client for raw in page for client in raw.api_tratados]
+        clients_with_pending = [client.pk for client in page_clients if client.api_has_pendencias]
         pending_by_client = {}
         if clients_with_pending:
             for pending in pending_items.filter(cliente_id__in=clients_with_pending):

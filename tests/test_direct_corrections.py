@@ -21,9 +21,7 @@ def treated_record(user, upload_file):
     return execution.clientes_tratados.get()
 
 
-def test_direct_correction_creates_version_without_mutating_etl_snapshot(
-    treated_record, user
-):
+def test_direct_correction_creates_version_without_mutating_etl_snapshot(treated_record, user):
     before = {
         "cliente": list(ClienteTratado.objects.filter(pk=treated_record.pk).values()),
         "bruto": treated_record.registro_bruto.dados_originais.copy(),
@@ -47,9 +45,7 @@ def test_direct_correction_creates_version_without_mutating_etl_snapshot(
     assert revision.evento.usuario_iniciador_id == user.pk
 
 
-def test_direct_corrections_are_versioned_and_use_latest_effective_values(
-    treated_record, user
-):
+def test_direct_corrections_are_versioned_and_use_latest_effective_values(treated_record, user):
     first = registrar_correcao_direta(
         cliente_id=treated_record.pk,
         user=user,
@@ -162,9 +158,7 @@ def test_direct_validation_keeps_invalid_record_pending(treated_record, user):
     assert any(item["codigo"] == "CNPJ_SEQUENCIA_REPETIDA" for item in assessment.ocorrencias)
 
 
-def test_direct_validation_rechecks_batch_duplicates_for_all_affected_records(
-    user, upload_file
-):
+def test_direct_validation_rechecks_batch_duplicates_for_all_affected_records(user, upload_file):
     rows = [
         {
             "id_cliente": "100",
@@ -215,7 +209,5 @@ def test_direct_validation_rechecks_batch_duplicates_for_all_affected_records(
     assert len(assessments) == 2
     assert all(item.situacao == AvaliacaoRegistro.Situacao.PENDENTE for item in assessments)
     assert all(
-        any(issue["codigo"] == "ID_DUPLICADO" for issue in item.ocorrencias)
-        for item in assessments
+        any(issue["codigo"] == "ID_DUPLICADO" for issue in item.ocorrencias) for item in assessments
     )
-

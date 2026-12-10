@@ -1,4 +1,3 @@
-
 import logging
 from uuid import UUID
 
@@ -85,8 +84,7 @@ class ImportacaoUploadView(ImportacaoCommandView):
 
         if not form.is_valid():
             errors = {
-                field: [str(error) for error in messages]
-                for field, messages in form.errors.items()
+                field: [str(error) for error in messages] for field, messages in form.errors.items()
             }
             raise ValidationError(errors)
 
@@ -139,8 +137,7 @@ class ImportacaoUploadTemporarioView(APIView):
         form = UploadForm(data=request_data, files=request._request.FILES)
         if not form.is_valid():
             errors = {
-                field: [str(error) for error in messages]
-                for field, messages in form.errors.items()
+                field: [str(error) for error in messages] for field, messages in form.errors.items()
             }
             raise ValidationError(errors)
 
@@ -323,10 +320,7 @@ class ImportacaoConfirmarView(ImportacaoCommandView):
         if execucao is None:
             arquivo.refresh_from_db()
             return Response(
-                {
-                    "detail": arquivo.mensagem_validacao
-                    or "A importação não pôde ser concluída."
-                },
+                {"detail": arquivo.mensagem_validacao or "A importação não pôde ser concluída."},
                 status=status.HTTP_409_CONFLICT,
             )
 
@@ -359,10 +353,7 @@ class ImportacaoPreviewView(ImportacaoCommandView):
         ).first()
 
         rows = preview_rows(arquivo, execucao)
-        records = [
-            dict(zip(arquivo.colunas, row, strict=True))
-            for row in rows
-        ]
+        records = [dict(zip(arquivo.colunas, row, strict=True)) for row in rows]
 
         return Response(
             {

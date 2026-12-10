@@ -39,7 +39,9 @@ class ImportacaoVincularTemporariaView(APIView):
                 user=request.user,
             )
         except DjangoPermissionDenied:
-            raise PermissionDenied("Credencial temporária inválida, expirada ou já vinculada a outra conta.") from None
+            raise PermissionDenied(
+                "Credencial temporária inválida, expirada ou já vinculada a outra conta."
+            ) from None
         except DatabaseError:
             return Response(
                 {"detail": "Não foi possível vincular a importação. Tente novamente."},

@@ -134,9 +134,7 @@ def claim_temporary_import(arquivo_id, secret, user):
 def revoke_temporary_access(arquivo_id):
     """Revoga o acesso temporário sem apagar a trilha ou o arquivo original."""
     access = (
-        AcessoTemporarioImportacao.objects.select_for_update()
-        .filter(arquivo_id=arquivo_id)
-        .first()
+        AcessoTemporarioImportacao.objects.select_for_update().filter(arquivo_id=arquivo_id).first()
     )
     if access is None or access.vinculado_em is not None or access.revogado_em is not None:
         return False

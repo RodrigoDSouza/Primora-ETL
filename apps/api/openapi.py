@@ -712,6 +712,7 @@ OPERATIONS = {
     ),
 }
 
+
 def _route_by_view():
     """Resolve as rotas somente após urls.py terminar sua inicialização."""
     from apps.api.urls import urlpatterns

@@ -27,14 +27,23 @@ def build_load_summary(*, execucao_id, user):
     try:
         identifier = UUID(str(execucao_id))
     except (ValueError, TypeError, AttributeError):
-        raise ValidationError(ERRORS["execucao_indisponivel"], code="execucao_indisponivel") from None
+        raise ValidationError(
+            ERRORS["execucao_indisponivel"], code="execucao_indisponivel"
+        ) from None
 
     execution = (
         ExecucaoETL.objects.filter(pk=identifier, arquivo__usuario=user)
         .values(
-            "id", "tipo", "status", "arquivo_id", "usuario_id", "execucao_origem_id",
-            "execucao_origem__arquivo_id", "execucao_origem__usuario_id",
-            "execucao_origem__tipo", "execucao_origem__status",
+            "id",
+            "tipo",
+            "status",
+            "arquivo_id",
+            "usuario_id",
+            "execucao_origem_id",
+            "execucao_origem__arquivo_id",
+            "execucao_origem__usuario_id",
+            "execucao_origem__tipo",
+            "execucao_origem__status",
         )
         .first()
     )
@@ -42,7 +51,8 @@ def build_load_summary(*, execucao_id, user):
         raise ValidationError(ERRORS["execucao_indisponivel"], code="execucao_indisponivel")
     if (
         execution["tipo"] != ExecucaoETL.Tipo.TRATAMENTO
-        or execution["status"] not in (ExecucaoETL.Status.CONCLUIDO, ExecucaoETL.Status.CONCLUIDO_COM_ALERTAS)
+        or execution["status"]
+        not in (ExecucaoETL.Status.CONCLUIDO, ExecucaoETL.Status.CONCLUIDO_COM_ALERTAS)
         or execution["execucao_origem_id"] is None
         or execution["usuario_id"] != user.pk
         or execution["execucao_origem__arquivo_id"] != execution["arquivo_id"]
@@ -65,9 +75,13 @@ def build_load_summary(*, execucao_id, user):
     )
     validation_counts = validations.aggregate(
         ocorrencias_erro=Count("pk", filter=Q(severidade=ResultadoValidacao.Severidade.ERRO)),
-        registros_com_erro=Count("cliente_id", distinct=True, filter=Q(severidade=ResultadoValidacao.Severidade.ERRO)),
+        registros_com_erro=Count(
+            "cliente_id", distinct=True, filter=Q(severidade=ResultadoValidacao.Severidade.ERRO)
+        ),
         ocorrencias_alerta=Count("pk", filter=Q(severidade=ResultadoValidacao.Severidade.ALERTA)),
-        registros_com_alerta=Count("cliente_id", distinct=True, filter=Q(severidade=ResultadoValidacao.Severidade.ALERTA)),
+        registros_com_alerta=Count(
+            "cliente_id", distinct=True, filter=Q(severidade=ResultadoValidacao.Severidade.ALERTA)
+        ),
     )
 
     latest_revision = RevisaoRegistro.objects.filter(
@@ -96,7 +110,10 @@ def build_load_summary(*, execucao_id, user):
                 ),
                 then=Value("pendente"),
             ),
-            When(resumo_avaliacao_situacao=AvaliacaoRegistro.Situacao.PENDENTE, then=Value("pendente")),
+            When(
+                resumo_avaliacao_situacao=AvaliacaoRegistro.Situacao.PENDENTE,
+                then=Value("pendente"),
+            ),
             When(
                 resumo_avaliacao_situacao__in=(
                     AvaliacaoRegistro.Situacao.RESOLVIDO,

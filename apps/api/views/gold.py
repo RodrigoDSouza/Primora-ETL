@@ -121,10 +121,7 @@ class ExecucaoExportView(GoldBaseView):
                 },
                 status=409,
             )
-        if (
-            not values["somente_elegiveis"]
-            and projection["indicadores"]["nao_elegiveis"] > 0
-        ):
+        if not values["somente_elegiveis"] and projection["indicadores"]["nao_elegiveis"] > 0:
             return Response(
                 {
                     "erro": {

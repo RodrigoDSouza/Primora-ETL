@@ -108,9 +108,7 @@ def test_complete_http_session_workflow(
     )
     assert correction.status_code == 201, correction.content
     revision_id = correction.json()["id"]
-    revalidate_path = reverse(
-        "api:execucao-carga-direta-revalidar", kwargs={"pk": execution_id}
-    )
+    revalidate_path = reverse("api:execucao-carga-direta-revalidar", kwargs={"pk": execution_id})
     revalidated = browser.post(
         revalidate_path,
         json.dumps({"revisao_id": revision_id}),

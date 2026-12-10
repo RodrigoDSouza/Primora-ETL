@@ -68,7 +68,6 @@ class RegistroCargaDiretaSerializer(serializers.Serializer):
         ]
 
 
-
 class HistoricoRevisaoDiretaSerializer(serializers.Serializer):
     id = serializers.UUIDField(read_only=True)
     versao = serializers.IntegerField(read_only=True)
@@ -87,10 +86,19 @@ class DetalheRegistroCargaDiretaSerializer(RegistroCargaDiretaSerializer):
 
     class Meta:
         fields = (
-            "id", "cliente_id", "execucao_id", "numero_linha",
-            "dados_originais", "valores_tratados", "valores_efetivos",
-            "situacao", "revisao_direta_id", "avaliacao_direta_id",
-            "ocorrencias", "historico", "ultima_avaliacao",
+            "id",
+            "cliente_id",
+            "execucao_id",
+            "numero_linha",
+            "dados_originais",
+            "valores_tratados",
+            "valores_efetivos",
+            "situacao",
+            "revisao_direta_id",
+            "avaliacao_direta_id",
+            "ocorrencias",
+            "historico",
+            "ultima_avaliacao",
         )
 
     def get_historico(self, cliente):
@@ -108,7 +116,6 @@ class DetalheRegistroCargaDiretaSerializer(RegistroCargaDiretaSerializer):
             "versao_regras": assessment.versao_regras,
             "criado_em": assessment.criado_em,
         }
-
 
 
 class CorrecaoDiretaInputSerializer(serializers.Serializer):

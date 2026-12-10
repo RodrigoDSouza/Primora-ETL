@@ -92,9 +92,7 @@ def test_context_cannot_be_reused_for_another_file(anonymous_file):
         context.assert_file(another_file)
 
 
-def test_temporary_context_stops_authorizing_after_file_is_claimed(
-    anonymous_file, user
-):
+def test_temporary_context_stops_authorizing_after_file_is_claimed(anonymous_file, user):
     secret = issue_temporary_access(anonymous_file)
     context = ImportAccessContext.for_temporary_secret(
         arquivo_id=anonymous_file.pk,
@@ -106,7 +104,6 @@ def test_temporary_context_stops_authorizing_after_file_is_claimed(
 
     with pytest.raises(PermissionDenied):
         context.assert_file(anonymous_file)
-
 
 
 def test_temporary_context_can_prevalidate_its_own_anonymous_file(user, upload_file):
@@ -127,9 +124,7 @@ def test_temporary_context_can_prevalidate_its_own_anonymous_file(user, upload_f
     assert validated.status_validacao == ArquivoImportado.Status.VALIDO
 
 
-def test_temporary_context_rechecks_revocation_before_prevalidation(
-    user, upload_file
-):
+def test_temporary_context_rechecks_revocation_before_prevalidation(user, upload_file):
     from apps.etl.services.imports import prevalidate, receive_upload
 
     arquivo = receive_upload(user=user, uploaded_file=upload_file())

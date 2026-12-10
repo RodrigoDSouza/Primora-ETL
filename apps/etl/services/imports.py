@@ -251,7 +251,6 @@ def confirm_import(*, arquivo_id, user, audit_context=None):
     return execucao
 
 
-
 @transaction.atomic
 def preview_original_rows(*, arquivo_id, access_context):
     """Retorna uma amostra do original após validar a credencial temporária."""
@@ -269,10 +268,7 @@ def preview_original_rows(*, arquivo_id, access_context):
         return value
 
     return [
-        {
-            column: display(row.get(column))
-            for column in arquivo.colunas
-        }
+        {column: display(row.get(column)) for column in arquivo.colunas}
         for row in result.rows[: settings.ETL_PREVIEW_LIMIT]
     ]
 
@@ -290,7 +286,6 @@ def preview_rows(arquivo, execucao):
         return value
 
     return [[display(row.get(column)) for column in arquivo.colunas] for row in rows]
-
 
 
 @transaction.atomic
@@ -319,21 +314,25 @@ def build_prevalidation_report(*, arquivo_id, access_context):
             valor = row.get(coluna)
             vazio = valor is None or (isinstance(valor, str) and not valor.strip())
             if vazio:
-                alertas.append({
-                    "codigo": "campo_obrigatorio_vazio",
-                    "tipo": "alerta",
-                    "campo": coluna,
-                    "mensagem": f"O campo obrigatório {coluna} está vazio.",
-                })
+                alertas.append(
+                    {
+                        "codigo": "campo_obrigatorio_vazio",
+                        "tipo": "alerta",
+                        "campo": coluna,
+                        "mensagem": f"O campo obrigatório {coluna} está vazio.",
+                    }
+                )
         if alertas:
             total_com_alertas += 1
             total_alertas += len(alertas)
             if numero_linha <= settings.ETL_PREVIEW_LIMIT:
-                alertas_por_linha.append({
-                    "numero_linha": numero_linha,
-                    "status": "com_alerta",
-                    "alertas": alertas,
-                })
+                alertas_por_linha.append(
+                    {
+                        "numero_linha": numero_linha,
+                        "status": "com_alerta",
+                        "alertas": alertas,
+                    }
+                )
 
     return {
         "total_registros": result.total_linhas,

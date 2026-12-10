@@ -47,7 +47,7 @@ artifact = export_gold(
     somente_elegiveis=True,  # False inclui também os não elegíveis
 )
 
-content = artifact.conteudo      # bytes, sem arquivo público
+content = artifact.conteudo  # bytes, sem arquivo público
 filename = artifact.nome_arquivo
 mime = artifact.content_type
 sha256 = artifact.sha256
