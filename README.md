@@ -276,9 +276,23 @@ Capturas da aplicação Angular em execução local com Django e PostgreSQL, usa
 
 Desenvolvido como **Projeto Integrador do Instituto Federal de Brasília (IFB)** em 2026, em colaboração entre **Rodrigo e Valter**.
 
-| Integrante | LinkedIn |
-| --- | --- |
-| **Rodrigo Duarte de Souza** | [![LinkedIn de Rodrigo](https://img.shields.io/badge/LinkedIn-Rodrigo%20Duarte-0A66C2?style=flat-square&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/rodrigo-duarte-souza) |
-| **Valter** | [![LinkedIn do Valter](https://img.shields.io/badge/LinkedIn-Valter-0A66C2?style=flat-square&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/valter-jps/) |
+<table align="center">
+  <tr>
+    <td align="center" width="260">
+      <img src="docs/equipe/rodrigo.jpg" width="136" height="136" alt="Foto de Rodrigo Duarte de Souza" />
+      <p><strong>Rodrigo Duarte de Souza</strong></p>
+      <a href="https://www.linkedin.com/in/rodrigo-duarte-souza">
+        <img src="https://img.shields.io/badge/LinkedIn-Ver%20perfil-0A66C2?style=flat-square&logo=linkedin&logoColor=white" alt="Abrir LinkedIn de Rodrigo" />
+      </a>
+    </td>
+    <td align="center" width="260">
+      <img src="docs/equipe/valter.jpg" width="136" height="136" alt="Foto de Valter Júnio Pereira Silva" />
+      <p><strong>Valter Júnio Pereira Silva</strong></p>
+      <a href="https://www.linkedin.com/in/valter-jps/">
+        <img src="https://img.shields.io/badge/LinkedIn-Ver%20perfil-0A66C2?style=flat-square&logo=linkedin&logoColor=white" alt="Abrir LinkedIn de Valter" />
+      </a>
+    </td>
+  </tr>
+</table>
 
 O projeto demonstra conceitos de engenharia e qualidade de dados, desenvolvimento web, APIs REST, modelagem relacional, rastreabilidade e testes.
