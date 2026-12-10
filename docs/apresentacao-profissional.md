@@ -2,7 +2,9 @@
 
 Projeto Integrador do Instituto Federal de Brasília (IFB), desenvolvido por Rodrigo e Valter.
 
-**Equipe e contatos profissionais:** [Rodrigo Duarte de Souza — LinkedIn](https://www.linkedin.com/in/rodrigo-duarte-souza) · [Valter — LinkedIn](https://www.linkedin.com/in/valter-jps/)
+**Equipe e contatos profissionais**
+
+[![LinkedIn de Rodrigo](https://img.shields.io/badge/LinkedIn-Rodrigo%20Duarte-0A66C2?style=flat-square&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/rodrigo-duarte-souza) [![LinkedIn do Valter](https://img.shields.io/badge/LinkedIn-Valter-0A66C2?style=flat-square&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/valter-jps/)
 
 ## Resumo executivo
 

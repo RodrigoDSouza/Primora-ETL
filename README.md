@@ -278,7 +278,7 @@ Desenvolvido como **Projeto Integrador do Instituto Federal de Brasília (IFB)**
 
 | Integrante | LinkedIn |
 | --- | --- |
-| **Rodrigo Duarte de Souza** | [Perfil profissional](https://www.linkedin.com/in/rodrigo-duarte-souza) |
-| **Valter** | [Perfil profissional](https://www.linkedin.com/in/valter-jps/) |
+| **Rodrigo Duarte de Souza** | [![LinkedIn de Rodrigo](https://img.shields.io/badge/LinkedIn-Rodrigo%20Duarte-0A66C2?style=flat-square&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/rodrigo-duarte-souza) |
+| **Valter** | [![LinkedIn do Valter](https://img.shields.io/badge/LinkedIn-Valter-0A66C2?style=flat-square&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/valter-jps/) |
 
 O projeto demonstra conceitos de engenharia e qualidade de dados, desenvolvimento web, APIs REST, modelagem relacional, rastreabilidade e testes.
