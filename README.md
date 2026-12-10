@@ -2,13 +2,13 @@
 
 # Primora ETL
 
-### De dados brutos a informações confiáveis, auditáveis e prontas para uso.
+**Importação, qualidade e rastreabilidade de dados cadastrais**
 
 **Projeto Integrador · Instituto Federal de Brasília (IFB) · 2026**
 
-**Python 3.12 · Django 5.2 · Django REST Framework · Angular 22 · pandas · PostgreSQL 17 · Docker Compose**
+[![CI · Backend e Frontend](https://github.com/RodrigoDSouza/Primora-ETL/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/RodrigoDSouza/Primora-ETL/actions/workflows/ci.yml)
 
-[Conheça o projeto](#sobre-o-projeto) · [Funcionalidades](#funcionalidades) · [Arquitetura](#arquitetura) · [Executar localmente](#executar-localmente) · [Documentação](#documentação)
+[Conheça o projeto](#sobre-o-projeto) · [Demonstração](#demonstração) · [Arquitetura](#arquitetura) · [Executar localmente](#executar-localmente) · [Documentação](#documentação)
 
 </div>
 
@@ -16,11 +16,11 @@
 
 ## Sobre o projeto
 
-O **Primora ETL** é uma aplicação web de importação, validação, tratamento e exportação de dados cadastrais. Recebe arquivos **CSV, XLS, XLSX e JSON**, preserva o conteúdo original e permite acompanhar o processamento até obter registros elegíveis para utilização.
+Planilhas cadastrais de fontes diferentes podem trazer formatos inconsistentes, campos ausentes e valores ambíguos. O **Primora ETL** é uma aplicação web de importação, validação, tratamento e exportação de dados cadastrais. Recebe arquivos **CSV, XLS, XLSX e JSON**, preserva o conteúdo original e permite acompanhar o processamento até obter registros elegíveis para utilização.
 
 A interface Angular organiza a jornada em **Extração → Validação → Carga**. O backend Django expõe uma **API REST**, executa regras de qualidade em Python/pandas, registra transformações e correções e utiliza PostgreSQL para persistir os dados e o histórico.
 
-O diferencial do projeto é a **rastreabilidade**: um dado não é silenciosamente substituído por uma suposição. As regras são explícitas, ocorrências são registradas e a camada Gold calcula a elegibilidade a partir dos valores efetivos e de evidências de revisão.
+As regras registram ocorrências por campo. A camada Gold usa os valores efetivos e as evidências de revisão para calcular a elegibilidade dos registros.
 
 > **Escopo:** projeto acadêmico em evolução, executado localmente. Não há implantação pública de produção documentada. A consulta a serviços postais externos é opcional e desabilitada por padrão. A validação de CNPJ é matemática e não consulta a situação cadastral na Receita Federal.
 
@@ -68,9 +68,13 @@ flowchart TD
     VOL[("Volume postgres_data")] --- PG
 ```
 
-**Bronze, Silver e Gold são camadas conceituais**, não três bancos de dados, tabelas ou diretórios separados. O arquivo e as linhas originais permanecem preservados. A Silver persiste snapshots tratados e auditoria; a Gold **não cria uma tabela física**: recalcula valores efetivos e elegibilidade em memória.
+### Camadas de dados
 
-Na Gold, a lógica central é: **um registro é elegível quando não possui ocorrências bloqueantes**. Alertas específicos podem ser não bloqueantes. A projeção utiliza **SHA-256**, algoritmo de resumo criptográfico, para apoiar a identificação reproduzível do conteúdo; isso não equivale a assinatura digital.
+| Camada | O que registra |
+| --- | --- |
+| **Bronze** | Arquivo recebido e linhas de origem, preservados para rastrear e reproduzir a importação. |
+| **Silver** | Dados tratados, resultados de validação e alterações auditadas. Correções versionadas passam por revalidação. |
+| **Gold** | Projeção em memória dos valores efetivos, indicadores e elegibilidade. A exportação usa uma referência SHA-256 da projeção. |
 
 ### Organização do repositório
 
@@ -113,7 +117,7 @@ Primora-ETL/
 
 ## Executar localmente
 
-**Pré-requisitos:** Git, Python gerenciado pelo [uv](https://docs.astral.sh/uv/), Node.js/npm compatíveis com Angular 22 e Docker Desktop com Compose v2. Instruções abaixo para **PowerShell no Windows**.
+**Pré-requisitos:** Git, Python gerenciado pelo [uv](https://docs.astral.sh/uv/), Node.js 22 e npm compatíveis com Angular 22 e Docker Desktop com Compose v2. Instruções abaixo para **PowerShell no Windows**.
 
 ### 1. Clonar e preparar dependências
 
@@ -178,10 +182,10 @@ uv run pytest
 # Na pasta frontend
 cd frontend
 npm run build
-npm test
+npm test -- --watch=false
 ```
 
-Esses comandos estão documentados como forma de validação; **esta atualização de README não comprova uma execução atual bem-sucedida da suíte**. Os testes de integração do Django usam banco PostgreSQL de teste; não execute contra bases de produção.
+Configure o PostgreSQL local com um usuário que possa criar o banco de testes do Django.
 
 ## Fluxo de uso
 
@@ -194,11 +198,29 @@ Esses comandos estão documentados como forma de validação; **esta atualizaç�
 
 Exemplo de arquivo sintético: [`data/samples/clientes_exemplo.csv`](data/samples/clientes_exemplo.csv). Os campos esperados, limites e restrições estão no [contrato de importação](docs/contrato-importacao-arquivos.md).
 
-## Qualidade e demonstração visual
+## Testes e integração contínua
 
 O pipeline [GitHub Actions — CI](.github/workflows/ci.yml) executa verificações do **Django e PostgreSQL** (configuração, migrations, Ruff e pytest) e do **Angular** (compilação e testes) em pull requests e atualizações da `main`.
 
-**Capturas reais das telas:** consulte o [roteiro de captura segura](docs/screenshots/README.md). As imagens serão acrescentadas ao README após reprodução das telas com dados sintéticos. O diagrama acima representa a arquitetura; ele não é uma captura da interface.
+## Demonstração
+
+Capturas da aplicação Angular em execução local com Django e PostgreSQL, usando exclusivamente dados sintéticos. [Reproduzir a demonstração](docs/screenshots/README.md)
+
+![Página inicial do Primora ETL com a apresentação do fluxo](docs/screenshots/01-inicio.png)
+*Início. Visão geral do percurso do arquivo de origem até a carga.*
+
+| Extração | Validação |
+| --- | --- |
+| ![Seleção do arquivo CSV sintético e do delimitador](docs/screenshots/02-extracao.png) | ![Resumo da validação estrutural e prévia da linha original](docs/screenshots/03-validacao.png) |
+| Arquivo selecionado para envio e validação oficial. | Estrutura reconhecida, alertas e prévia dos dados originais. |
+
+| Carga | Correção de registro |
+| --- | --- |
+| ![Indicadores da carga e registro com pendência bloqueante](docs/screenshots/04-carga.png) | ![Editor de CNPJ no painel de detalhe do registro](docs/screenshots/05-correcao.png) |
+| O lote processado mostra a pendência que bloqueia a exportação. | A interface exibe a ocorrência e o campo para corrigir o valor. |
+
+![Painel de exportação após a geração e o download do CSV tratado](docs/screenshots/06-exportacao.png)
+*Exportação. O CSV tratado foi baixado após a correção e a revalidação do lote.*
 
 ## Segurança e limites
 
@@ -225,18 +247,14 @@ O pipeline [GitHub Actions — CI](.github/workflows/ci.yml) executa verificaç�
 
 *Alguns documentos registram decisões e estados históricos de etapas anteriores: consulte o código atual para distinguir o comportamento implementado da proposta original.*
 
-## Evolução do projeto
+## Contribuições para Engenharia de Dados
 
-Próximas melhorias de engenharia e apresentação: automatizar validações no GitHub Actions, publicar capturas reais das telas com dados sintéticos, consolidar a documentação de componentes e registrar resultados reproduzíveis de teste e implantação.
+- **Linhagem.** Relaciona registros tratados ao arquivo, à linha original e à execução de processamento.
+- **Qualidade verificável.** Regras de normalização e validação geram ocorrências por campo. Correções versionadas e revalidação documentam a revisão.
+- **Reprodutibilidade.** Snapshots e referências SHA-256 permitem identificar o conjunto projetado para exportação.
 
 ## Equipe e contexto acadêmico
 
 Desenvolvido como **Projeto Integrador do Instituto Federal de Brasília (IFB)** em 2026, em colaboração entre **Rodrigo e Valter**.
 
 O projeto demonstra conceitos de engenharia e qualidade de dados, desenvolvimento web, APIs REST, modelagem relacional, rastreabilidade e testes.
-
----
-
-<div align="center">
-  <sub>Primora ETL · Transformar dados preservando sua história.</sub>
-</div>
