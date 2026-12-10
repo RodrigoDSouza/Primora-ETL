@@ -555,8 +555,14 @@ import os, sys, django
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
 django.setup()
 from apps.etl.management.commands.relatorio_qualidade import Command
-os.close(1)
-Command().run_from_argv(['manage.py', 'relatorio_qualidade', '--execucao', sys.argv[1], '--proprietario-id', sys.argv[2]])
+command = Command()
+original_write = command.stdout.write
+def write_with_closed_descriptor(value):
+    # Close stdout exactly at delivery; earlier closes can be reused by psycopg.
+    os.close(1)
+    return original_write(value)
+command.stdout.write = write_with_closed_descriptor
+command.run_from_argv(['manage.py', 'relatorio_qualidade', '--execucao', sys.argv[1], '--proprietario-id', sys.argv[2]])
 """
     result = subprocess.run(
         [sys.executable, "-B", "-c", script, str(execution.pk), str(user.pk)],
