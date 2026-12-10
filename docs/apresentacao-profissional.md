@@ -2,6 +2,8 @@
 
 Projeto Integrador do Instituto Federal de Brasília (IFB), desenvolvido por Rodrigo e Valter.
 
+**Equipe e contatos profissionais:** [Rodrigo Duarte de Souza — LinkedIn](https://www.linkedin.com/in/rodrigo-duarte-souza) · [Valter — LinkedIn](https://www.linkedin.com/in/valter-jps/)
+
 ## Resumo executivo
 
 O Primora ETL é uma aplicação web que importa arquivos cadastrais, aplica regras de qualidade, permite revisar inconsistências e exporta dados tratados. A equipe que utiliza o sistema pode acompanhar cada registro desde a linha de origem até o valor usado na exportação.

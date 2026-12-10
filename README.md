@@ -259,4 +259,9 @@ Capturas da aplicação Angular em execução local com Django e PostgreSQL, usa
 
 Desenvolvido como **Projeto Integrador do Instituto Federal de Brasília (IFB)** em 2026, em colaboração entre **Rodrigo e Valter**.
 
+| Integrante | LinkedIn |
+| --- | --- |
+| **Rodrigo Duarte de Souza** | [Perfil profissional](https://www.linkedin.com/in/rodrigo-duarte-souza) |
+| **Valter** | [Perfil profissional](https://www.linkedin.com/in/valter-jps/) |
+
 O projeto demonstra conceitos de engenharia e qualidade de dados, desenvolvimento web, APIs REST, modelagem relacional, rastreabilidade e testes.
