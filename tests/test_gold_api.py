@@ -3,9 +3,7 @@
 import csv
 import hashlib
 import io
-import json
 from types import SimpleNamespace
-from uuid import uuid4
 
 import pytest
 from django.contrib.auth.models import Permission
