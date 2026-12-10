@@ -194,6 +194,12 @@ Esses comandos estão documentados como forma de validação; **esta atualizaç�
 
 Exemplo de arquivo sintético: [`data/samples/clientes_exemplo.csv`](data/samples/clientes_exemplo.csv). Os campos esperados, limites e restrições estão no [contrato de importação](docs/contrato-importacao-arquivos.md).
 
+## Qualidade e demonstração visual
+
+O pipeline [GitHub Actions — CI](.github/workflows/ci.yml) executa verificações do **Django e PostgreSQL** (configuração, migrations, Ruff e pytest) e do **Angular** (compilação e testes) em pull requests e atualizações da `main`.
+
+**Capturas reais das telas:** consulte o [roteiro de captura segura](docs/screenshots/README.md). As imagens serão acrescentadas ao README após reprodução das telas com dados sintéticos. O diagrama acima representa a arquitetura; ele não é uma captura da interface.
+
 ## Segurança e limites
 
 - Autenticação por **sessão Django**, integrada ao DRF; operações de escrita protegidas por **CSRF**.

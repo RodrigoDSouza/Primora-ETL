@@ -1,0 +1,108 @@
+name: CI · Backend e Frontend
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Django · verificações e testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: primora_ci
+          POSTGRES_USER: primora_ci
+          POSTGRES_PASSWORD: primora_ci_local_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U primora_ci -d primora_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    env:
+      DJANGO_SECRET_KEY: "ci-only-not-for-production-please-replace-this-secret-key-0123456789"
+      DJANGO_DEBUG: "True"
+      DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1"
+      POSTGRES_DB: primora_ci
+      POSTGRES_USER: primora_ci
+      POSTGRES_PASSWORD: primora_ci_local_only
+      POSTGRES_HOST: "127.0.0.1"
+      POSTGRES_PORT: "5432"
+      ETL_CEP_ENABLED: "False"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Configurar uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Instalar dependências Python
+        run: uv sync --locked
+
+      - name: Verificar configuração Django
+        run: uv run python manage.py check
+
+      - name: Validar migrations
+        run: uv run python manage.py makemigrations --check --dry-run
+
+      - name: Análise estática Ruff
+        run: uv run ruff check .
+
+      - name: Verificar formatação Ruff
+        run: uv run ruff format --check .
+
+      - name: Testes Python / PostgreSQL
+        run: uv run pytest
+
+  frontend:
+    name: Angular · build e testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependências Node
+        run: npm ci
+
+      - name: Compilar aplicação Angular
+        run: npm run build
+
+      - name: Testes unitários Angular
+        run: npm test -- --watch=false
