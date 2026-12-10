@@ -1,32 +1,14 @@
-# Capturas de tela do Primora ETL
+# Como reproduzir as capturas
 
-Este diretório destina-se a **capturas reais** da aplicação Angular em execução, usando **exclusivamente dados sintéticos**.
+As imagens foram capturadas no Edge em resolução de 1440 × 1000, com Angular, Django e PostgreSQL executados localmente. Os registros e a conta de demonstração são fictícios.
 
-## Capturas recomendadas
+1. Inicie a aplicação conforme o [README principal](../../README.md#executar-localmente) e crie uma conta local de demonstração.
+2. Salve o conteúdo abaixo como `lote-sintetico.csv` em UTF-8.
+3. Na Extração, selecione o arquivo e envie para validação oficial. Confira a estrutura e a linha original.
+4. Envie o arquivo para a Carga e acompanhe a execução. Na linha pendente, abra a ocorrência de CNPJ, informe `00AB1234000160` e salve a correção.
+5. Aguarde a revalidação automática e baixe o CSV tratado. Confira o CNPJ corrigido no arquivo exportado.
 
-| Arquivo proposto | Tela/estado | O que deve mostrar |
-|---|---|---|
-| `01-inicio.png` | Início | Identidade visual e chamada principal |
-| `02-extracao.png` | Extração | Upload, formatos de arquivo e seleção |
-| `03-validacao.png` | Validação | Prévia dos dados originais e alertas |
-| `04-carga.png` | Carga | Resumo, registros e estados |
-| `05-correcao.png` | Carga — detalhe | Campo editado, validação e histórico |
-| `06-exportacao.png` | Carga — Gold | Elegibilidade e opção de exportação |
-
-## Como produzir
-
-1. Inicie **PostgreSQL**, **Django** e **Angular** conforme o [README principal](../../README.md#executar-localmente).
-2. Importe `data/samples/clientes_exemplo.csv`, que contém dados sintéticos, ou outra amostra fictícia adequada. Crie um usuário de demonstração sem dados pessoais.
-3. Navegue pelo fluxo **Extração → Validação → Carga** e capture as telas com a ferramenta de captura do sistema operacional, preferencialmente com o navegador em largura constante (por exemplo, 1440 × 900).
-4. Retire nomes, e-mails, tokens, dados pessoais ou identificadores reais. **Não** altere o conteúdo da interface para fazer uma funcionalidade parecer existente.
-5. Salve os arquivos com os nomes da tabela nesta pasta, revise a legibilidade e então inclua as referências no README principal.
-
-## Padrão de publicação
-
-- Usar imagens em PNG e largura legível.
-- Acrescentar textos alternativos descritivos.
-- Não adicionar screenshots fabricadas, wireframes ou imagens de apresentação como se fossem capturas reais do sistema.
-- Evitar QR codes, chaves, URLs autenticadas e metadados sensíveis.
-- Só mostrar estados funcionais realmente reproduzidos no ambiente de demonstração.
-
-**Situação:** capturas de interface ainda não anexadas. O diagrama Mermaid no README principal é uma visualização da arquitetura, não um screenshot.
+```csv
+id_cliente;razao_social;cnpj;telefone;email;bairro_informado;cep;cidade;uf;data_cadastro;vendedor_responsavel
+00017;Empresa Sintética Alfa;00AB123400015Z;+55 (11) 90000-0000;;Centro;00123000;São Paulo;SP;01/02/2026;Operador Demo
+```
