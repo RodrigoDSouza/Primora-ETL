@@ -52,20 +52,20 @@ As regras registram ocorrências por campo. A camada Gold usa os valores efetivo
 ## Arquitetura
 
 ```mermaid
-flowchart TD
-    U["Usuário"] --> FE["Angular 22 · TypeScript · Bootstrap"]
-    FE -->|"HTTP / JSON"| API["Django REST Framework · API /api/v1/"]
-    API --> ETL["Serviços ETL · Python / pandas"]
-    ETL --> B["Bronze · originais preservados"]
-    B --> S["Silver · normalização e validação"]
-    S --> C["Correções versionadas e revalidação"]
-    C --> G["Gold · projeção lógica / elegibilidade"]
-    G --> EXP["Exportação CSV / XLSX / JSON"]
-    API <--> ORM["Django ORM / psycopg"]
-    ETL <--> ORM
-    ORM <--> PG[("PostgreSQL 17")]
-    DC["Docker Compose"] -.-> PG
-    VOL[("Volume postgres_data")] --- PG
+graph TD;
+    U["Usuário"] --> FE["Angular 22 · TypeScript · Bootstrap"];
+    FE -->|"HTTP / JSON"| API["Django REST Framework · API /api/v1/"];
+    API --> ETL["Serviços ETL · Python / pandas"];
+    ETL --> B["Bronze · originais preservados"];
+    B --> S["Silver · normalização e validação"];
+    S --> C["Correções versionadas e revalidação"];
+    C --> G["Gold · projeção lógica / elegibilidade"];
+    G --> EXP["Exportação CSV / XLSX / JSON"];
+    API <--> ORM["Django ORM / psycopg"];
+    ETL <--> ORM;
+    ORM <--> PG[("PostgreSQL 17")];
+    DC["Docker Compose"] -.-> PG;
+    VOL[("Volume postgres_data")] --- PG;
 ```
 
 ### Camadas de dados
@@ -279,14 +279,14 @@ Desenvolvido como **Projeto Integrador do Instituto Federal de Brasília (IFB)**
 <table align="center">
   <tr>
     <td align="center" width="260">
-      <img src="docs/equipe/rodrigo.jpg" width="136" height="136" alt="Foto de Rodrigo Duarte de Souza" />
+      <img src="docs/equipe/rodrigo.jpg" width="100" height="100" alt="Foto de Rodrigo Duarte de Souza" />
       <p><strong>Rodrigo Duarte de Souza</strong></p>
       <a href="https://www.linkedin.com/in/rodrigo-duarte-souza">
         <img src="https://img.shields.io/badge/LinkedIn-Ver%20perfil-0A66C2?style=flat-square&logo=linkedin&logoColor=white" alt="Abrir LinkedIn de Rodrigo" />
       </a>
     </td>
     <td align="center" width="260">
-      <img src="docs/equipe/valter.jpg" width="136" height="136" alt="Foto de Valter Júnio Pereira Silva" />
+      <img src="docs/equipe/valter.jpg" width="100" height="100" alt="Foto de Valter Júnio Pereira Silva" />
       <p><strong>Valter Júnio Pereira Silva</strong></p>
       <a href="https://www.linkedin.com/in/valter-jps/">
         <img src="https://img.shields.io/badge/LinkedIn-Ver%20perfil-0A66C2?style=flat-square&logo=linkedin&logoColor=white" alt="Abrir LinkedIn de Valter" />
